@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>海湾大亨 · 晴港市</title>
+  <link rel="stylesheet" href="style.css" />
+  <body>
+    <canvas id="sea"></canvas>
+    <header>
+      <div class="top">
+        <h1><canvas data-art="logo"></canvas>海湾大亨</h1>
+        <div id="mode"></div>
+        <div class="spacer"></div>
+        <button id="help"></button><button id="friends"></button>
+      </div>
+    </header>
+    <main>
+      <section id="board">
+        <div id="bay">
+          <canvas id="town" width="448" height="256"></canvas>
+          <div id="bar"></div>
+          <div id="controls"></div>
+        </div>
+        <div id="tiles"></div>
+        <div id="pieces"></div>
+      </section>
+      <aside>
+        <div id="wallet" class="panel"></div>
+        <div id="ranks" class="panel"></div>
+        <div id="news" class="panel"></div>
+      </aside>
+    </main>
+    <dialog id="dialog"></dialog>
+    <div id="toast"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
