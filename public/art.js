@@ -189,6 +189,19 @@ function special(t) {
     rect(6, 29, 36, 4, ink);
     rect(5, 32, 38, 2, brown);
   }
+  if (t === "plaza") {
+    circle(24, 27, 21, ink, 7);
+    circle(24, 26, 19, white, 6);
+    circle(24, 26, 16, "#4cbbdf", 4);
+    rect(21, 12, 6, 15, ink);
+    rect(22, 12, 4, 14, white);
+    circle(24, 14, 12, ink, 4);
+    circle(24, 13, 10, "#8feaff", 3);
+    for (const side of [-1, 1]) {
+      line(24, 10, 24 + side * 6, 4, blue, 2);
+      line(24 + side * 6, 4, 24 + side * 10, 6, blue, 2);
+    }
+  }
   if (t === "park") {
     tree(14, 32, 2);
     tree(34, 32);
@@ -322,127 +335,193 @@ function wheel(x, y) {
   circle(x, y, 6, red);
   circle(x, y, 3, white);
 }
-export function islands(c) {
-  use(c, 48 * 23, 48 * 20);
+// Pixel coastline plus independent neighbourhoods around the central bay.
+export function islands(c, world, roads, tiles) {
+  const scale = 40,
+    pad = 6;
+  use(c, (world.width + 2 * pad) * scale, (world.height + 2 * pad) * scale);
   rect(0, 0, c.width, c.height, "#2ab4cf");
-  for (let i = 0; i < 4200; i++) {
-    let x = rng(c.width),
+  for (let i = 0; i < 12000; i++) {
+    const x = rng(c.width),
       y = rng(c.height);
     rect(x, y, 2 + rng(10), 1, i % 3 ? "#86e4e2" : "#1aa3c2");
     if (i % 8 === 0) rect(x + 6, y - 1, 4, 1, "#d7fff6");
   }
-  for (let j = 0; j < 3; j++)
-    for (let i = 0; i < 3; i++) {
-      const a = j * 3 + i;
+  ctx.translate(pad * scale, pad * scale);
+  // Sandbanks under the ring. Leave the two cross-bay bridges over water.
+  ctx.lineCap = ctx.lineJoin = "round";
+  const ring = roads
+    .filter((r) => !r.shortcut)
+    .flatMap((r) => r.path.slice(0, -1))
+    .map((i) => tiles[i]);
+  ctx.beginPath();
+  for (const t of ring) ctx.lineTo(t.x * scale, t.y * scale);
+  ctx.closePath();
+  for (const [diameter, color] of [
+    [109, "#25a8c9"],
+    [103, "#82e6df"],
+    [94, "#fff5bf"],
+    [88, "#ffc975"],
+    [77, "#82bc5b"],
+    [71, "#b7df7a"],
+  ]) {
+    ctx.lineWidth = diameter;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+  for (const t of ring) {
+    const x = t.x * scale,
+      y = t.y * scale;
+    if (t.big) {
+      circle(x, y, 54, "#77e1d9");
+      circle(x, y, 51, light);
+      circle(x, y, 48, gold);
+      circle(x, y, 45, "#b7df7a");
+    }
+    for (let k = 0; k < 18; k++) {
+      const a = rng(628) / 100;
+      rect(
+        x + Math.cos(a) * 33,
+        y + Math.sin(a) * 33,
+        3,
+        2,
+        [white, "#86bc4f", "#ee8554"][k % 3],
+      );
+    }
+  }
+  function island(cx, cy, w, h, kind) {
+    ctx.save();
+    ctx.translate(cx * scale, cy * scale);
+    const rx = w * scale,
+      ry = h * scale;
+    for (let x = -rx; x <= rx; x++) {
+      const r = Math.floor(ry * Math.sqrt(1 - (x / rx) ** 2));
+      const y = Math.floor(Math.sin(x / 25 + cy) * 7 + Math.sin(x / 9) * 2);
+      for (const [dy, edge, color] of [
+        [10, 4, "#188ead"],
+        [5, 3, "#68e2db"],
+        [0, 2, "#fff9d3"],
+        [0, 0, "#ffd58a"],
+        [-3, -6, "#eb9956"],
+        [-6, -7, "#fff0a5"],
+        [-7, -11, "#78bf58"],
+        [-10, -12, "#a8db72"],
+      ]) {
+        if (r + edge > 0) rect(x, y + dy - r - edge, 1, 2 * (r + edge), color);
+      }
+    }
+    for (let i = 0; i < (rx * ry) / 95; i++) {
+      const x = rng(2 * rx) - rx,
+        y = rng(2 * ry) - ry;
+      if ((x / rx) ** 2 + (y / ry) ** 2 < 0.68)
+        rect(x, y, 3, 2, [white, "#81c75d", "#ffaf51", "#88cf60"][i % 4]);
+    }
+    if (kind === "palm") {
+      palm(-16, 1);
+      palm(2, 8);
+      tree(22, 4);
+      ctx.restore();
+      return;
+    }
+    for (let x = -rx * 0.88; x < rx * 0.88; x++) {
+      const y = Math.round(ry * 0.13 * Math.sin((x + cy * 21) / 50));
+      rect(x, y, 1, 19, "#79b652");
+      rect(x, y + 1, 1, 16, "#edb578");
+      rect(x, y + 2, 1, 13, "#ffe4aa");
+    }
+    for (let r = 0; r < 2; r++) {
+      const end = Math.floor((rx * 0.67) / 35);
+      for (let i = -end; i <= end; i++) {
+        const x = i * 35 + r * 9,
+          y =
+            Math.round(ry * 0.13 * Math.sin((x + cy * 21) / 50)) +
+            (r ? 57 : -8) +
+            rng(6);
+        if (kind === "city" || kind === "tech") {
+          const h = 22 + rng(r ? 20 : 49),
+            t =
+              kind === "tech"
+                ? ["#91ded6", white, "#a7ccf4"]
+                : [light, "#ffb597", white];
+          block(x - 13, y, 27, h, t[rng(3)], "#967365", "#4184a5");
+          rect(x - 14, y - h - 3, 29, 5, [red, blue, "#31999a"][rng(3)]);
+          if (h > 46) flag(x, y - h - 15, 13);
+        } else if (kind === "old" || i % 3 !== 0)
+          home(x, y, [red, blue, "#ed9045"][rng(3)]);
+        else palm(x, y);
+      }
+    }
+    for (let i = 0; i < rx / 7; i++) {
+      const x = rng(Math.floor(rx * 1.54)) - rx * 0.77;
+      const y = (i % 2 ? 22 : 68) + rng(9);
+      if (kind === "coast" && i % 3 === 0) palm(x, y);
+      else tree(x, y, i % 3 === 0 ? 2 : 1);
+    }
+    if (kind === "coast" || kind === "old") wheel(rx * 0.25, -36);
+    if (kind === "tech" || kind === "coast" || kind === "city") {
       ctx.save();
-      ctx.translate(120 + i * 288, 120 + j * 240);
-      // Terraced islands with sandy shores, piers and trails.
-      ctx.beginPath();
-      ctx.rect(24, 24, 240, 192);
-      ctx.clip();
-      for (let x = 24; x < 264; x++) {
-        let coast = Math.round(
-          [204, 186, 155, 172, 119, 182, 180, 171, 186][a] +
-            14 * Math.sin(x / 27 + a) +
-            5 * Math.cos(x / 11) +
-            rng(3),
-        );
-        rect(x, 24, 1, coast, "#95ede1");
-        rect(x, 24, 1, coast - 6, "#f1fff1");
-        rect(x, 24, 1, coast - 9, "#efb571");
-        rect(x, 24, 1, coast - 13, "#ffdf99");
-        rect(x, 24, 1, coast - 24, "#428b5d");
-        rect(x, 24, 1, coast - 28, "#82c964");
-        rect(x, 24, 1, coast - 33, "#abe071");
-      }
-      for (let k = 0; k < 270; k++) {
-        let x = 30 + rng(220),
-          y = 30 + rng(a === 4 ? 54 : 92);
-        rect(x, y, 3, 2, ["#88cb58", "#fff8b1", "#87c561", "#ffb66b"][k % 4]);
-      }
-      for (let x = 0; x < 290; x++) {
-        let y = 83 + Math.floor(Math.sin((x + a * 20) / 41) * 12);
-        rect(x, y, 1, 18, "#89be5c");
-        rect(x, y + 1, 1, 15, "#efc482");
-        rect(x, y + 2, 1, 12, "#fceac1");
-      }
-      if (a === 0 || a === 2 || a === 7) {
-        for (let r = 0; r < 2; r++)
-          for (let n = 0; n < 7; n++) {
-            let x = 34 + n * 31 + r * 10,
-              y = 85 + 52 * r + rng(6),
-              h = 23 + rng(46);
-            if (a === 0 && n === 4 && r === 1) h = 87;
-            rect(x + 4, y, 25, 4, "#578457");
-            block(
-              x,
-              y,
-              26,
-              h,
-              [light, "#ffe29e", "#95d5e1", white, "#ffad83"][(n + r + a) % 5],
-              "#987467",
-              "#4184a5",
-            );
-            rect(x - 1, y - h - 3, 28, 4, [red, "#4984ab", "#268f99"][n % 3]);
-            rect(x + 5, y - h - 9, 7, 6, "#6a7780");
-            if (h > 53) flag(x + 12, y - h - 15, 13);
-          }
-      } else {
-        for (let n = 0; n < 6; n++)
-          home(52 + n * 36, 80 + rng(7), [red, blue, "#e88037"][n % 3]);
-        if (a !== 4)
-          for (let n = 0; n < 5; n++)
-            home(47 + n * 44, 129 + rng(10), [red, red, "#5096bd"][n % 3]);
-      }
-      for (let n = 0; n < 23; n++) {
-        let x = 30 + rng(225),
-          y = n % 2 ? 72 + rng(18) : 132 + rng(18);
-        if (a === 4) y = 72 + rng(15);
-        tree(x, y, n % 4 === 0 ? 2 : 1);
-      }
-      if (a === 0 || a === 7) {
-        for (let n = 0; n < 9; n++) tree(43 + n * 25, 166 + rng(12));
-        for (let n = 0; n < 19; n++) {
-          let x = 30 + rng(220),
-            y = 178 + rng(7);
-          rect(x, y, 3, 2, white);
-          rect(x + 1, y, 1, 2, red);
-        }
-      }
-      if (a === 1 || a === 5 || a === 6) wheel(127, 97);
-      if (a === 4 || a === 2 || a === 3) {
-        ctx.save();
-        ctx.translate(a === 4 ? 87 : 189, a === 4 ? 106 : 156);
-        ctx.scale(1.45, 1.45);
-        tower(0, 0);
-        ctx.restore();
-      }
-      if (a === 4 || a === 3 || a === 1) {
-        const px = a === 4 ? 123 : 68,
-          py = a === 4 ? 95 : 155;
-        for (let k = 0; k < 9; k++) {
-          rect(px, py + k * 5, 19, 5, brown);
-          rect(px + 1, py + k * 5, 17, 4, "#da874e");
-          rect(px + 1, py + k * 5, 16, 1, "#ffbf7d");
-        }
-      }
-      if (a === 4) {
-        boat(186, 182, 2);
-        boat(67, 191, 1);
-        gull(220, 135);
-      }
-      for (let k = 0; k < 5; k++)
-        palm(39 + k * 50, a === 4 ? 101 + rng(16) : 151 + rng(13));
+      ctx.translate(-rx * 0.48, 54);
+      ctx.scale(1.65, 1.65);
+      tower(0, 0);
       ctx.restore();
     }
-  for (let n = 0; n < 9; n++) {
-    boat(40 + rng(970), 62, 1);
-    boat(40 + rng(970), 907, 1);
+    for (let i = 0; i < 10; i++) {
+      rect(-16, ry - 20 + 6 * i, 23, 6, brown);
+      rect(-15, ry - 20 + 6 * i, 21, 5, "#e4954c");
+      rect(-14, ry - 20 + 6 * i, 19, 1, light);
+    }
+    ctx.restore();
   }
-  for (let n = 0; n < 4; n++) {
-    boat(39, 167 + n * 195, 2);
-    boat(1051, 199 + n * 190, 2);
+  island(13.6, 5.25, 4.3, 3.2, "city");
+  island(22.4, 4.8, 4.4, 3.35, "coast");
+  island(13.7, 23, 4.4, 3.3, "old");
+  island(22.6, 23.15, 4.3, 3.5, "tech");
+  island(5.3, 13.7, 4.3, 4.3, "old");
+  island(30.9, 14, 4.4, 4.4, "coast");
+  for (const [x, y] of [
+    [5, 4],
+    [30, 4],
+    [5, 24],
+    [30, 24],
+    [14, 14],
+    [23, 14],
+    [18, -1.4],
+    [18, 29.4],
+  ])
+    island(x, y, 1.34, 0.81, "palm");
+  for (const [x, y] of [
+    [6.6, 5.9],
+    [13, 12],
+    [18, 14],
+    [24, 16],
+    [7, 23.7],
+    [28.9, 23.5],
+    [3.6, 19.3],
+    [28.8, 5.8],
+    [11, 30.3],
+    [1, 4],
+    [24, -1],
+    [33, 24],
+    [-2, 13],
+    [38, 17],
+    [11.6, -1.3],
+    [23, 30.5],
+  ]) {
+    boat(x * scale, y * scale, 1 + rng(2));
+    gull(x * scale + 31, y * scale - 50);
   }
+  for (const [j, t] of ring.entries()) {
+    const prev = ring[(j + ring.length - 1) % ring.length],
+      next = ring[(j + 1) % ring.length];
+    if (t.big || j % 3 === 2) continue;
+    const a = Math.atan2(next.y - prev.y, next.x - prev.x);
+    const side = j % 2 ? 1 : -1;
+    const x = t.x * scale + side * Math.sin(a) * 34,
+      y = t.y * scale - side * Math.cos(a) * 34 + 6;
+    if (j % 7 === 1) palm(x - 3, y);
+    else tree(x, y);
+  }
+  return pad;
 }
 export function sprite(key) {
   let c = document.createElement("canvas");

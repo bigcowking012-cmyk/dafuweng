@@ -1,8 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { game, act, expire, settle, view, worth } from "../public/game.js";
+import {
+  game,
+  act,
+  expire,
+  settle,
+  view,
+  worth,
+  purchaseOpen,
+} from "../public/game.js";
 import {
   neighbors,
+  roads,
+  arrow,
   walk,
   tiles,
   exits,
@@ -13,37 +23,102 @@ import {
 } from "../public/city.js";
 const send = (g, i, op, n, k, now = 0) =>
   act(g, g.players[i], { op, n, k, round: g.round }, now);
-const to = (x, y) => tiles.findIndex((t) => t.x === x && t.y === y);
-const east = to(7, 5),
-  mall = to(9, 5);
+const east = roads[0].path[1],
+  mall = roads[0].path[5];
 function setup() {
   const g = game(["a", "b", "c"]);
   for (const p of g.players) assert(send(g, p.id, "direction", east));
   return g;
 }
-test("all 124 spaces connected, 20 four-plot streets, 8 independent landmarks", () => {
+test("one ring, two shortcuts, four three-way junctions and no hidden edges", () => {
   const seen = new Set([0]);
-  for (const i of seen) neighbors[i].forEach((j) => seen.add(j));
+  for (const i of seen)
+    for (const j of neighbors[i]) {
+      assert(neighbors[j].includes(i));
+      seen.add(j);
+    }
+  assert.equal(tiles.length, 124);
   assert.equal(seen.size, 124);
-  const g = setup();
-  for (const [i, s] of g.streets.entries())
-    assert.equal(tiles.filter((t) => t.street === i).length, s.big ? 1 : 4);
-  assert.equal(tiles.filter((t) => t.big).length, 8);
-  assert.equal(neighbors.filter((n) => n.length > 2).length, 12);
+  assert.deepEqual(
+    roads.map((r) => r.path.length - 1),
+    [25, 25, 25, 25, 13, 13],
+  );
+  assert.equal(neighbors.filter((a) => a.length === 3).length, 4);
+  assert.equal(neighbors.filter((a) => a.length === 2).length, 120);
+  for (const [i, t] of tiles.entries()) {
+    const p = { pos: i, from: null };
+    const next = exits(p);
+    if (next.length === 3)
+      assert.equal(new Set(next.map((j) => arrow(i, j))).size, 3);
+    for (const u of tiles.slice(i + 1))
+      assert(
+        Math.max(Math.abs(t.x - u.x), Math.abs(t.y - u.y)) >
+          (t.big || u.big ? 1.38 : 1.03),
+      );
+  }
 });
-test("fork on landing offers forward exits; mid-route fork never reverses", () => {
+test("20 continuous residential streets and 8 single-stop sites separated by public spaces", () => {
+  const g = setup();
+  for (const d of [0, 1, 2, 3]) {
+    const groups = g.streets.flatMap((s, i) =>
+      s.d === d ? [tiles.flatMap((t, j) => (t.street === i ? [j] : []))] : [],
+    );
+    assert.deepEqual(groups.map((a) => a.length).sort(), [1, 1, 3, 4, 4, 4, 5]);
+    for (const group of groups) {
+      if (group.length === 1) {
+        assert(tiles[group[0]].big);
+        assert.deepEqual(neighbors[group[0]].map((i) => tiles[i].base).sort(), [
+          "park",
+          "plaza",
+        ]);
+      } else {
+        for (let i = 1; i < group.length; i++)
+          assert(neighbors[group[i]].includes(group[i - 1]));
+      }
+    }
+  }
+});
+test("landing at a junction offers forward exits only, passing it never reverses", () => {
   const g = setup(),
-    p = g.players[0];
-  send(g, 0, "roll", 6);
-  assert.equal(p.pos, to(12, 5));
-  assert.equal(exits(p).length, 3);
+    p = g.players[0],
+    q = g.players[1];
+  const { path } = roads[4];
+  for (const actor of [p, q]) {
+    Object.assign(actor, {
+      pos: path.at(-4),
+      from: path.at(-5),
+      direction: null,
+    });
+  }
+  send(g, 0, "roll", 3);
+  assert.equal(p.pos, 1);
+  assert.equal(exits(p).length, 2);
   assert(!send(g, 0, "direction", p.from));
-  assert(send(g, 0, "direction", to(12, 6)));
-  assert.equal(walk(p, 1)[0], to(12, 6));
-  const q = g.players[1];
-  const route = walk(q, 7);
-  assert.equal(route[5], to(12, 5));
-  assert.notEqual(route[6], route[4]);
+  const onward = roads[1].path[1];
+  assert(send(g, 0, "direction", onward));
+  assert.equal(walk(p, 1)[0], onward);
+  const route = walk(q, 4);
+  assert.equal(route[2], 1);
+  assert.notEqual(route[3], route[1]);
+});
+test("public dice match actual travel, bonus is separate and a reroll is rejected", () => {
+  const g = setup();
+  for (const [i, n] of [undefined, 5, 7].entries()) {
+    const p = g.players[i];
+    p.cards[1] = 1;
+    p.bonus = 2;
+    assert(send(g, i, "roll", n));
+    const dice = view(g, (i + 1) % 3).players[i].dice;
+    assert.equal(dice.length, n === 7 ? 2 : 1);
+    assert(dice.every((x) => Number.isInteger(x) && x >= 1 && x <= 6));
+    if (n === 5) assert.deepEqual(dice, [5]);
+    assert.equal(p.roll, dice.reduce((a, b) => a + b) + (n == null ? 2 : 0));
+    assert.equal(p.route.length, p.roll);
+    assert(!send(g, i, "roll", n));
+    assert.equal(p.bonus, n == null ? 0 : 2);
+  }
+  settle(g);
+  assert(g.players.every((p) => !p.dice.length && !p.roll));
 });
 test("5s exclusive window, blinded bids, immediate refund and instant rent only to later arrivals", () => {
   const g = setup();
@@ -94,7 +169,7 @@ test("late bids rejected; no round-end settlement until finished; tie produces o
 });
 test("same owner, nonadjacent rent, no leakage into another street or independent large plot", () => {
   const g = setup(),
-    [t, u, v, w] = g.board.filter((x) => x.street === 7);
+    [t, u, v, w] = g.board.filter((x) => x.street === 3);
   for (const a of [t, u, v, w, g.board[mall]]) a.owner = 1;
   u.owner = 0;
   v.lv = 2;
@@ -106,13 +181,13 @@ test("each large business triggers only on landing, no periodic payments or prod
   for (let k = 0; k < businesses.length; k++) {
     const g = setup(),
       [a, b, c] = g.players;
-    assert(send(g, 0, "roll", 3));
+    assert(send(g, 0, "roll", 5));
     assert(send(g, 0, "buy", 0, k));
     expire(g, 5000);
     const start = a.cash;
-    send(g, 1, "roll", 4);
+    send(g, 1, "roll", 6);
     assert.equal(a.cash, start);
-    send(g, 2, "roll", 3);
+    send(g, 2, "roll", 5);
     assert.equal(a.cash, start + (k === 2 ? 0 : fee(g.board[mall])));
     if (k === 3)
       assert.equal(
@@ -133,7 +208,7 @@ test("builder upgrades only a visitor’s eligible home within its district and 
   Object.assign(t, { kind: 2, owner: 1, lv: 1 });
   g.board[east].owner = 0;
   g.board[east].lv = 5;
-  const other = g.board[to(5, 5)];
+  const other = g.board[roads[0].path.at(-2)];
   other.owner = 0;
   const p = g.players[0];
   p.pos = mall;
@@ -150,7 +225,7 @@ test("owner pays for research, may rebuild once, cannot place a lab on residenti
   const g = setup(),
     p = g.players[0];
   Object.assign(g.board[mall], { kind: 3, owner: 0, lv: 1 });
-  send(g, 0, "roll", 3);
+  send(g, 0, "roll", 5);
   assert.equal(p.cash, 6120);
   assert(send(g, 0, "build", 0, 4));
   assert(!send(g, 0, "build", 0, 5));
@@ -160,4 +235,28 @@ test("owner pays for research, may rebuild once, cannot place a lab on residenti
   send(g, 1, "roll", 1);
   send(g, 1, "build", 0, 3);
   assert.equal(g.board[east].kind, -1);
+});
+test("prompts follow the exact landing, cash check, action lock and join deadline", () => {
+  const g = setup(),
+    [a, b, c] = g.players;
+  assert(!purchaseOpen(g, a, 0));
+  send(g, 2, "roll", 4);
+  assert(!purchaseOpen(g, c, 0));
+  send(g, 0, "roll", 1);
+  send(g, 1, "roll", 1);
+  b.cash = 0;
+  assert(purchaseOpen(g, b, 0));
+  assert(!send(g, 1, "buy"));
+  assert.equal(b.cash, 0);
+  assert(send(g, 0, "buy"));
+  assert(!purchaseOpen(g, a, 1));
+  assert(purchaseOpen(g, b, 4999));
+  assert(!purchaseOpen(g, b, 5000));
+  expire(g, 5000);
+  assert(!purchaseOpen(g, b, 5001));
+  const other = setup();
+  send(other, 0, "roll", 5);
+  assert(purchaseOpen(other, other.players[0], 0));
+  send(other, 0, "ready");
+  assert(!purchaseOpen(other, other.players[0], 1));
 });

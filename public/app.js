@@ -10,12 +10,14 @@ import {
   tiles,
   exits,
   arrow,
+  signpost,
 } from "./city.js";
-import { updateMap, camera } from "./map.js";
+import { updateMap, camera, inMotion } from "./map.js";
 let extra = 0,
   activeAuction = "",
   offset = 0;
 import {
+  purchaseOpen,
   game,
   act,
   bot,
@@ -108,6 +110,8 @@ function solo() {
   clearTimeout(timer);
   me = 0;
   code = "";
+  dismissed = "";
+  grace = false;
   resetMap = true;
   g = game(["小橘", "阿团", "可可", "桃桃"]);
   close();
@@ -179,6 +183,7 @@ function join(id, key) {
     if (ws !== socket) return;
     const m = JSON.parse(e.data);
     if (m.error) {
+      if (code && g) offer();
       if (!code || key) {
         ws = null;
         socket.close();
@@ -190,6 +195,7 @@ function join(id, key) {
       toast(m.error);
       return;
     }
+    if (key) resetMap = true;
     key = null;
     grace = m.grace;
     const first = code !== m.code;
@@ -239,6 +245,78 @@ function leave() {
   history.replaceState(null, "", location.pathname);
   solo();
 }
+// The instant action stays in the control bar. Only the optional prompt waits
+// for the local pawn, and never interrupts another player's actions.
+let dismissed = "",
+  offerSignature = "";
+const serverTime = () => Date.now() + (code ? offset : 0);
+function landingKey() {
+  const p = player();
+  return [code, me, g.round, p.pos, p.rolledAt].join("/");
+}
+function dismissOffer() {
+  dismissed = landingKey();
+  if (code) sessionStorage.setItem("passed" + code, dismissed);
+  $("#offer").hidden = true;
+}
+function offer() {
+  const el = $("#offer"),
+    p = player(),
+    t = g.board[p.pos],
+    a = g.auctions[p.pos],
+    key = landingKey();
+  if (
+    !purchaseOpen(g, p, serverTime()) ||
+    inMotion() ||
+    key === dismissed ||
+    (code && sessionStorage.getItem("passed" + code) === key)
+  ) {
+    el.hidden = true;
+    return;
+  }
+  const signature = [key, p.cash, a?.end].join("/");
+  if (!el.hidden && offerSignature === signature) return;
+  offerSignature = signature;
+  const short = p.cash < t.price;
+  const copy = a
+    ? '竞争报名剩余 <b data-time="' + a.end + '"></b>'
+    : t.big
+      ? "独立大型用地 · 选择业态后扣款"
+      : "普通住宅用地 · 购买后报名 5 秒";
+  html(
+    "#offer",
+    '<div class="offerhead"><canvas data-art="' +
+      (t.big ? "plot" : "lot") +
+      '"></canvas><div><strong>' +
+      t.name +
+      "</strong><small>" +
+      copy +
+      "</small></div></div>" +
+      '<div class="prices">售价 <b>' +
+      money(t.price) +
+      "</b>　现金 " +
+      money(p.cash) +
+      "</div>" +
+      (short
+        ? '<div class="short">现金不足，还差 ' +
+          money(t.price - p.cash) +
+          "</div>"
+        : "") +
+      '<div class="pair">' +
+      btn("放弃", "pass") +
+      btn(
+        a ? "竞争购买" : t.big ? "选择业态" : "购买",
+        t.big ? "tile:" + p.pos : "buy",
+        "gold",
+        short,
+      ) +
+      "</div>",
+  );
+  el.hidden = false;
+  clock();
+}
+$("#city").addEventListener("arrived", offer);
+
 function choices(p) {
   const t = g.board[p.pos],
     sale = g.auctions[p.pos];
@@ -251,11 +329,16 @@ function choices(p) {
     sale?.phase === "bid"
   )
     return "";
-  if (t.owner < 0 && (!sale || sale.phase === "join")) {
+  if (purchaseOpen(g, p, serverTime())) {
     return t.big
-      ? btn("选址建造 · " + t.price, "tile:" + p.pos, "gold")
+      ? btn(
+          (sale ? "竞争购买 · " : "选址建造 · ") + t.price,
+          "tile:" + p.pos,
+          "gold",
+          p.cash < t.price,
+        )
       : btn(
-          (sale ? "竞争 " : "买地 ") + fmt(t.price),
+          (sale ? "竞争购买 " : "买地 ") + fmt(t.price),
           "buy",
           "gold",
           p.cash < t.price,
@@ -272,7 +355,14 @@ function controls(p, t) {
     inside = a?.members.includes(me);
   const canTurn = exits(p).length > 1 && !p.ready;
   let label = p.roll
-    ? "掷出 " + p.roll + " 点 · " + t.name
+    ? (p.dice.length === 2
+        ? p.dice.join(" + ") + " = "
+        : p.boost
+          ? p.dice[0] + " + " + p.boost + " = "
+          : "掷出 ") +
+      p.roll +
+      " 点 · " +
+      t.name
     : districts[t.d] + " · " + t.name;
   let hint =
     esc(p.effect) ||
@@ -389,6 +479,7 @@ function tilePanel() {
     card: "随机获得一件道具。",
     fork: "正好停留可选下次出发方向，途中经过随机选路。",
     bank: "到访奖励 500 · 随时可存取",
+    plaza: "大型用地前的公共广场，可自由通行。",
     park: "休假补贴 450",
     gift: "幸运奖励 800",
   };
@@ -441,11 +532,11 @@ function tilePanel() {
   if (t.big) {
     if (here && own && upgrade(t))
       desc += btn("升级 · " + cost(t), "build", "ok full", p.cash < cost(t));
-    if (here && (own || (t.owner < 0 && a?.phase !== "bid"))) {
+    if (here && (own || purchaseOpen(g, p, serverTime()))) {
       const price = own ? 900 : t.price;
       desc +=
         "<h3>" +
-        (own ? "改建为一级" : "购买并建造") +
+        (own ? "改建为一级" : a ? "竞争购买并建造" : "购买并建造") +
         " · " +
         money(price) +
         "</h3><p>" +
@@ -488,6 +579,7 @@ function render() {
       '<b id="clock"></b></span>',
   );
   controls(p, t);
+  offer();
   const a = g.auctions[p.pos];
   if (a?.phase === "bid" && a.members.includes(me) && a.offers[me] == null) {
     const key = g.round + "-" + p.pos + "-" + a.end;
@@ -536,10 +628,10 @@ function render() {
             "</span><small>" +
             (code && !seats[q.id]?.online
               ? "离线"
-              : q.ready
-                ? "已好"
-                : q.roll
-                  ? q.roll + " 点"
+              : q.roll
+                ? q.roll + " 点" + (q.ready ? " ✓" : "")
+                : q.ready
+                  ? "已好"
                   : "") +
             "</small><b>" +
             fmt(worth(g, q)) +
@@ -585,10 +677,10 @@ function report(all) {
 function clock() {
   for (const el of document.querySelectorAll("[data-time]"))
     el.textContent =
-      (
-        Math.max(0, +el.dataset.time - Date.now() - (code ? offset : 0)) / 1000
-      ).toFixed(1) + " 秒";
+      (Math.max(0, +el.dataset.time - serverTime()) / 1000).toFixed(1) + " 秒";
 
+  const end = $("#offer [data-time]")?.dataset.time;
+  if (end && +end <= serverTime()) $("#offer").hidden = true;
   if ($("#clock"))
     $("#clock").textContent =
       code && seconds
@@ -740,7 +832,7 @@ function refresh() {
             btn(
               arrow(p.pos, i) +
                 " " +
-                tiles[i].name +
+                signpost(p.pos, i) +
                 (p.direction === i ? " ✓" : ""),
               "direction:" + i,
               "full",
@@ -770,7 +862,7 @@ function refresh() {
   if (popup === "help")
     panel(
       "玩法指南",
-      "<h3>40 轮后按净资产排名</h3><p>所有人同步行动。每走 18 步领 1,200。停在岔路可选下次方向，途中随机。开局向右走 3 步到独立大地，可用遥控骰试试。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。</p><h3>买地与收租</h3><p>仅落脚生效。点击购买立即扣底价，5 秒内有对手报名则暗标 10 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>住宅最高五级。大地购买时选建筑，只有落脚才消费或拿道具，业主重访可升级或改建。暂允许负现金。</p><h3>投资与联机</h3><p>存款认购工厂，每份 5%。现金、存款、地产、珍藏品和持股份额合计为净资产。单人局有三位电脑对手，联机可选倒计时，超时自动掷骰。</p>" +
+      "<h3>40 轮后按净资产排名</h3><p>所有人同步行动。每走 18 步领 1,200。停在岔路可选下次方向，途中随机。四个三岔口连接外环和两条近道。开局选择北岸环路，用遥控骰走 5 步到国际中心。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。</p><h3>买地与收租</h3><p>落脚弹出提示，放弃仍能在准备前从底栏购买。点击购买立即扣底价，5 秒内有对手报名则暗标 10 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>住宅最高五级。大地购买时选建筑，只有落脚才消费或拿道具，业主重访可升级或改建。暂允许负现金。</p><h3>投资与联机</h3><p>存款认购工厂，每份 5%。现金、存款、地产、珍藏品和持股份额合计为净资产。单人局有三位电脑对手，联机可选倒计时，超时自动掷骰。</p>" +
         btn("重新开始单人局", "restart", "full", !!code),
     );
   if (popup === "restart")
@@ -868,6 +960,12 @@ function click(e) {
     action(cmd);
     return;
   }
+  if (cmd === "pass") {
+    dismissOffer();
+    return;
+  }
+  if (cmd === "tile" && n === player().pos && player().roll) dismissOffer();
+  if (cmd === "buy") $("#offer").hidden = true;
   if (cmd === "order") action(cmd, n, sel);
   else if (["zoom", "focus", "overview"].includes(cmd))
     camera(cmd, arg == null ? null : n);
@@ -907,7 +1005,10 @@ dlg.addEventListener("cancel", (e) => {
   else popup = "";
 });
 html("#help", icon("help") + "玩法");
-$("#city").addEventListener("inspect", (e) => open("tile", e.detail));
+$("#city").addEventListener("inspect", (e) => {
+  if (player().roll && player().pos === e.detail) dismissOffer();
+  open("tile", e.detail);
+});
 document.addEventListener("keydown", (e) => {
   if (!dlg.open && e.code === "Space") {
     e.preventDefault();

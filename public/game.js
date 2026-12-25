@@ -73,6 +73,9 @@ export function game(names, limit = 40) {
     art: 0,
     hold: {},
     roll: 0,
+    dice: [],
+    controlled: false,
+    boost: 0,
     ready: false,
     orders: {},
     cards: [1, 0, 0],
@@ -154,6 +157,20 @@ export function expire(g, now = Date.now()) {
       commitSale(g, i, a);
   }
 }
+// Cash is checked separately so an eligible visitor can see the shortfall.
+export function purchaseOpen(g, p, now = Date.now()) {
+  const t = g.board[p.pos],
+    a = g.auctions[p.pos];
+  return !!(
+    p.roll &&
+    !p.ready &&
+    !p.managed &&
+    !g.over &&
+    t.price &&
+    t.owner < 0 &&
+    (!a || (a.phase === "join" && now < a.end && !a.members.includes(p.id)))
+  );
+}
 export function act(g, p, a, now = Date.now()) {
   if (!p || g.over || a.round !== g.round) return false;
   const { op, n, k } = a;
@@ -186,8 +203,10 @@ export function act(g, p, a, now = Date.now()) {
     )
       return false;
     if (n != null) p.cards[n === 7 ? 1 : 0]--;
-    p.roll =
-      n === 7 ? 2 + random(6) + random(6) : (n ?? 1 + random(6) + p.bonus);
+    p.controlled = n != null && n !== 7;
+    p.dice = n === 7 ? [1 + random(6), 1 + random(6)] : [n ?? 1 + random(6)];
+    p.boost = n == null ? p.bonus : 0;
+    p.roll = p.dice.reduce((sum, x) => sum + x, p.boost);
     if (n == null) p.bonus = 0;
     p.rolledAt = now;
     p.route = walk(p, p.roll);
@@ -199,20 +218,8 @@ export function act(g, p, a, now = Date.now()) {
     }
     land(g, p);
   } else if (op === "ready" && p.roll) p.ready = true;
-  else if (
-    op === "buy" &&
-    p.roll &&
-    t.price &&
-    t.owner === -1 &&
-    p.cash >= t.price &&
-    !p.managed
-  ) {
+  else if (op === "buy" && purchaseOpen(g, p, now) && p.cash >= t.price) {
     if (t.big && (!Number.isInteger(k) || !businesses[k])) return false;
-    if (
-      sale &&
-      (sale.phase !== "join" || now >= sale.end || sale.members.includes(p.id))
-    )
-      return false;
     const auction = (g.auctions[p.pos] ??= {
       phase: "join",
       end: now + 5000,
@@ -408,6 +415,9 @@ export function settle(g) {
     p.effect = "";
     p.route = [];
     p.roll = 0;
+    p.dice = [];
+    p.controlled = false;
+    p.boost = 0;
     p.orders = {};
 
     p.ready = false;

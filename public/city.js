@@ -62,86 +62,155 @@ const types = {
   bank: "银行",
   gift: "奖池",
   park: "公园",
+  plaza: "广场",
   fork: "岔路",
   start: "起点",
 };
-export const tiles = [];
-function add(x, y, street, number, special) {
-  const s = streets[street];
-  const price = s
-    ? s.big
-      ? 2300 + 100 * s.d
-      : [1150, 950, 700, 800][s.d] + (street % 5) * 60 + number * 30
-    : 0;
-  const name = s ? s.name + (s.big ? "" : number + "号") : types[special];
-  tiles.push({
-    x,
-    y,
-    name,
-    street,
-    number,
-    base: price || special,
-    price,
-    big: !!s?.big,
-    d: s?.d ?? (y > 7 ? 2 : 0) + (x > 9 ? 1 : 0),
-    owner: -1,
-    lv: 0,
-    kind: -1,
+// Roads meet only at the four gates. Coordinates describe scenery, not adjacency.
+export const world = { width: 36, height: 28 };
+export const tiles = [],
+  neighbors = [],
+  roads = [];
+const gates = [
+  [10, 9, 0],
+  [26, 9, 1],
+  [26, 19, 3],
+  [10, 19, 2],
+];
+function add(x, y, d, street = null, number = 0, special = null) {
+  const s = streets[street],
+    big = !!s?.big;
+  const price = !s
+    ? 0
+    : big
+      ? 2300 + 100 * d
+      : [1150, 950, 700, 800][d] + (street % 5) * 60 + number * 30;
+  const name = s ? s.name + (big ? "" : number + "号") : types[special];
+  neighbors.push([]);
+  return (
+    tiles.push({
+      x,
+      y,
+      d,
+      name,
+      street,
+      number,
+      base: price || special,
+      price,
+      big,
+      owner: -1,
+      lv: 0,
+      kind: -1,
+    }) - 1
+  );
+}
+gates.forEach(([x, y, d], i) => add(x, y, d, null, 0, i ? "fork" : "start"));
+
+// Offsets from the north-west gate to each road's midpoint.
+// Landmarks get a wider footprint between a square and a park.
+const shore = [
+  [-0.06, -1.19],
+  [-0.4, -2.38],
+  [-0.75, -3.57],
+  [-0.94, -4.8],
+  [-0.72, -6.55],
+  [0.96, -7.55],
+  [2.04, -7.82],
+  [3.12, -8],
+  [4.2, -8],
+  [5.28, -7.77],
+  [6.36, -7.6],
+  [7.44, -7.5],
+];
+const west = [
+  [-1.15, -0.24],
+  [-2.3, -0.67],
+  [-3.45, -1.1],
+  [-4.6, -1.5],
+  [-5.8, -1.75],
+  [-7.57, -1.7],
+  [-9.25, -1.08],
+  [-9.74, 0.02],
+  [-9.92, 1.12],
+  [-9.76, 2.22],
+  [-9.57, 3.32],
+  [-9.6, 4.42],
+];
+const bridge = Array.from({ length: 6 }, (_, j) => [
+  (16 * (j + 1)) / 13,
+  0.85 * Math.sin(((j + 1) * 2 * Math.PI) / 13),
+]);
+// Keep an uninterrupted run of 3–5 homes, including at bends.
+function half(gate, kind) {
+  const [gx, gy, d] = gates[gate],
+    s = d * 7,
+    east = gx > 18,
+    south = gy > 14;
+  const order = [
+    [1, 0, 3, 4, 2],
+    [1, 0, 2, 3, 4],
+    [3, 0, 2, 1, 4],
+    [2, 1, 0, 3, 4],
+  ][d];
+  const street = (j, n) =>
+    Array.from({ length: n }, (_, i) => [s + order[j], i + 1]);
+  const layout = [
+    [
+      ...street(0, 3),
+      "plaza",
+      [s + (d === 1 ? 6 : 5)],
+      "park",
+      ...street(1, 5),
+      east ? "card" : "bank",
+    ],
+    [
+      ...street(2, 4),
+      "park",
+      [s + (d === 1 ? 5 : 6)],
+      "plaza",
+      ...street(3, 4),
+      east !== south ? "bank" : "gift",
+    ],
+    ["card", ...street(4, 4), east ? "park" : "gift"],
+  ][kind];
+  const points = [shore, west, bridge][kind];
+  return layout.map((entry, i) => {
+    let [dx, dy] = points[i];
+    if (kind === 0 && east) dy -= 0.9 * Math.sin((i * Math.PI) / 11);
+    if (kind === 1 && south) dx -= 0.9 * Math.sin((i * Math.PI) / 11);
+    const x = gx + (east ? -dx : dx);
+    const y = gy + (south ? -dy : dy) * (kind === 2 && east ? -1 : 1);
+    return Array.isArray(entry)
+      ? add(x, y, d, ...entry)
+      : add(x, y, d, null, 0, entry);
   });
 }
-// Four rows of junctions. An edge groups four homes under a single street id.
-add(6, 5, null, 0, "start");
-for (let y = 0; y < 4; y++)
-  for (let x = 0; x < 4; x++) {
-    if (x === 1 && y === 1) continue;
-    add(x * 6, y * 5, null, 0, x % 3 === 0 && y % 3 === 0 ? "gift" : "fork");
+function connect(name, a, b, kind) {
+  const path = [a, ...half(a, kind), ...half(b, kind).reverse(), b];
+  roads.push({ name, path, shortcut: kind === 2 });
+  for (let j = 1; j < path.length; j++) {
+    const i = path[j - 1],
+      k = path[j];
+    neighbors[i].push(k);
+    neighbors[k].push(i);
   }
-const horizontal = [
-  [0, 1, 7],
-  [2, 8, 9],
-  [14, 15, 21],
-  [16, 22, 23],
-];
-const plazas = [
-  [5, null, 12],
-  [6, 13, null],
-  [null, 19, 26],
-  [20, null, 27],
-];
-for (let row = 0; row < 4; row++)
-  for (let col = 0; col < 3; col++) {
-    let n = 0;
-    for (let i = 1; i <= 5; i++) {
-      const extra = i === (col === 1 ? 3 : col === 0 ? 1 : 5);
-      add(
-        col * 6 + i,
-        row * 5,
-        extra ? plazas[row][col] : horizontal[row][col],
-        extra ? 0 : ++n,
-        "card",
-      );
-    }
-  }
-const vertical = [
-  [3, 4, 10, 11],
-  [null, null, null, null],
-  [17, 18, 24, 25],
-];
-for (let row = 0; row < 3; row++)
-  for (let col = 0; col < 4; col++)
-    for (let i = 1; i <= 4; i++)
-      add(
-        col * 6,
-        row * 5 + i,
-        vertical[row][col],
-        i,
-        ["card", "park", "bank", "gift"][(i + col) % 4],
-      );
-export const neighbors = tiles.map((a) =>
-  tiles.flatMap((b, i) =>
-    Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1 ? [i] : [],
-  ),
-);
+}
+connect("北岸环路", 0, 1, 0);
+connect("东岸环路", 1, 2, 1);
+connect("南岸环路", 2, 3, 0);
+connect("西岸环路", 3, 0, 1);
+connect("北湾近道", 0, 1, 2);
+connect("南湾近道", 2, 3, 2);
+export function signpost(from, to) {
+  const road = roads.find(
+    ({ path }) =>
+      (path[0] === from && path[1] === to) ||
+      (path.at(-1) === from && path.at(-2) === to),
+  );
+  return road
+    ? road.name + " · " + (road.path.length - 1) + " 步 · " + tiles[to].name
+    : tiles[to].name;
+}
 export function exits(p) {
   const roads = neighbors[p.pos].filter((i) => i !== p.from);
   return roads.length ? roads : neighbors[p.pos];
@@ -149,7 +218,13 @@ export function exits(p) {
 export function arrow(i, j) {
   const a = tiles[i],
     b = tiles[j];
-  return b.x > a.x ? "→" : b.x < a.x ? "←" : b.y > a.y ? "↓" : "↑";
+  return Math.abs(b.x - a.x) > Math.abs(b.y - a.y)
+    ? b.x > a.x
+      ? "→"
+      : "←"
+    : b.y > a.y
+      ? "↓"
+      : "↑";
 }
 export const random = (n) => Math.floor(Math.random() * n);
 export function walk(p, count) {
