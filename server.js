@@ -1,3 +1,4 @@
+import { parcel } from "./public/city.js";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { WebSocketServer } from "ws";
@@ -95,8 +96,8 @@ function progress(r, force = false) {
         p.roll &&
         now - p.rolledAt < 3000 &&
         !p.managed &&
-        g.board[p.pos].price &&
-        [p.id, -1].includes(g.board[p.pos].owner)
+        g.board[parcel(p.pos)].price &&
+        [p.id, -1].includes(g.board[parcel(p.pos)].owner)
       ) {
         r.grace = Math.max(r.grace, p.rolledAt + 3000);
         continue;

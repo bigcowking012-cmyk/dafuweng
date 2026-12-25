@@ -89,6 +89,7 @@ function add(x, y, d, street = null, number = 0, special = null) {
   neighbors.push([]);
   return (
     tiles.push({
+      parcel: tiles.length,
       x,
       y,
       d,
@@ -180,14 +181,39 @@ function half(gate, kind) {
     if (kind === 1 && south) dx -= 0.9 * Math.sin((i * Math.PI) / 11);
     const x = gx + (east ? -dx : dx);
     const y = gy + (south ? -dy : dy) * (kind === 2 && east ? -1 : 1);
-    return Array.isArray(entry)
-      ? add(x, y, d, ...entry)
-      : add(x, y, d, null, 0, entry);
+    if (!Array.isArray(entry)) return add(x, y, d, null, 0, entry);
+    const index = add(x, y, d, ...entry),
+      t = tiles[index];
+    // The street stays on the centreline. Place lots on the same side for a whole block.
+    const sx = east ? -1 : 1,
+      sy = south ? -1 : 1;
+    let dxLot = 0,
+      dyLot = 0;
+    if (t.big) {
+      dyLot = -1.24 * sy;
+    } else if (kind === 0) {
+      if (i < 3) {
+        dxLot = 1.08 * sx;
+        dyLot = -0.18 * sy;
+      } else dyLot = 1.04 * sy;
+    } else if (kind === 1) {
+      if (i < 4) dyLot = 1.06 * sy;
+      else dxLot = 1.08 * sx;
+    } else dyLot = 1.04 * sy;
+    t.plot = {
+      x: x + dxLot,
+      y: y + dyLot,
+      w: t.big ? 2.12 : 0.98,
+      h: t.big ? 1.42 : 0.96,
+    };
+    return index;
   });
 }
 function connect(name, a, b, kind) {
   const path = [a, ...half(a, kind), ...half(b, kind).reverse(), b];
   roads.push({ name, path, shortcut: kind === 2 });
+}
+function link(path) {
   for (let j = 1; j < path.length; j++) {
     const i = path[j - 1],
       k = path[j];
@@ -201,6 +227,25 @@ connect("南岸环路", 2, 3, 0);
 connect("西岸环路", 3, 0, 1);
 connect("北湾近道", 0, 1, 2);
 connect("南湾近道", 2, 3, 2);
+// Preserve existing parcel IDs. Extra road positions reference the same parcel,
+// so neither the economy nor an auction can count a large site twice.
+export const boardSize = tiles.length;
+export const parcel = (pos) => tiles[pos].parcel;
+for (const road of roads) {
+  road.path = road.path.flatMap((index, j) => {
+    const t = tiles[index];
+    if (!t.big) return [index];
+    const sign = Math.sign(
+      tiles[road.path[j + 1]].x - tiles[road.path[j - 1]].x,
+    );
+    const second = tiles.length;
+    neighbors.push([]);
+    tiles.push({ x: t.x + 0.54 * sign, y: t.y, parcel: index });
+    t.x -= 0.54 * sign;
+    return [index, second];
+  });
+  link(road.path);
+}
 export function signpost(from, to) {
   const road = roads.find(
     ({ path }) =>
@@ -244,7 +289,9 @@ export function walk(p, count) {
 }
 export const fee = (t) =>
   t.big
-    ? Math.round(businesses[t.kind][1] * (0.7 + 0.3 * t.lv))
+    ? t.lv === 0
+      ? 0
+      : Math.round(businesses[t.kind][1] * (0.7 + 0.3 * t.lv))
     : Math.round(t.price * 0.18 * [1, 1.5, 2, 3, 4, 5][t.lv]);
 export function rent(t, g) {
   if (t.owner === -1) return 0;
@@ -266,7 +313,7 @@ export function rent(t, g) {
 export function upgrade(t) {
   return t.owner >= 0 && t.lv < (t.big ? 3 : 5);
 }
-export const cost = (t) => (t.big ? 700 * t.lv : 300 + t.lv * 100);
+export const cost = (t) => (t.big ? 700 * Math.max(1, t.lv) : 300 + t.lv * 100);
 export function record(g, p, text) {
   p.effect = text;
   p.notes.push(text);
@@ -275,6 +322,36 @@ export function record(g, p, text) {
 function grant(p, i, qty = 1) {
   p.cards[i] += qty;
   return powers[i] + " ×" + qty;
+}
+const feeNames = [
+  "住宿费",
+  "购物款",
+  "施工费",
+  "研发费",
+  "游乐园门票",
+  "餐费",
+  "电影票",
+  "汽车城消费",
+  "度假费",
+  "展览门票",
+];
+function payOwner(g, p, t, amount, label) {
+  const owner = g.players[t.owner];
+  p.cash -= amount;
+  owner.cash += amount;
+  owner.notes.push(t.name + " " + label + " +" + amount);
+  g.payments.push({
+    id: ++g.paymentId,
+    round: g.round,
+    payer: p.id,
+    owner: t.owner,
+    site: t.parcel,
+    pos: p.pos,
+    label,
+    amount,
+  });
+  // Keep recent transfers across round changes, including timeout rolls.
+  if (g.payments.length > 12) g.payments.shift();
 }
 function visit(g, p, t) {
   const owner = g.players[t.owner],
@@ -286,11 +363,8 @@ function visit(g, p, t) {
   if (k === 2 && !eligible.length)
     return record(g, p, "本区无可升级住宅 · 免收费");
   const price = fee(t);
-  p.cash -= price;
-  if (owner !== p) {
-    owner.cash += price;
-    owner.notes.push(businesses[k][0] + " 收入 +" + price);
-  }
+  if (owner === p) p.cash -= price;
+  else payOwner(g, p, t, price, feeNames[k]);
   let result = "";
   switch (k) {
     case 0:
@@ -340,10 +414,10 @@ function visit(g, p, t) {
   record(g, p, businesses[k][0] + " −" + price + " · " + result);
 }
 export function land(g, p) {
-  const t = g.board[p.pos];
+  const t = g.board[parcel(p.pos)];
   if (t.price) {
     if (t.owner < 0) return;
-    if (t.big) return visit(g, p, t);
+    if (t.big) return t.lv > 0 ? visit(g, p, t) : undefined;
     if (t.owner === p.id) return;
     let amount = rent(t, g);
     const reduced = p.cards[2] > 0;
@@ -352,9 +426,7 @@ export function land(g, p) {
       amount = Math.floor(amount / 2);
     }
     const owner = g.players[t.owner];
-    p.cash -= amount;
-    owner.cash += amount;
-    owner.notes.push(t.name + " 收租 +" + amount);
+    payOwner(g, p, t, amount, "过路费");
     record(
       g,
       p,

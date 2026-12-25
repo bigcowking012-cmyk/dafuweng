@@ -1,6 +1,7 @@
 import { colors, islands, sprite } from "./art.js";
 import {
   tiles,
+  parcel,
   roads,
   world,
   businesses,
@@ -17,7 +18,7 @@ const sprites = new Map(),
   back = document.createElement("canvas");
 const pad = islands(back, world, roads, tiles);
 const width = world.width + 3,
-  height = world.height + 3;
+  height = world.height + 5;
 const dice = document.querySelector("#dice");
 const pipSets = [
   [5],
@@ -86,10 +87,10 @@ function track(c, X, Y, size, small = false) {
     for (const [thick, color] of small
       ? [[0.52, fill]]
       : [
-          [0.75, ink],
-          [0.64, shortcut ? "#238c92" : "#bd7345"],
-          [0.53, fill],
-          [0.33, "#fff2c0"],
+          [0.99, ink],
+          [0.93, shortcut ? "#58bcac" : "#b38252"],
+          [0.84, fill],
+          [0.76, "#f9e5af"],
         ]) {
       c.strokeStyle = color;
       c.lineWidth = Math.max(1.5, thick * size);
@@ -168,6 +169,216 @@ function position(p, ts) {
   }
   return tiles[p.pos];
 }
+// Property signs live off the walking surface. A wide plot has two curb cuts.
+function drawLot(c, t, size, sale, lit) {
+  const wide = t.big,
+    x = t.plot.w * 50,
+    y = t.plot.h * 50;
+  const own = t.owner >= 0;
+  const trim = own ? colors[t.owner] : wide ? "#ffa830" : tints[t.d];
+  const vacant = t.lv === 0;
+  c.save();
+  c.scale(size / 100, size / 100);
+  box(c, -x, -y + 3, x * 2, y * 2, 8, "#936b48", ink, 2);
+  box(
+    c,
+    -x,
+    -y,
+    x * 2,
+    y * 2 - 2,
+    8,
+    wide ? "#ffe199" : "#fff5ca",
+    lit ? "#ff702e" : ink,
+    lit ? 5 : 2,
+  );
+  box(
+    c,
+    -x + 4,
+    -y + 4,
+    x * 2 - 8,
+    y * 2 - 10,
+    5,
+    wide ? "#b0d86b" : "#aada78",
+    trim,
+    4,
+  );
+  // A few flowers and the fenced perimeter distinguish the site from a road tile.
+  for (let side of [-1, 1]) {
+    for (let j = 0; j < 3; j++) {
+      const sx = side * (x - 12 - 5 * j),
+        sy = -y + 12 + (j % 2) * 6;
+      box(c, sx - 3, sy - 2, 6, 5, 1, j === 1 ? "#fff9be" : "#77b563");
+    }
+  }
+  const detail = size > 45 && !overview;
+  const cy = detail ? (wide ? -19 : -17) : 0;
+  if (vacant && own) {
+    const d = wide ? 65 : 41;
+    box(c, -5, cy + 3, 10, d * 0.65, 1, "#b5703d", ink, 2);
+    box(c, -d / 2 - 3, cy - d / 2 - 3, d + 6, d + 6, 9, trim, ink, 3);
+    box(c, -d / 2, cy - d / 2, d, d, 7, trim, "white", 2);
+    c.drawImage(
+      art("pet" + t.owner),
+      -d * 0.46,
+      cy - d * 0.46,
+      d * 0.92,
+      d * 0.92,
+    );
+  } else if (vacant) {
+    const w = wide ? 83 : 53;
+    box(c, -4, cy, 8, w * 0.55, 1, "#c28248", "#75412a", 2);
+    box(c, -w / 2, cy - w * 0.34, w, w * 0.61, 5, "#a65226", "#713923", 3);
+    box(c, -w / 2 + 3, cy - w * 0.34 + 3, w - 6, w * 0.61 - 7, 3, "#ef873d");
+    if (detail)
+      text(
+        c,
+        sale ? (sale.phase === "join" ? "报名" : "暗标") : "出售",
+        0,
+        cy - 2,
+        wide ? 27 : 18,
+        "#fff9d8",
+      );
+    else text(c, "¥", 0, cy, w * 0.49, "#fff9d8");
+  } else {
+    const w = wide ? 123 : 73;
+    c.drawImage(
+      art(wide ? String(t.kind + 2) : "home" + t.lv),
+      -w / 2,
+      cy - w * 0.36,
+      w,
+      w * 0.73,
+    );
+    box(c, -x + 1, -y + 1, 28, 28, 8, trim, ink, 2);
+    c.drawImage(art("pet" + t.owner), -x + 3, -y + 3, 24, 24);
+    if (detail) {
+      box(c, x - 24, -y + 1, 23, 21, 5, ink);
+      text(c, t.lv, x - 13, -y + 12, 15, "white");
+    }
+  }
+  if (detail) {
+    const label = wide && !vacant ? businesses[t.kind][0] : t.name;
+    const line = own
+      ? wide && vacant
+        ? "地皮 · 免收"
+        : (wide ? "费" : "租") + rent(t, g)
+      : "¥" + t.price;
+    const band = wide ? 48 : 36;
+    box(c, -x + 3, y - band - 5, x * 2 - 6, band, 4, "#fff9e3");
+    text(
+      c,
+      label,
+      0,
+      y - band * 0.74 - 5,
+      wide ? 21 : label.length > 5 ? 14 : 16,
+    );
+    text(c, line, 0, y - band * 0.26 - 5, wide ? 19 : 15, "#914a1c");
+  }
+  c.restore();
+}
+
+// Keep the animation clock local. Never infer payments from a balance change:
+// a landing may include a reward, a discount, or several other receipts.
+let seenPayment = 0,
+  transfers = [],
+  flashTimer;
+const notices = document.querySelector("#tolls"),
+  wallet = document.querySelector("#wallet");
+function collectPayments(reset) {
+  if (reset) {
+    transfers = [];
+    seenPayment = g.paymentId;
+    notices.replaceChildren();
+    if (notices.matches(":popover-open")) notices.hidePopover();
+    clearTimeout(flashTimer);
+    delete wallet.dataset.payment;
+    return;
+  }
+  for (const event of g.payments) {
+    if (event.id <= seenPayment) continue;
+    const move = anim[event.payer];
+    const at = move?.round === event.round ? move.end : performance.now();
+    transfers.push({ ...event, at });
+    seenPayment = event.id;
+  }
+}
+function notifyPayment(e) {
+  const income = e.owner === id;
+  if (!income && e.payer !== id) return;
+  const node = document.createElement("div");
+  node.className = income ? "income" : "outgoing";
+  const amount = document.createElement("strong");
+  amount.textContent = (income ? "+" : "−") + e.amount.toLocaleString("en-US");
+  const who = income
+    ? "收到 " + g.players[e.payer].name + " 的"
+    : "向 " + g.players[e.owner].name + " 支付";
+  node.append(amount, who + e.label + " · " + g.board[e.site].name);
+  notices.append(node);
+  if (notices.showPopover && !notices.matches(":popover-open"))
+    notices.showPopover();
+  wallet.dataset.payment = node.className;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => delete wallet.dataset.payment, 1400);
+  setTimeout(() => {
+    node.remove();
+    if (!notices.childElementCount && notices.matches(":popover-open"))
+      notices.hidePopover();
+  }, 3100);
+}
+function drawPayments(c, points, X, Y, ts) {
+  transfers = transfers.filter((e) => !e.shown || ts - e.at < 1650);
+  const rows = new Map();
+  for (const e of transfers) {
+    if (ts < e.at) continue;
+    if (!e.shown) {
+      e.shown = true;
+      e.at = ts;
+      notifyPayment(e);
+    }
+    const f = (ts - e.at) / 1650;
+    const t = g.board[e.site],
+      lot = t.plot;
+    c.save();
+    c.globalAlpha = Math.min(1, (1 - f) * 4);
+    c.shadowBlur = 13;
+    c.shadowColor = "#ffac13";
+    box(
+      c,
+      X(lot.x) - (unit * lot.w) / 2,
+      Y(lot.y) - (unit * lot.h) / 2,
+      unit * lot.w,
+      unit * lot.h,
+      7,
+      "#fff2a82b",
+      "#ffdb3c",
+      4,
+    );
+    c.shadowBlur = 0;
+    for (const income of [false, true]) {
+      const who = income ? e.owner : e.payer;
+      const point = income ? points[who] : tiles[e.pos];
+      const row = rows.get(point) || 0;
+      rows.set(point, row + 1);
+      const value = (income ? "+" : "−") + e.amount.toLocaleString("en-US");
+      const x = X(point.x),
+        y = Y(point.y) - unit * 0.32 - 34 - 28 * f - row * 30;
+      const w = value.length * 13 + 18;
+      box(
+        c,
+        x - w / 2,
+        y - 14,
+        w,
+        28,
+        10,
+        income ? "#04684f" : "#b63332",
+        "#fff7d8",
+        2,
+      );
+      text(c, value, x, y, 19, income ? "#ffed83" : "#fff9ed");
+    }
+    c.restore();
+  }
+}
+
 function draw() {
   if (!g) return;
   cancelAnimationFrame(frame);
@@ -209,105 +420,110 @@ function draw() {
   }
   if (overview) {
     for (const [label, wy] of [
-      ["北湾近道 · 13 步", 11.4],
-      ["南湾近道 · 13 步", 16.6],
+      ["北湾近道 · 13 步", 12.2],
+      ["南湾近道 · 13 步", 15.8],
     ]) {
       box(c, X(18) - 57, Y(wy) - 11, 114, 22, 8, "#156675");
       text(c, label, X(18), Y(wy), 12, "white");
     }
   }
   const me = g.players[id],
-    highlight = g.board[hover];
-  const options = exits(me);
+    highlight = g.board[hover],
+    options = exits(me);
+  const shades = {
+    fork: "#a4dcf5",
+    start: "#ffc952",
+    park: "#cef19c",
+    plaza: "#bcf1f3",
+    gift: "#ffd692",
+    card: "#e3d5ff",
+    bank: "#b2e6f7",
+  };
   for (const [i, t] of g.board.entries()) {
-    const x = X(t.x),
-      y = Y(t.y);
-    if (x < -unit || x > w + unit || y < -unit || y > h + unit) continue;
-    const sale = g.auctions[i],
-      owner =
-        t.owner >= 0 ? colors[t.owner] : sale ? colors[sale.members[0]] : null;
+    if (!t.plot) continue;
+    const x = X(t.plot.x),
+      y = Y(t.plot.y);
+    if (x < -unit * 1.2 || x > w + unit * 1.2 || y < -unit || y > h + unit)
+      continue;
     const lit =
-      highlight?.price &&
-      t.owner === highlight.owner &&
-      t.street === highlight.street;
-    const shades = {
-      fork: "#bce8fd",
-      start: "#ffc952",
-      park: "#cef19c",
-      plaza: "#bcf1f3",
-      gift: "#ffd692",
-      card: "#e3d5ff",
-      bank: "#b2e6f7",
-    };
+      i === hover ||
+      (!inMotion() && i === parcel(me.pos)) ||
+      (highlight?.owner >= 0 &&
+        highlight.owner === t.owner &&
+        highlight.street === t.street);
     c.save();
     c.translate(x, y);
-    const size = unit * (t.big ? 1.7 : 1);
-    c.scale(size / 100, size / 100);
-    box(c, -51, -51, 102, 103, 12, t.big ? "#874425" : ink);
-    box(c, -48, -47, 96, 96, 10, "#ad8261", ink, 2);
-    box(
-      c,
-      -48,
-      -49,
-      96,
-      92,
-      9,
-      t.big ? "#ffd772" : shades[t.base] || "#fff4d9",
-      owner || "#fff7d5",
-      owner ? 6 : 2,
-    );
-    if (t.price) box(c, -45, -47, 90, 9, 4, owner || tints[t.d]);
-    if (
-      hover === i ||
-      lit ||
-      (!inMotion() && (i === me.pos || me.direction === i))
-    )
+    drawLot(c, t, unit, g.auctions[i], lit);
+    c.restore();
+  }
+  for (const [i, point] of tiles.entries()) {
+    const x = X(point.x),
+      y = Y(point.y);
+    if (x < -unit || x > w + unit || y < -unit || y > h + unit) continue;
+    const t = g.board[point.parcel],
+      here = !inMotion() && me.pos === i;
+    const lit = hover === point.parcel || here || me.direction === i;
+    const trim =
+      t.owner >= 0 ? colors[t.owner] : t.big ? "#e69726" : tints[t.d];
+    c.save();
+    c.translate(x, y);
+    c.scale(unit / 100, unit / 100);
+    if (t.price) {
+      // Short matching tabs tie both road cells to their one roadside plot.
+      const horizontal =
+        Math.abs(t.plot.y - point.y) > Math.abs(t.plot.x - point.x);
+      const dx = horizontal ? 0 : Math.sign(t.plot.x - point.x);
+      const dy = horizontal ? Math.sign(t.plot.y - point.y) : 0;
       box(
         c,
-        -48,
-        -48,
-        96,
-        95,
-        9,
-        "#ffffff18",
-        i === me.pos ? "#ff702e" : "#ffe044",
-        6,
+        dx * 46 - (dx ? 12 : 15),
+        dy * 46 - (dy ? 12 : 15),
+        dx ? 24 : 30,
+        dy ? 24 : 30,
+        4,
+        trim,
+        ink,
+        2,
       );
-    let key = t.big
-      ? t.kind < 0
-        ? "plot"
-        : String(t.kind + 2)
-      : t.price
-        ? t.owner >= 0
-          ? "home" + t.lv
-          : "lot"
-        : t.base;
-    const label = t.big && t.kind >= 0 ? businesses[t.kind][0] : t.name;
-    if (size > 40 && !overview) {
-      const a = art(key);
-      c.drawImage(a, -32, t.price ? -36 : -33, 64, 46);
-      text(
+      box(
         c,
-        sale ? (sale.phase === "join" ? "报名中" : "暗标中") : label,
-        0,
-        t.price ? 17 : 21,
-        label.length > 5 ? 14 : 16,
+        -42,
+        -42,
+        84,
+        84,
+        12,
+        t.big ? "#ffe9af" : "#fff0cc",
+        lit ? "#f26535" : t.big ? "#d68623" : "#aa815c",
+        lit ? 6 : 2,
       );
-      if (t.price)
-        text(
-          c,
-          (t.owner < 0 ? "¥" : t.big ? "费" : "租") +
-            (t.owner < 0 ? t.price : rent(t, g)),
-          0,
-          34,
-          15,
-          "#865030",
-        );
-      if (t.owner >= 0) text(c, "Lv." + t.lv, -23, -28, 12);
-      if (t.big) text(c, "★", 34, -28, 18, "#ab5b15");
+      box(
+        c,
+        dx * 33 - (dx ? 4 : 17),
+        dy * 33 - (dy ? 4 : 17),
+        dx ? 8 : 34,
+        dy ? 8 : 34,
+        3,
+        trim,
+      );
+      if (t.big) {
+        text(c, "★", 0, 0, 27, "#bf7c2a");
+      } else {
+        box(c, -6, -6, 12, 12, 6, "#d3ac7c");
+      }
     } else {
-      c.drawImage(art(key), -42, -36, 84, 66);
-      if (t.owner >= 0) box(c, -42, 24, 84, 12, 4, owner);
+      box(
+        c,
+        -44,
+        -44,
+        88,
+        88,
+        14,
+        shades[t.base],
+        lit ? "#ff6435" : ink,
+        lit ? 6 : 3,
+      );
+      c.drawImage(art(t.base), -32, -34, 64, 48);
+      if (unit > 45 && !overview) text(c, t.name, 0, 25, 16);
     }
     if (
       !inMotion() &&
@@ -316,8 +532,8 @@ function draw() {
       !me.ready &&
       !overview
     ) {
-      box(c, 23, -43, 23, 23, 6, i === me.direction ? "#f0653b" : ink);
-      text(c, arrow(me.pos, i), 34, -32, 19, "#fff");
+      box(c, -16, -16, 32, 32, 10, i === me.direction ? "#f0653b" : ink);
+      text(c, arrow(me.pos, i), 0, 0, 24, "#fff");
     }
     c.restore();
     if (overview && i < 4) {
@@ -330,12 +546,9 @@ function draw() {
     const rank = others.indexOf(i),
       row = Math.floor(rank / 3),
       count = Math.min(3, others.length - row * 3);
-    const s = Math.max(14, unit * (others.length > 2 ? 0.34 : 0.48));
+    const s = Math.max(14, unit * (others.length > 2 ? 0.29 : 0.49));
     const x = X(point.x) + ((rank % 3) - (count - 1) / 2) * s * 0.97,
-      y =
-        Y(point.y) +
-        unit *
-          (others.length > 3 ? -0.25 + row * 0.34 : point.big ? -0.32 : -0.12);
+      y = Y(point.y) + unit * (others.length > 3 ? -0.15 + row * 0.31 : 0);
     box(c, x - s / 2, y - s / 2 + 3, s, s, s * 0.38, ink);
     box(
       c,
@@ -361,8 +574,10 @@ function draw() {
     const title = a.name + " · " + owner + "  ¥" + a.price;
     const sub = a.big
       ? a.kind < 0
-        ? "独立大型地 · 可建十种业态"
-        : businesses[a.kind][0] + " · 落脚费 " + fee(a)
+        ? "独立大型地 · 临街两格"
+        : a.lv === 0
+          ? "地皮 · 规划" + businesses[a.kind][0] + " · 暂不收费"
+          : businesses[a.kind][0] + " · 落脚费 " + fee(a)
       : a.owner < 0
         ? "人口 " + st.pop + " · 经济 " + st.ec
         : "本地 " +
@@ -371,27 +586,33 @@ function draw() {
           (rent(a, g) - fee(a)) +
           " = " +
           rent(a, g);
-    const tx = Math.min(w - 136, Math.max(136, X(a.x))),
+    const tx = Math.min(w - 136, Math.max(136, X(a.plot.x))),
       ty =
-        Y(a.y) > h / 2
-          ? Y(a.y) - unit * (a.big ? 0.97 : 0.6) - 86
-          : Y(a.y) + unit * (a.big ? 0.97 : 0.6);
+        Y(a.plot.y) > h / 2
+          ? Y(a.plot.y) - unit * (a.big ? 0.97 : 0.6) - 86
+          : Y(a.plot.y) + unit * (a.big ? 0.97 : 0.6);
     box(c, tx - 134, ty, 268, 82, 10, "#173a50f5", "#fff3cc", 2);
     text(c, title, tx, ty + 17, 14, "#fffbe3");
     text(c, sub, tx, ty + 41, 14, "#ffcf60");
     text(c, districts[a.d] + " · " + st.trait, tx, ty + 63, 13, "#abe9df");
   }
+  drawPayments(c, points, X, Y, ts);
   const m = context(mini),
     mw = mini.clientWidth,
     mh = mini.clientHeight;
   const mx = (x) => ((x + 1.5) * mw) / width,
-    my = (y) => ((y + 1.5) * mh) / height;
+    my = (y) => ((y + 2.5) * mh) / height;
   track(m, mx, my, mw / width, true);
   for (const t of g.board) {
     const size = t.big ? 5 : Math.max(2, mw / width);
     m.fillStyle =
       t.owner >= 0 ? colors[t.owner] : t.big ? "#ffb426" : "#fff1cc";
-    m.fillRect(mx(t.x) - size / 2, my(t.y) - size / 2, size, size);
+    m.fillRect(
+      mx(t.plot?.x ?? t.x) - size / 2,
+      my(t.plot?.y ?? t.y) - size / 2,
+      size,
+      size,
+    );
   }
   if (!overview) {
     m.strokeStyle = "white";
@@ -419,7 +640,7 @@ function draw() {
   const landed = inMotion() && ts >= anim[id].end;
   if (!inMotion() || ts >= anim[id].at) dice.hidden = true;
   for (const a of anim) if (a?.route?.length && ts >= a.end) a.route = [];
-  if (landed || anim.some((a) => a?.route?.length))
+  if (landed || transfers.length || anim.some((a) => a?.route?.length))
     frame = requestAnimationFrame(draw);
   if (landed) map.dispatchEvent(new Event("arrived"));
 }
@@ -458,6 +679,7 @@ export function updateMap(newGame, me, reset) {
       };
     }
   }
+  collectPayments(reset);
   if (lastRound !== g.round) hover = -1;
   lastRound = g.round;
   draw();
@@ -482,9 +704,16 @@ function hit(e) {
   const b = map.getBoundingClientRect(),
     x = (e.clientX - b.left - b.width / 2) / unit + center.x,
     y = (e.clientY - b.top - b.height / 2) / unit + center.y;
-  return tiles.findIndex(
+  const lot = tiles.findIndex(
     (t) =>
-      Math.max(Math.abs(t.x - x), Math.abs(t.y - y)) <= (t.big ? 0.86 : 0.52),
+      t.plot &&
+      Math.abs(t.plot.x - x) <= t.plot.w / 2 &&
+      Math.abs(t.plot.y - y) <= t.plot.h / 2,
+  );
+  if (lot >= 0) return lot;
+  return (
+    tiles.find((t) => Math.max(Math.abs(t.x - x), Math.abs(t.y - y)) <= 0.5)
+      ?.parcel ?? -1
   );
 }
 map.onwheel = (e) => {
@@ -526,7 +755,7 @@ map.onpointerup = (e) => {
   if (!drag?.moved && i >= 0) {
     if (overview) {
       overview = false;
-      center = tiles[i];
+      center = tiles[i].plot ?? tiles[i];
       focusId = null;
       draw();
     } else map.dispatchEvent(new CustomEvent("inspect", { detail: i }));
@@ -539,7 +768,7 @@ mini.onclick = (e) => {
   focusId = null;
   center = {
     x: ((e.clientX - b.left) * width) / b.width - 1.5,
-    y: ((e.clientY - b.top) * height) / b.height - 1.5,
+    y: ((e.clientY - b.top) * height) / b.height - 2.5,
   };
   draw();
 };

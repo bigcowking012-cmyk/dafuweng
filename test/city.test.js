@@ -8,9 +8,12 @@ import {
   view,
   worth,
   purchaseOpen,
+  upgradeOpen,
+  market,
 } from "../public/game.js";
 import {
   neighbors,
+  parcel,
   roads,
   arrow,
   walk,
@@ -37,27 +40,38 @@ test("one ring, two shortcuts, four three-way junctions and no hidden edges", ()
       assert(neighbors[j].includes(i));
       seen.add(j);
     }
-  assert.equal(tiles.length, 124);
-  assert.equal(seen.size, 124);
+  assert.equal(tiles.length, 132);
+  assert.equal(seen.size, 132);
   assert.deepEqual(
     roads.map((r) => r.path.length - 1),
-    [25, 25, 25, 25, 13, 13],
+    [27, 27, 27, 27, 13, 13],
   );
   assert.equal(neighbors.filter((a) => a.length === 3).length, 4);
-  assert.equal(neighbors.filter((a) => a.length === 2).length, 120);
+  assert.equal(neighbors.filter((a) => a.length === 2).length, 128);
   for (const [i, t] of tiles.entries()) {
     const p = { pos: i, from: null };
     const next = exits(p);
     if (next.length === 3)
       assert.equal(new Set(next.map((j) => arrow(i, j))).size, 3);
     for (const u of tiles.slice(i + 1))
-      assert(
-        Math.max(Math.abs(t.x - u.x), Math.abs(t.y - u.y)) >
-          (t.big || u.big ? 1.38 : 1.03),
-      );
+      assert(Math.max(Math.abs(t.x - u.x), Math.abs(t.y - u.y)) > 0.9);
+    if (t.plot)
+      for (const u of tiles) {
+        const a = t.plot,
+          b = u.plot;
+        assert(
+          Math.abs(a.x - u.x) > a.w / 2 + 0.43 ||
+            Math.abs(a.y - u.y) > a.h / 2 + 0.43,
+        );
+        if (b && t !== u)
+          assert(
+            Math.abs(a.x - b.x) > (a.w + b.w) / 2 ||
+              Math.abs(a.y - b.y) > (a.h + b.h) / 2,
+          );
+      }
   }
 });
-test("20 continuous residential streets and 8 single-stop sites separated by public spaces", () => {
+test("20 continuous residential streets and 8 two-stop sites separated by public spaces", () => {
   const g = setup();
   for (const d of [0, 1, 2, 3]) {
     const groups = g.streets.flatMap((s, i) =>
@@ -67,10 +81,18 @@ test("20 continuous residential streets and 8 single-stop sites separated by pub
     for (const group of groups) {
       if (group.length === 1) {
         assert(tiles[group[0]].big);
-        assert.deepEqual(neighbors[group[0]].map((i) => tiles[i].base).sort(), [
-          "park",
-          "plaza",
-        ]);
+        const pair = tiles.flatMap((t, i) =>
+          t.parcel === group[0] ? [i] : [],
+        );
+        assert.equal(pair.length, 2);
+        assert(neighbors[pair[0]].includes(pair[1]));
+        assert.deepEqual(
+          pair
+            .flatMap((i) => neighbors[i].filter((j) => !pair.includes(j)))
+            .map((j) => tiles[j].base)
+            .sort(),
+          ["park", "plaza"],
+        );
       } else {
         for (let i = 1; i < group.length; i++)
           assert(neighbors[group[i]].includes(group[i - 1]));
@@ -120,33 +142,33 @@ test("public dice match actual travel, bonus is separate and a reroll is rejecte
   settle(g);
   assert(g.players.every((p) => !p.dice.length && !p.roll));
 });
-test("5s exclusive window, blinded bids, immediate refund and instant rent only to later arrivals", () => {
+test("10s exclusive window, blinded bids, immediate refund and instant rent only to later arrivals", () => {
   const g = setup();
   send(g, 0, "roll", 1);
   send(g, 1, "roll", 1);
   const base = g.board[east].price;
   assert(send(g, 0, "buy"));
   assert(!send(g, 0, "buy"));
-  assert.equal(g.players[0].cash, 6500 - base);
-  assert.equal(worth(g, g.players[0]), 11000);
-  assert(send(g, 1, "buy", null, null, 4999));
+  assert.equal(g.players[0].cash, 15000 - base);
+  assert.equal(worth(g, g.players[0]), 27000);
+  assert(send(g, 1, "buy", null, null, 9999));
   assert(!send(g, 1, "bid", base + 300));
-  expire(g, 5000);
-  assert.equal(g.auctions[east].end, 15000);
-  assert(send(g, 1, "bid", base + 300, null, 5001));
-  assert(!send(g, 1, "bid", base + 400, null, 5002));
-  assert(!send(g, 1, "transfer", 6500 - base, null, 5002));
+  expire(g, 10000);
+  assert.equal(g.auctions[east].end, 30000);
+  assert(send(g, 1, "bid", base + 300, null, 10001));
+  assert(!send(g, 1, "bid", base + 400, null, 10002));
+  assert(!send(g, 1, "transfer", 15000 - base, null, 10002));
   assert.deepEqual(view(g, 0).auctions[east].offers, {});
-  assert(send(g, 0, "bid", base, null, 6000));
-  expire(g, 6000);
+  assert(send(g, 0, "bid", base, null, 11000));
+  expire(g, 11000);
   assert.equal(g.board[east].owner, 1);
-  assert.equal(g.players[0].cash, 6500);
-  assert.equal(g.players[1].cash, 6500 - base - 300);
+  assert.equal(g.players[0].cash, 15000);
+  assert.equal(g.players[1].cash, 15000 - base - 300);
   send(g, 2, "roll", 1);
   const charged = rent(g.board[east], g);
-  assert.equal(g.players[2].cash, 6500 - charged);
+  assert.equal(g.players[2].cash, 15000 - charged);
   settle(g);
-  assert.equal(g.players[2].cash, 6500 - charged);
+  assert.equal(g.players[2].cash, 15000 - charged);
 });
 test("late bids rejected; no round-end settlement until finished; tie produces one winner", () => {
   const g = setup();
@@ -157,14 +179,14 @@ test("late bids rejected; no round-end settlement until finished; tie produces o
   }
   settle(g);
   assert.equal(g.round, 1);
-  expire(g, 5001);
-  assert(!send(g, 0, "bid", 2500, null, 15000));
-  expire(g, 15000);
+  expire(g, 10001);
+  assert(!send(g, 0, "bid", 2500, null, 30000));
+  expire(g, 30000);
   const t = g.board[east];
   assert(t.owner >= 0);
   assert.equal(
     g.players.reduce((s, p) => s + p.cash, 0),
-    19500 - t.price,
+    45000 - t.price,
   );
 });
 test("same owner, nonadjacent rent, no leakage into another street or independent large plot", () => {
@@ -183,9 +205,22 @@ test("each large business triggers only on landing, no periodic payments or prod
       [a, b, c] = g.players;
     assert(send(g, 0, "roll", 5));
     assert(send(g, 0, "buy", 0, k));
-    expire(g, 5000);
-    const start = a.cash;
+    expire(g, 10000);
+    const site = g.board[mall];
+    assert.equal(site.lv, 0);
+    assert.equal(fee(site), 0);
+    const before = a.cash;
     send(g, 1, "roll", 6);
+    assert.equal(b.cash, 15000);
+    assert.equal(a.cash, before);
+    assert.deepEqual(b.cards, [0, 0, 0]);
+    site.lv = 1;
+    b.pos = roads[0].path[4];
+    b.from = roads[0].path[3];
+    b.roll = 0;
+    b.cards[0] = 1;
+    const start = a.cash;
+    send(g, 1, "roll", 3);
     assert.equal(a.cash, start);
     send(g, 2, "roll", 5);
     assert.equal(a.cash, start + (k === 2 ? 0 : fee(g.board[mall])));
@@ -213,23 +248,25 @@ test("builder upgrades only a visitor’s eligible home within its district and 
   const p = g.players[0];
   p.pos = mall;
   land(g, p);
-  assert.equal(p.cash, 6500);
+  assert.equal(p.cash, 15000);
   g.board[east].lv = 0;
   land(g, p);
   assert.equal(g.board[east].lv, 1);
   assert.equal(other.lv, 0);
-  assert.equal(p.cash, 5950);
-  assert.equal(g.players[1].cash, 7050);
+  assert.equal(p.cash, 14450);
+  assert.equal(g.players[1].cash, 15550);
 });
-test("owner pays for research, may rebuild once, cannot place a lab on residential lot", () => {
+test("owner pays for research, cannot directly rebuild, cannot place a lab on residential lot", () => {
   const g = setup(),
     p = g.players[0];
   Object.assign(g.board[mall], { kind: 3, owner: 0, lv: 1 });
   send(g, 0, "roll", 5);
-  assert.equal(p.cash, 6120);
-  assert(send(g, 0, "build", 0, 4));
+  assert.equal(p.cash, 14620);
+  assert(!send(g, 0, "build", 0, 4));
   assert(!send(g, 0, "build", 0, 5));
-  assert.equal(g.board[mall].kind, 4);
+  assert.equal(g.board[mall].kind, 3);
+  assert(send(g, 0, "build"));
+  assert.equal(g.board[mall].lv, 2);
   const q = g.players[1];
   g.board[east].owner = 1;
   send(g, 1, "roll", 1);
@@ -250,13 +287,161 @@ test("prompts follow the exact landing, cash check, action lock and join deadlin
   assert.equal(b.cash, 0);
   assert(send(g, 0, "buy"));
   assert(!purchaseOpen(g, a, 1));
-  assert(purchaseOpen(g, b, 4999));
-  assert(!purchaseOpen(g, b, 5000));
-  expire(g, 5000);
-  assert(!purchaseOpen(g, b, 5001));
+  assert(purchaseOpen(g, b, 9999));
+  assert(!purchaseOpen(g, b, 10000));
+  expire(g, 10000);
+  assert(!purchaseOpen(g, b, 10001));
   const other = setup();
   send(other, 0, "roll", 5);
   assert(purchaseOpen(other, other.players[0], 0));
   send(other, 0, "ready");
   assert(!purchaseOpen(other, other.players[0], 1));
+});
+test("both frontages share one sale, receipt, inactive vacant site, upgrade and fee", () => {
+  const g = setup(),
+    [a, b, c] = g.players,
+    t = g.board[mall],
+    initial = market(g);
+  send(g, 0, "roll", 5);
+  send(g, 1, "roll", 6);
+  assert.notEqual(a.pos, b.pos);
+  assert.equal(parcel(a.pos), parcel(b.pos));
+  assert(send(g, 0, "buy", 0, 3));
+  assert(send(g, 1, "buy", 0, 0, 9000));
+  assert.equal(Object.keys(g.auctions).length, 1);
+  assert.equal(worth(g, b), 27000);
+  assert.equal(g.auctions[mall].end, 10000);
+  expire(g, 10000);
+  assert.equal(g.auctions[mall].end, 30000);
+  assert(send(g, 0, "bid", t.price + 200, null, 11000));
+  assert(send(g, 1, "bid", t.price, null, 11000));
+  expire(g, 11001);
+  assert.equal(t.lv, 0);
+  assert.equal(t.kind, 3);
+  assert.equal(t.owner, 0);
+  assert.equal(worth(g, a), 26800);
+  assert.equal(b.cash, 15000);
+  assert.equal(a.receipts[0].price - t.price, 200);
+  assert(a.receipts[0].won);
+  assert.equal(b.receipts[0].base, t.price);
+  assert(!b.receipts[0].won);
+  assert.equal(view(g, 2).players[0].receipts, undefined);
+  assert.equal(c.receipts.length, 0);
+  assert.deepEqual(market(g), initial);
+  assert(!upgradeOpen(g, a));
+  send(g, 2, "roll", 6);
+  assert.equal(c.cash, 15000);
+  const before = a.cash;
+  land(g, a);
+  assert.equal(a.cash, before);
+  settle(g);
+  assert.equal(a.receipts.length, 1);
+  a.cards[0] = 1;
+  send(g, 0, "roll", 1);
+  assert.equal(a.pos, b.pos);
+  assert(upgradeOpen(g, a));
+  assert.equal(a.cash, before);
+  assert(!send(g, 0, "build", 0, 1));
+  assert(send(g, 0, "build"));
+  assert.equal(a.cash, before - 700);
+  assert.equal(t.lv, 1);
+  assert(!send(g, 0, "build"));
+  for (const pos of [mall, b.pos]) {
+    c.pos = pos;
+    const start = c.cash;
+    land(g, c);
+    assert.equal(c.cash, start - 380);
+  }
+});
+test("upgrade eligibility excludes full and managed properties, lack of cash costs nothing", () => {
+  for (const [pos, max, step] of [
+    [east, 5, 1],
+    [mall, 3, 6],
+  ]) {
+    const g = setup(),
+      p = g.players[0],
+      t = g.board[pos];
+    t.owner = 0;
+    if (t.big) t.kind = 0;
+    send(g, 0, "roll", step);
+    assert(upgradeOpen(g, p));
+    p.cash = 0;
+    assert(!send(g, 0, "build"));
+    assert.equal(t.lv, 0);
+    assert.equal(p.cash, 0);
+    p.cash = 2000;
+    assert(send(g, 0, "build"));
+    assert(!upgradeOpen(g, p));
+    p.managed = false;
+    t.lv = max;
+    assert(!upgradeOpen(g, p));
+    assert(!send(g, 0, "build"));
+  }
+});
+test("opening assets and first quiet-round delta", () => {
+  const g = setup();
+  for (const p of g.players) {
+    assert.deepEqual(
+      [p.cash, p.bank, p.opening, worth(g, p)],
+      [15000, 12000, 27000, 27000],
+    );
+    send(g, p.id, "roll", 1);
+  }
+  settle(g);
+  assert(g.players.every((p) => p.delta === 0));
+});
+test("payments are actual transfers, one event per landing after street aggregation and voucher", () => {
+  const g = setup(),
+    [owner, payer, other] = g.players;
+  const [a, b] = roads[0].path.slice(1, 3);
+  g.board[a].owner = owner.id;
+  send(g, payer.id, "roll", 1);
+  const full = fee(g.board[a]);
+  assert.equal(g.payments.length, 1);
+  assert.equal(g.payments[0].amount, full);
+  g.board[b].owner = owner.id;
+  other.cards[2] = 1;
+  send(g, other.id, "roll", 1);
+  const reduced = Math.floor((full + Math.round(fee(g.board[b]) / 2)) / 2);
+  assert.deepEqual(
+    g.payments.map(({ id, payer, owner, amount }) => [
+      id,
+      payer,
+      owner,
+      amount,
+    ]),
+    [
+      [1, 1, 0, full],
+      [2, 2, 0, reduced],
+    ],
+  );
+  assert.equal(owner.cash, 15000 + full + reduced);
+  assert.equal(other.cash, 15000 - reduced);
+  assert.deepEqual(view(g, 0).payments, view(g, 2).payments);
+  send(g, 0, "roll", 1);
+  settle(g);
+  assert.equal(g.payments.length, 2);
+});
+test("no event before opening or on personal research, both stops log actual business income", () => {
+  const g = setup(),
+    [owner, payer] = g.players,
+    t = g.board[mall];
+  Object.assign(t, { owner: 0, kind: 3, lv: 0 });
+  payer.pos = roads[0].path[6];
+  land(g, payer);
+  t.lv = 1;
+  owner.pos = mall;
+  land(g, owner);
+  assert.equal(g.payments.length, 0);
+  for (const pos of [mall, roads[0].path[6]]) {
+    payer.pos = pos;
+    land(g, payer);
+  }
+  assert.deepEqual(
+    g.payments.map((e) => [e.site, e.amount, e.label]),
+    [
+      [mall, 380, "研发费"],
+      [mall, 380, "研发费"],
+    ],
+  );
 });

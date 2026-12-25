@@ -268,7 +268,11 @@ function animal(i) {
 }
 export function draw(c) {
   const a = c.dataset.art;
-  if (a === "logo") {
+  if (a === "lot" || a.startsWith("home")) {
+    const panel = sprite(a);
+    use(c, panel.width, panel.height);
+    ctx.drawImage(panel, 0, 0);
+  } else if (a === "logo") {
     use(c, 40, 56);
     tower(19, 52);
     rect(3, 53, 34, 3, blue);
@@ -387,6 +391,28 @@ export function islands(c, world, roads, tiles) {
         2,
         [white, "#86bc4f", "#ee8554"][k % 3],
       );
+    }
+  }
+  // Terraces support the plots that project beyond the shoreline.
+  for (const [edge, color] of [
+    [7, "#128fa9"],
+    [5, "#67dfd8"],
+    [3, "#ffe2a2"],
+    [1, "#8abe64"],
+  ]) {
+    for (const t of tiles) {
+      if (!t.plot) continue;
+      const { x, y, w, h } = t.plot;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(
+        (x - w / 2) * scale - edge,
+        (y - h / 2) * scale - edge,
+        w * scale + 2 * edge,
+        h * scale + 2 * edge + 3,
+        5 + edge,
+      );
+      ctx.fill();
     }
   }
   function island(cx, cy, w, h, kind) {

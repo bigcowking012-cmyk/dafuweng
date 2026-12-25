@@ -920,3 +920,91 @@ hr {
     animation: none;
   }
 }
+#offer .change {
+  color: var(--teal);
+  font-size: 14px;
+  font-weight: bold;
+  margin-top: 3px;
+}
+#receipt .detail {
+  margin: 15px 0;
+}
+.reminder {
+  color: #ad441b;
+}
+@keyframes ready-pulse {
+  50% {
+    box-shadow:
+      0 3px #ba701b,
+      0 5px var(--edge),
+      0 0 0 6px #ffb73dcc;
+    filter: brightness(1.12);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pulse {
+    animation: ready-pulse 1.7s ease-in-out infinite;
+  }
+}
+@media (min-width: 1080px) {
+  #offer.aside {
+    left: 16px;
+    transform: none;
+  }
+}
+#tolls {
+  position: fixed;
+  inset: 12px auto auto 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  pointer-events: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  width: max-content;
+  max-width: 94vw;
+  overflow: visible;
+}
+#tolls div {
+  background: #006a56;
+  border: 2px solid #fff5ba;
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+  border-radius: 13px;
+  margin-bottom: 6px;
+  padding: 9px 16px;
+  box-shadow: 0 4px 0 #173e54cc;
+}
+#tolls .outgoing {
+  background: #ae3429;
+}
+#tolls strong {
+  margin-right: 12px;
+  font-size: 20px;
+  color: #ffef96;
+}
+#tolls .outgoing strong {
+  color: #fff;
+}
+#wallet[data-payment] .balances div:first-child b {
+  color: #05734e;
+  background: #fff5a1;
+  border-radius: 6px;
+}
+#wallet[data-payment="outgoing"] .balances div:first-child b {
+  color: #af2a20;
+  background: #ffdfce;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #tolls div {
+    animation: toll-pop 0.24s ease-out;
+  }
+  @keyframes toll-pop {
+    from {
+      opacity: 0;
+      transform: translateY(-12px);
+    }
+  }
+}

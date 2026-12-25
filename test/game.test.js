@@ -39,7 +39,7 @@ test("6 players request 24 lots: no allocation exceeds the cap, each gets 3 or 4
   assert.equal(capacity(f), 196);
   for (const p of g.players) {
     assert([3, 4].includes(p.hold[0]));
-    assert.equal(p.bank, 4500 - price * p.hold[0]);
+    assert.equal(p.bank, 12000 - price * p.hold[0]);
   }
 });
 test("redeem with 5% fee, recycle first, no dilution or repeat expansion", () => {
@@ -52,7 +52,7 @@ test("redeem with 5% fee, recycle first, no dilution or repeat expansion", () =>
   assert(!action(g, 0, "order", -5));
   action(g, 0, "order", -2);
   fill(g);
-  assert.equal(p.bank, 4500 - 4 * f.price + 2 * f.price * 0.95);
+  assert.equal(p.bank, 12000 - 4 * f.price + 2 * f.price * 0.95);
   action(g, 1, "order", 2);
   fill(g);
   assert.equal(capacity(f), size);
@@ -68,7 +68,7 @@ test("one roll per round, confirmed money is reserved and stale requests are ign
   assert(!action(g, 0, "roll"));
   assert(!action(g, 0, "order", 100));
   assert(action(g, 0, "order", 8));
-  assert(!action(g, 0, "transfer", -1000));
+  assert(!action(g, 0, "transfer", -10000));
   assert(action(g, 0, "ready"));
   assert(!action(g, 0, "order", 0));
   settle(g);
@@ -78,7 +78,7 @@ test("40 rounds with 6 players including timeout, assets finite, no extra settle
   const g = crowd();
   for (let i = 0; i < 40; i++) {
     g.players.slice(1).forEach((p) => bot(g, p));
-    expire(g, Date.now() + 20000);
+    expire(g, Date.now() + 30000);
     settle(g);
     for (const [k, f] of g.firms.entries())
       assert(held(g, k) <= f.issued && f.issued <= 20);

@@ -1,5 +1,7 @@
 import {
   streets,
+  parcel,
+  boardSize,
   tiles,
   random,
   exits,
@@ -10,6 +12,10 @@ import {
   cost,
   upgrade,
 } from "./city.js";
+export const joinSeconds = 10,
+  bidSeconds = 20;
+const openingCash = 15000,
+  openingBank = 12000;
 export const goods = ["食品", "家具", "服装", "农产", "木材"];
 const firms = ["麦穗食品", "青松家居", "海风制衣", "日光农场", "翠湾林场"];
 export const factory = (type, n = 1) => ({
@@ -32,7 +38,7 @@ export function market(g) {
   for (const t of g.board)
     if (t.price) {
       const product =
-        t.big && t.owner >= 0
+        t.big && t.lv > 0
           ? [0, 2, 1, 1, 0, 0, 2, 1, 0, 2][t.kind]
           : g.streets[t.street].type;
       demand[product] += 0.75 + t.lv * (t.big ? 4 : 2);
@@ -51,13 +57,12 @@ export const worth = (g, p) =>
   p.cash +
   p.bank +
   p.art +
-  (g.auctions[p.pos]?.members.includes(p.id) ? g.board[p.pos].price : 0) +
+  (g.auctions[parcel(p.pos)]?.members.includes(p.id)
+    ? g.board[parcel(p.pos)].price
+    : 0) +
   g.board.reduce(
     (v, t) =>
-      v +
-      (t.owner === p.id
-        ? t.price + (t.big ? (t.lv - 1) * 700 : t.lv * 350)
-        : 0),
+      v + (t.owner === p.id ? t.price + (t.big ? t.lv * 700 : t.lv * 350) : 0),
     0,
   ) +
   g.firms.reduce((v, f, k) => v + f.price * (p.hold[k] || 0), 0);
@@ -68,8 +73,8 @@ export function game(names, limit = 40) {
     pos: 0,
     from: null,
     direction: null,
-    cash: 6500,
-    bank: 4500,
+    cash: openingCash,
+    bank: openingBank,
     art: 0,
     hold: {},
     roll: 0,
@@ -84,14 +89,17 @@ export function game(names, limit = 40) {
     notes: [],
     effect: "",
     managed: false,
-    opening: 11000,
+    opening: openingCash + openingBank,
+    receipts: [],
   }));
   return {
     players,
-    board: tiles.map((t) => ({ ...t })),
+    board: tiles.slice(0, boardSize).map((t) => ({ ...t })),
     streets: streets.map((s) => ({ ...s })),
     firms: goods.map((_, k) => factory(k)),
     auctions: {},
+    paymentId: 0,
+    payments: [],
     round: 1,
     limit,
     live: [],
@@ -105,8 +113,10 @@ export function game(names, limit = 40) {
 export const reserve = (g, p) =>
   g.firms.reduce((v, f, k) => v + Math.max(0, p.orders[k] || 0) * f.price, 0);
 export function locked(g, p) {
-  const a = g.auctions[p.pos];
-  return a?.offers[p.id] != null ? a.offers[p.id] - g.board[p.pos].price : 0;
+  const a = g.auctions[parcel(p.pos)];
+  return a?.offers[p.id] != null
+    ? a.offers[p.id] - g.board[parcel(p.pos)].price
+    : 0;
 }
 function commitSale(g, i, a) {
   const t = g.board[i],
@@ -114,7 +124,7 @@ function commitSale(g, i, a) {
   const tied = a.members.filter((id) => (a.offers[id] ?? t.price) === best);
   const winner = g.players[tied[random(tied.length)]];
   t.owner = winner.id;
-  t.lv = t.big ? 1 : 0;
+  t.lv = 0;
   t.kind = t.big ? a.kinds[winner.id] : -1;
   winner.managed = true;
   winner.cash -= best - t.price;
@@ -129,10 +139,21 @@ function commitSale(g, i, a) {
     winner,
     "购入 " +
       t.name +
-      (t.big ? " · " + businesses[t.kind][0] : "") +
+      (t.big ? "地皮 · 规划" + businesses[t.kind][0] : "") +
       " −" +
       best,
   );
+  if (a.members.length > 1)
+    for (const id of a.members) {
+      g.players[id].receipts.push({
+        key: [g.round, i, a.end].join("/"),
+        name: t.name,
+        winner: winner.name,
+        won: winner.id === id,
+        price: best,
+        base: t.price,
+      });
+    }
   delete g.auctions[i];
 }
 export function expire(g, now = Date.now()) {
@@ -143,7 +164,7 @@ export function expire(g, now = Date.now()) {
         continue;
       }
       a.phase = "bid";
-      a.end += 10000;
+      a.end += bidSeconds * 1000;
       for (const id of a.members) {
         const p = g.players[id];
         if (p.auto)
@@ -159,8 +180,8 @@ export function expire(g, now = Date.now()) {
 }
 // Cash is checked separately so an eligible visitor can see the shortfall.
 export function purchaseOpen(g, p, now = Date.now()) {
-  const t = g.board[p.pos],
-    a = g.auctions[p.pos];
+  const t = g.board[parcel(p.pos)],
+    a = g.auctions[parcel(p.pos)];
   return !!(
     p.roll &&
     !p.ready &&
@@ -171,11 +192,22 @@ export function purchaseOpen(g, p, now = Date.now()) {
     (!a || (a.phase === "join" && now < a.end && !a.members.includes(p.id)))
   );
 }
+export function upgradeOpen(g, p) {
+  const t = g.board[parcel(p.pos)];
+  return !!(
+    p.roll &&
+    !g.over &&
+    !p.ready &&
+    !p.managed &&
+    t.owner === p.id &&
+    upgrade(t)
+  );
+}
 export function act(g, p, a, now = Date.now()) {
   if (!p || g.over || a.round !== g.round) return false;
   const { op, n, k } = a;
-  const t = g.board[p.pos],
-    sale = g.auctions[p.pos];
+  const t = g.board[parcel(p.pos)],
+    sale = g.auctions[parcel(p.pos)];
   if (op === "bid") {
     if (
       !sale ||
@@ -220,9 +252,9 @@ export function act(g, p, a, now = Date.now()) {
   } else if (op === "ready" && p.roll) p.ready = true;
   else if (op === "buy" && purchaseOpen(g, p, now) && p.cash >= t.price) {
     if (t.big && (!Number.isInteger(k) || !businesses[k])) return false;
-    const auction = (g.auctions[p.pos] ??= {
+    const auction = (g.auctions[parcel(p.pos)] ??= {
       phase: "join",
-      end: now + 5000,
+      end: now + joinSeconds * 1000,
       members: [],
       offers: {},
       kinds: {},
@@ -232,20 +264,13 @@ export function act(g, p, a, now = Date.now()) {
     p.cash -= t.price;
     p.managed = true;
     record(g, p, "认购 " + t.name + " · 已扣 " + t.price);
-  } else if (op === "build" && p.roll && !p.managed && t.owner === p.id) {
-    const change =
-      t.big && Number.isInteger(k) && businesses[k] && k !== t.kind;
-    if (k != null && !change) return false;
-    if (!change && !upgrade(t)) return false;
-    const amount = change ? 900 : cost(t);
+  } else if (op === "build" && k == null && upgradeOpen(g, p)) {
+    const amount = cost(t);
     if (p.cash < amount) return false;
-    if (change) {
-      t.kind = k;
-      t.lv = 1;
-    } else t.lv++;
+    t.lv++;
     p.cash -= amount;
     p.managed = true;
-    record(g, p, t.name + (change ? " 改建" : " 升级") + " −" + amount);
+    record(g, p, t.name + " 升至 " + t.lv + " 级 −" + amount);
   } else if (!Number.isSafeInteger(n)) return false;
   else if (
     op === "transfer" &&
@@ -272,7 +297,7 @@ export function bot(g, p, now = Date.now()) {
   p.auto = true;
   const play = (op, n, k) => act(g, p, { round: g.round, op, n, k }, now);
   play("roll");
-  const t = g.board[p.pos];
+  const t = g.board[parcel(p.pos)];
   if (t.price && t.owner < 0 && p.cash < t.price && p.bank > 1000)
     play("transfer", -1000);
   if (t.price && t.owner < 0) play("buy", 0, random(businesses.length));
@@ -295,7 +320,7 @@ export function view(g, id) {
     auctions,
     players: g.players.map((p, i) => {
       if (i === id) return p;
-      const { orders, notes, direction, report, ...shown } = p;
+      const { orders, notes, direction, report, receipts, ...shown } = p;
       return shown;
     }),
   };
