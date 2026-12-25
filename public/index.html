@@ -16,13 +16,18 @@
     </header>
     <main>
       <section id="board">
-        <div id="bay">
-          <canvas id="town" width="448" height="256"></canvas>
+        <div id="viewport">
+          <canvas id="city" aria-label="晴港市可拖动地图"></canvas>
           <div id="bar"></div>
-          <div id="controls"></div>
+          <canvas id="mini" aria-label="小地图"></canvas>
+          <div id="camera">
+            <button data-cmd="zoom:0.14" title="放大">＋</button
+            ><button data-cmd="zoom:-0.14" title="缩小">−</button
+            ><button data-cmd="overview">全图</button
+            ><button data-cmd="focus">回位</button>
+          </div>
         </div>
-        <div id="tiles"></div>
-        <div id="pieces"></div>
+        <div id="controls"></div>
       </section>
       <aside>
         <div id="wallet" class="panel"></div>

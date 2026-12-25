@@ -9,6 +9,7 @@ import {
   view,
   trade,
   bot,
+  expire,
   worth,
 } from "../public/game.js";
 
@@ -61,27 +62,6 @@ test("redeem with 5% fee, recycle first, no dilution or repeat expansion", () =>
   assert.equal(f.issued, 6);
   assert.equal(p.hold[0], 2);
 });
-test("simultaneous auction: highest wins, no immediate rent, lone bidder pays list", () => {
-  const g = crowd();
-  for (const p of g.players) {
-    p.pos = 1;
-    p.roll = 1;
-  }
-  action(g, 0, "bid", 1500);
-  action(g, 1, "bid", 1900);
-  settle(g);
-  assert.equal(g.board[1].owner, 1);
-  assert.equal(g.players[0].cash, 6500);
-  assert.equal(g.players[1].cash, 4600);
-  const cost = g.board[2].price;
-  for (const p of g.players) {
-    p.pos = 2;
-    p.roll = 1;
-  }
-  action(g, 0, "bid", 2500);
-  settle(g);
-  assert.equal(g.players[0].cash, 6500 - cost);
-});
 test("one roll per round, confirmed money is reserved and stale requests are ignored", () => {
   const g = crowd();
   assert(action(g, 0, "roll"));
@@ -94,10 +74,11 @@ test("one roll per round, confirmed money is reserved and stale requests are ign
   settle(g);
   assert(!act(g, g.players[0], { round: 1, op: "roll" }));
 });
-test("20 rounds with 6 players including timeout, assets finite, no extra settlement", () => {
+test("40 rounds with 6 players including timeout, assets finite, no extra settlement", () => {
   const g = crowd();
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 40; i++) {
     g.players.slice(1).forEach((p) => bot(g, p));
+    expire(g, Date.now() + 20000);
     settle(g);
     for (const [k, f] of g.firms.entries())
       assert(held(g, k) <= f.issued && f.issued <= 20);

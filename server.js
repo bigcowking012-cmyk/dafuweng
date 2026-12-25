@@ -1,14 +1,22 @@
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { WebSocketServer } from "ws";
-import { game, act, settle, view } from "./public/game.js";
+import { game, act, settle, view, expire } from "./public/game.js";
 
 const types = { js: "text/javascript", css: "text/css", html: "text/html" };
 const server = http.createServer(async (req, res) => {
   const path = req.url.split("?")[0];
   const file = path === "/" ? "index.html" : path.slice(1);
   if (
-    !["index.html", "app.js", "art.js", "game.js", "style.css"].includes(file)
+    ![
+      "index.html",
+      "app.js",
+      "art.js",
+      "game.js",
+      "style.css",
+      "city.js",
+      "map.js",
+    ].includes(file)
   )
     return res.writeHead(404).end();
   const data = await readFile(new URL("public/" + file, import.meta.url)).catch(
@@ -22,7 +30,11 @@ const server = http.createServer(async (req, res) => {
   res.end(data);
 });
 const rooms = new Map();
-const wss = new WebSocketServer({ server, maxPayload: 2048 });
+const wss = new WebSocketServer({
+  server,
+  maxPayload: 2048,
+  perMessageDeflate: true,
+});
 function send(ws, obj) {
   if (ws?.readyState === 1) ws.send(JSON.stringify(obj));
 }
@@ -40,20 +52,63 @@ function sync(r) {
       key: p.key,
       host: r.host,
       seconds: r.seconds,
-      left: Math.max(0, r.until - Date.now()),
+      now: Date.now(),
+      grace: !!r.grace,
+      left: Math.max(0, (r.grace || r.until) - Date.now()),
       g: r.g ? view(r.g, i) : null,
     }),
   );
 }
 function startRound(r) {
-  clearTimeout(r.timer);
-  if (!r.g || r.g.over) return;
-  r.until = Date.now() + 1000 * r.seconds;
-  if (r.seconds) r.timer = setTimeout(() => endRound(r), r.seconds * 1000);
+  r.grace = 0;
+  r.until = r.seconds ? Date.now() + 1000 * r.seconds : 0;
+  schedule(r);
 }
-function endRound(r) {
-  settle(r.g);
-  startRound(r);
+// A pending land sale owns its clock independently of the room deadline.
+function schedule(r) {
+  clearTimeout(r.timer);
+  if (!r.g || r.g.over || r.host < 0) return;
+  const times = Object.values(r.g.auctions).map((a) => a.end);
+  if (r.until) times.push(r.until);
+  if (r.grace) times.push(r.grace);
+  if (times.length)
+    r.timer = setTimeout(
+      () => progress(r),
+      Math.max(0, Math.min(...times) - Date.now()),
+    );
+}
+function progress(r, force = false) {
+  const g = r.g;
+  if (!g || g.over) return;
+  const now = Date.now();
+  expire(g, now);
+  if (r.grace && now >= r.grace) {
+    for (const p of g.players) p.ready = true;
+    r.grace = 0;
+  }
+  if (force || (r.until && now >= r.until)) {
+    r.until = 0;
+    for (const p of g.players) {
+      if (
+        !force &&
+        !p.ready &&
+        p.roll &&
+        now - p.rolledAt < 3000 &&
+        !p.managed &&
+        g.board[p.pos].price &&
+        [p.id, -1].includes(g.board[p.pos].owner)
+      ) {
+        r.grace = Math.max(r.grace, p.rolledAt + 3000);
+        continue;
+      }
+      if (!p.roll) act(g, p, { op: "roll", round: g.round });
+      p.ready = true;
+    }
+  }
+  if (g.players.every((p) => p.ready) && !Object.keys(g.auctions).length) {
+    settle(g);
+    startRound(r);
+  } else schedule(r);
   sync(r);
 }
 function detach(ws) {
@@ -127,7 +182,7 @@ wss.on("connection", (ws, req) => {
         p = { name, key: crypto.randomUUID(), ready: false };
         r.people.push(p);
       }
-      if (p.ws) p.ws.close();
+      if (p.ws) p.ws.close(4001);
       ws.room = r;
       ws.player = p;
       p.ws = ws;
@@ -165,10 +220,18 @@ wss.on("connection", (ws, req) => {
         !r.seconds &&
         r.people.every((x, i) => !x.ws || r.g.players[i].ready)
       )
-        return endRound(r);
+        return progress(r, true);
+      if (
+        (r.grace && Date.now() >= r.grace) ||
+        (r.until && Date.now() >= r.until) ||
+        Object.values(r.g.auctions).some((x) => Date.now() >= x.end)
+      )
+        progress(r);
+      if (r.grace && !["bid", "buy", "build", "ready"].includes(a.op))
+        return err("本轮仅可处理落点");
       if (!act(r.g, r.g.players[r.people.indexOf(p)], a))
         return err("操作未生效，请核对余额和回合");
-      if (r.g.players.every((x) => x.ready)) return endRound(r);
+      return progress(r);
     }
     sync(r);
   });

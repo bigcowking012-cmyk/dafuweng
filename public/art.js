@@ -79,19 +79,6 @@ function block(x, y, w, h, c, shade, window) {
     for (let j = 2; j < w - 6; j += 4)
       rect(x + j, y - h + i, 2, 3, rng(5) ? window : "#ffedac");
 }
-function cloud(x, y, w) {
-  for (let i = 0; i < w; i++) {
-    const z = Math.floor(
-      Math.sin((i / w) * Math.PI) *
-        (0.5 + Math.sin(i * 0.22) * 0.2 + Math.sin(i * 0.125) * 0.3) *
-        w *
-        0.22,
-    );
-    rect(x + i, y - z, 1, z + 2, "#d7f4f6");
-    rect(x + i, y - z, 1, Math.max(1, z - 2), white);
-  }
-  rect(x - 5, y + 1, w + 12, 1, white);
-}
 function gull(x, y) {
   for (const s of [-1, 1]) {
     line(x, y, x + 3 * s, y - 3, ink);
@@ -119,170 +106,6 @@ function boat(x, y, k) {
   for (let j = 0; j < 5 * k; j++)
     rect(x - 15 * k + j, y + j, 33 * k - 2 * j, 1, j < 2 * k ? white : ink);
   rect(x - 10 * k, y + 6 * k, 22 * k, k, "#1e88a4");
-}
-function town(c) {
-  use(c, 448, 256);
-  for (let j = 0; j < 145; j++)
-    rect(
-      0,
-      j,
-      448,
-      1,
-      [
-        "#50bcf4",
-        "#60c7fb",
-        "#73d2ff",
-        "#87dcff",
-        "#9de4ff",
-        "#b7efff",
-        "#ccf2fb",
-      ][Math.floor(j / 21)],
-    );
-  circle(236, 65, 27, "#ffefac");
-  circle(236, 64, 24, "#fff6cb");
-  for (let i = 0; i < 8; i++) cloud(rng(440) - 40, 32 + rng(65), 40 + rng(93));
-  cloud(248, 74, 79);
-  cloud(135, 63, 48);
-  for (let i = 0; i < 448; i++) {
-    let h =
-      21 + Math.round(8 * Math.sin(i / 30) + 6 * Math.sin(i / 15) + rng(3));
-    rect(i, 137 - h, 1, h, "#80cbd9");
-  }
-  for (let i = 0; i < 55; i++) {
-    let x = rng(460) - 10,
-      h = 10 + rng(23) + (x < 160 || x > 315 ? rng(26) : 0);
-    block(x, 137, 10 + rng(14), h, "#95d2e1", "#70bddd", "#76b8d7");
-  }
-  // Suspension bridge across the shipping channel
-  for (let x = 134; x <= 328; x++) {
-    let t = (x - 182) / 105,
-      y =
-        x < 182
-          ? 74 + (182 - x) * 0.92
-          : x > 287
-            ? 74 + (x - 287) * 1.04
-            : 74 + Math.sin(Math.PI * t) * 36;
-    if (x % 6 === 0) line(x, y, x, 121, "#bc6c53");
-    rect(x, y, 2, 2, "#d45643");
-    rect(x, y - 1, 1, 1, light);
-  }
-  rect(138, 120, 197, 6, "#a33e3b");
-  rect(138, 120, 197, 2, "#ff9c59");
-  for (let x of [182, 287]) {
-    rect(x - 4, 70, 8, 72, "#b44140");
-    rect(x - 3, 70, 5, 70, red);
-    rect(x - 4, 70, 2, 71, "#ffae67");
-    rect(x - 5, 71, 10, 3, "#e0513c");
-    rect(x - 7, 135, 15, 9, "#8b7b68");
-  }
-  for (const i of [0, 1]) {
-    const x = i ? 314 : -5;
-    for (let j = 0; j < 10; j++) {
-      let a = x + j * 15,
-        h = 20 + rng(33);
-      block(
-        a,
-        143,
-        13 + rng(10),
-        h,
-        [light, "#f3a070", "#98d9d6", white][rng(4)],
-        "#b97660",
-        "#407f9a",
-      );
-    }
-  }
-  block(98, 138, 22, 71, "#e9f8ef", "#74adba", "#46a3c4");
-  rect(108, 57, 2, 10, ink);
-  block(74, 137, 20, 52, "#ffd37e", "#ef9158", "#408ab0");
-  const fx = 365,
-    fy = 90;
-  for (let r = 0; r < 2; r++)
-    for (let i = 0; i < 360; i++) {
-      let a = (i * Math.PI) / 180,
-        x = fx + Math.cos(a) * (32 + r),
-        y = fy + Math.sin(a) * (32 + r);
-      rect(x, y, 2, 2, r ? "#df5144" : white);
-      if (i % 30 === 0) line(fx, fy, x, y, white);
-    }
-  for (let i = 0; i < 12; i++) {
-    let a = (Math.PI * i) / 6,
-      x = fx + Math.cos(a) * 33,
-      y = fy + Math.sin(a) * 33;
-    circle(x, y, 4, ink);
-    circle(x, y, 3, [red, gold, "#30b48c"][i % 3]);
-    rect(x - 2, y - 1, 5, 2, white);
-  }
-  for (let s of [-1, 1]) line(fx, fy, fx + 16 * s, 144, ink, 3);
-  circle(fx, fy, 5, red);
-  circle(fx, fy, 3, gold);
-  for (let i = 0; i < 40; i++) tree(i < 20 ? rng(155) : 300 + rng(150), 143);
-  for (let i = 0; i < 112; i++)
-    rect(
-      0,
-      144 + i,
-      448,
-      1,
-      ["#56d9e6", "#2cc3df", "#15afce", "#139cbe", "#158fb4"][
-        Math.floor(i / 23)
-      ],
-    );
-  for (let i = 0; i < 610; i++)
-    rect(
-      rng(448),
-      145 + rng(110),
-      2 + rng(13),
-      1,
-      ["#ffffff55", "#c1fafc99", "#16669a33"][rng(3)],
-    );
-  for (let i = 0; i < 110; i++)
-    rect(214 + rng(39) - 6, 144 + rng(40), rng(18), 1, "#fff5b990");
-  for (let s of [1, -1]) {
-    ctx.save();
-    if (s === -1) {
-      ctx.translate(448, 0);
-      ctx.scale(-1, 1);
-    }
-    for (let x = 0; x < 157; x++) {
-      let h = 8 + Math.round(29 * Math.pow(1 - x / 157, 2) + rng(4)),
-        y = 144 + Math.round((157 - x) * 0.13);
-      rect(x, y - h, 1, h, "#328960");
-      rect(x, y - h, 1, 7, "#98d553");
-      rect(x, y, 1, 6, "#794c47");
-      rect(x, y, 1, 3, "#ffd079");
-      rect(x, y + 6, 1, 1, white);
-    }
-    for (let i = 0; i < 15; i++) {
-      let x = rng(135);
-      tree(x, 145 + rng(7));
-    }
-    for (let i = 0; i < 5; i++) {
-      let x = 49 + i * 15,
-        y = 149 - rng(5);
-      rect(x, y - 13, 14, 14, white);
-      rect(x + 8, y - 8, 4, 9, "#4b687e");
-      rect(x + 2, y - 9, 4, 4, blue);
-      for (let j = 0; j < 6; j++)
-        rect(x + 4 - j, y - 19 + j, 6 + 2 * j, 2, i % 2 ? red : "#f2993d");
-    }
-    ctx.restore();
-  }
-  ctx.save();
-  ctx.translate(41, 143);
-  ctx.scale(1.75, 1.75);
-  tower(0, 0);
-  ctx.restore();
-  boat(110, 211, 2);
-  boat(331, 176, 1);
-  boat(405, 228, 2);
-  boat(25, 234, 1);
-  for (let [x, y] of [
-    [162, 43],
-    [178, 53],
-    [200, 36],
-    [309, 63],
-    [77, 60],
-  ])
-    gull(x, y);
 }
 function sea(c) {
   use(c, 700, 450);
@@ -446,7 +269,240 @@ export function draw(c) {
   }
 }
 export function paint() {
-  town(document.querySelector("#town"));
   sea(document.querySelector("#sea"));
   document.querySelectorAll("[data-art]").forEach(draw);
+}
+// Static city artwork, drawn once and cached under the interactive board.
+function palm(x, y) {
+  line(x, y, x + 4, y - 19, "#744938", 3);
+  line(x, y, x + 4, y - 19, "#ed9e59");
+  for (let i = -2; i <= 2; i++) {
+    let fx = x + 4 + 7 * i,
+      fy = y - 31 + Math.abs(i) * 6;
+    line(x + 4, y - 19, fx, fy - 4, "#197861", 4);
+    line(fx, fy - 4, fx + i, fy + 2, "#197861", 3);
+    line(x + 4, y - 20, fx, fy - 5, "#60c943", 3);
+  }
+}
+function home(x, y, hue) {
+  rect(x - 12, y - 15, 26, 16, ink);
+  rect(x - 11, y - 14, 23, 14, white);
+  rect(x + 5, y - 14, 7, 14, "#e5aa6f");
+  for (let i = 0; i < 8; i++) {
+    rect(x - 7 - i, y - 22 + i, 16 + i * 2, 2, ink);
+    rect(x - 6 - i, y - 21 + i, 14 + i * 2, 1, hue);
+  }
+  rect(x - 8, y - 10, 6, 6, ink);
+  rect(x - 7, y - 9, 4, 4, "#8cdaeb");
+  rect(x, y - 9, 5, 9, "#90443a");
+  rect(x + 7, y - 10, 3, 4, blue);
+}
+function wheel(x, y) {
+  for (let i = 0; i < 360; i++) {
+    let a = (i * Math.PI) / 180,
+      X = x + Math.cos(a) * 36,
+      Y = y + Math.sin(a) * 36;
+    rect(X, Y, 3, 3, "#b34943");
+    rect(X, Y, 2, 2, white);
+    if (i % 30 === 0) line(x, y, X, Y, white);
+  }
+  for (let i = 0; i < 12; i++) {
+    let a = (Math.PI * i) / 6,
+      X = x + Math.cos(a) * 36,
+      Y = y + Math.sin(a) * 36;
+    circle(X, Y, 5, ink);
+    circle(X, Y, 4, [red, gold, "#30b48c"][i % 3]);
+    rect(X - 2, Y - 1, 5, 2, white);
+  }
+  for (let s of [-1, 1]) {
+    line(x, y, x + s * 20, y + 52, ink, 5);
+    line(x, y, x + s * 20, y + 52, white, 3);
+  }
+  circle(x, y, 7, ink);
+  circle(x, y, 6, red);
+  circle(x, y, 3, white);
+}
+export function islands(c) {
+  use(c, 48 * 23, 48 * 20);
+  rect(0, 0, c.width, c.height, "#2ab4cf");
+  for (let i = 0; i < 4200; i++) {
+    let x = rng(c.width),
+      y = rng(c.height);
+    rect(x, y, 2 + rng(10), 1, i % 3 ? "#86e4e2" : "#1aa3c2");
+    if (i % 8 === 0) rect(x + 6, y - 1, 4, 1, "#d7fff6");
+  }
+  for (let j = 0; j < 3; j++)
+    for (let i = 0; i < 3; i++) {
+      const a = j * 3 + i;
+      ctx.save();
+      ctx.translate(120 + i * 288, 120 + j * 240);
+      // Terraced islands with sandy shores, piers and trails.
+      ctx.beginPath();
+      ctx.rect(24, 24, 240, 192);
+      ctx.clip();
+      for (let x = 24; x < 264; x++) {
+        let coast = Math.round(
+          [204, 186, 155, 172, 119, 182, 180, 171, 186][a] +
+            14 * Math.sin(x / 27 + a) +
+            5 * Math.cos(x / 11) +
+            rng(3),
+        );
+        rect(x, 24, 1, coast, "#95ede1");
+        rect(x, 24, 1, coast - 6, "#f1fff1");
+        rect(x, 24, 1, coast - 9, "#efb571");
+        rect(x, 24, 1, coast - 13, "#ffdf99");
+        rect(x, 24, 1, coast - 24, "#428b5d");
+        rect(x, 24, 1, coast - 28, "#82c964");
+        rect(x, 24, 1, coast - 33, "#abe071");
+      }
+      for (let k = 0; k < 270; k++) {
+        let x = 30 + rng(220),
+          y = 30 + rng(a === 4 ? 54 : 92);
+        rect(x, y, 3, 2, ["#88cb58", "#fff8b1", "#87c561", "#ffb66b"][k % 4]);
+      }
+      for (let x = 0; x < 290; x++) {
+        let y = 83 + Math.floor(Math.sin((x + a * 20) / 41) * 12);
+        rect(x, y, 1, 18, "#89be5c");
+        rect(x, y + 1, 1, 15, "#efc482");
+        rect(x, y + 2, 1, 12, "#fceac1");
+      }
+      if (a === 0 || a === 2 || a === 7) {
+        for (let r = 0; r < 2; r++)
+          for (let n = 0; n < 7; n++) {
+            let x = 34 + n * 31 + r * 10,
+              y = 85 + 52 * r + rng(6),
+              h = 23 + rng(46);
+            if (a === 0 && n === 4 && r === 1) h = 87;
+            rect(x + 4, y, 25, 4, "#578457");
+            block(
+              x,
+              y,
+              26,
+              h,
+              [light, "#ffe29e", "#95d5e1", white, "#ffad83"][(n + r + a) % 5],
+              "#987467",
+              "#4184a5",
+            );
+            rect(x - 1, y - h - 3, 28, 4, [red, "#4984ab", "#268f99"][n % 3]);
+            rect(x + 5, y - h - 9, 7, 6, "#6a7780");
+            if (h > 53) flag(x + 12, y - h - 15, 13);
+          }
+      } else {
+        for (let n = 0; n < 6; n++)
+          home(52 + n * 36, 80 + rng(7), [red, blue, "#e88037"][n % 3]);
+        if (a !== 4)
+          for (let n = 0; n < 5; n++)
+            home(47 + n * 44, 129 + rng(10), [red, red, "#5096bd"][n % 3]);
+      }
+      for (let n = 0; n < 23; n++) {
+        let x = 30 + rng(225),
+          y = n % 2 ? 72 + rng(18) : 132 + rng(18);
+        if (a === 4) y = 72 + rng(15);
+        tree(x, y, n % 4 === 0 ? 2 : 1);
+      }
+      if (a === 0 || a === 7) {
+        for (let n = 0; n < 9; n++) tree(43 + n * 25, 166 + rng(12));
+        for (let n = 0; n < 19; n++) {
+          let x = 30 + rng(220),
+            y = 178 + rng(7);
+          rect(x, y, 3, 2, white);
+          rect(x + 1, y, 1, 2, red);
+        }
+      }
+      if (a === 1 || a === 5 || a === 6) wheel(127, 97);
+      if (a === 4 || a === 2 || a === 3) {
+        ctx.save();
+        ctx.translate(a === 4 ? 87 : 189, a === 4 ? 106 : 156);
+        ctx.scale(1.45, 1.45);
+        tower(0, 0);
+        ctx.restore();
+      }
+      if (a === 4 || a === 3 || a === 1) {
+        const px = a === 4 ? 123 : 68,
+          py = a === 4 ? 95 : 155;
+        for (let k = 0; k < 9; k++) {
+          rect(px, py + k * 5, 19, 5, brown);
+          rect(px + 1, py + k * 5, 17, 4, "#da874e");
+          rect(px + 1, py + k * 5, 16, 1, "#ffbf7d");
+        }
+      }
+      if (a === 4) {
+        boat(186, 182, 2);
+        boat(67, 191, 1);
+        gull(220, 135);
+      }
+      for (let k = 0; k < 5; k++)
+        palm(39 + k * 50, a === 4 ? 101 + rng(16) : 151 + rng(13));
+      ctx.restore();
+    }
+  for (let n = 0; n < 9; n++) {
+    boat(40 + rng(970), 62, 1);
+    boat(40 + rng(970), 907, 1);
+  }
+  for (let n = 0; n < 4; n++) {
+    boat(39, 167 + n * 195, 2);
+    boat(1051, 199 + n * 190, 2);
+  }
+}
+export function sprite(key) {
+  let c = document.createElement("canvas");
+  c.dataset.art = key;
+  if (
+    key === "fork" ||
+    key === "lot" ||
+    key === "plot" ||
+    key.startsWith("home")
+  ) {
+    use(c, 48, 36);
+    if (key === "lot") {
+      circle(25, 29, 16, "#daac62", 3);
+      tree(33, 28);
+      rect(17, 12, 4, 18, ink);
+      rect(18, 12, 2, 17, "#b1643f");
+      rect(6, 5, 26, 16, ink);
+      rect(8, 7, 22, 12, "#bc6639");
+      rect(9, 8, 20, 10, "#ed9254");
+      for (let i = 0; i < 5; i++) rect(18 - i, 8 + i, 2 + 2 * i, 1, white);
+      rect(15, 13, 8, 4, white);
+      rect(18, 14, 2, 3, brown);
+    } else if (key === "plot") {
+      rect(5, 30, 39, 4, ink);
+      rect(8, 28, 34, 4, gold);
+      for (let j = 0; j < 3; j++) {
+        let x = 10 + j * 10,
+          y = [13, 5, 10][j];
+        rect(x, y, 10, 29 - y, ink);
+        rect(x + 1, y + 1, 8, 28 - y, [red, blue, "#35b4a1"][j]);
+        for (let yy = y + 3; yy < 27; yy += 5) rect(x + 2, yy, 6, 2, light);
+      }
+      flag(24, 0, 6);
+    } else if (key === "fork") {
+      rect(22, 3, 4, 31, ink);
+      rect(23, 4, 2, 29, brown);
+      rect(8, 6, 29, 11, ink);
+      rect(9, 7, 28, 9, red);
+      rect(9, 19, 29, 10, ink);
+      rect(10, 20, 27, 8, blue);
+      for (let j = -4; j <= 4; j++) {
+        rect(35, 11 + j, 7 - Math.abs(j), 1, red);
+        rect(6 + Math.abs(j), 24 + j, 8 - Math.abs(j), 1, blue);
+      }
+      rect(13, 10, 16, 2, white);
+      rect(17, 23, 16, 2, white);
+    } else {
+      const lv = +key.slice(4);
+      if (!lv) {
+        tree(29, 28);
+        flag(16, 5, 26);
+      } else if (lv < 3) {
+        tree(36, 29);
+        home(21, 31, lv === 1 ? red : blue);
+      } else {
+        tree(37, 30);
+        block(11, 32, 23, lv * 5 + 3, light, "#b77e5e", blue);
+        rect(10, 28 - lv * 5, 25, 3, red);
+      }
+    }
+  } else draw(c);
+  return c;
 }

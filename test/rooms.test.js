@@ -6,7 +6,7 @@ import WebSocket from "ws";
 import { setTimeout as wait } from "node:timers/promises";
 
 test(
-  "real room: six clients, private orders, reconnect, 20 rounds and rematch",
+  "real room: six clients, private orders, reconnect, 40 rounds and rematch",
   { timeout: 15000 },
   async (t) => {
     const proc = spawn(process.execPath, ["server.js"], {
@@ -51,7 +51,7 @@ test(
     );
     host.send("start");
     await until(() => clients.every((c) => c.data.g));
-    for (let round = 1; round <= 20; round++) {
+    for (let round = 1; round <= 40; round++) {
       for (const c of clients) {
         c.send("roll", { round });
         if (round === 1) c.send("order", { round, n: 4, k: 0 });
@@ -70,7 +70,7 @@ test(
       for (const c of clients) c.send("ready", { round });
       await until(() =>
         clients.every((c) =>
-          round === 20 ? c.data.g?.over : c.data.g?.round === round + 1,
+          round === 40 ? c.data.g?.over : c.data.g?.round === round + 1,
         ),
       );
       const state = (c) =>
