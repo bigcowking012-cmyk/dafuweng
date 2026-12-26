@@ -1,0 +1,347 @@
+:root {
+  --navy: #142e49;
+  --gold: #ffca3d;
+  font:
+    700 clamp(14px, 1.15vw, 20px)/1.4 "Microsoft YaHei",
+    "Noto Sans CJK SC",
+    sans-serif;
+  color: var(--navy);
+  user-select: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #18baca;
+}
+#world {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  cursor: grab;
+}
+header,
+footer,
+nav,
+button,
+aside,
+.action,
+.wallet,
+.wallet span,
+.buttons {
+  display: flex;
+  align-items: center;
+}
+header,
+footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+header {
+  top: 2.8vh;
+  justify-content: space-between;
+  padding: 0 2vw;
+  align-items: start;
+}
+button,
+aside {
+  pointer-events: auto;
+}
+svg {
+  width: 1.36em;
+  height: 1.36em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  justify-content: center;
+  border: 2px solid var(--navy);
+  border-radius: 0.8em;
+  background: linear-gradient(#fffdf1, #fcebc3);
+  box-shadow:
+    0 3px 0 #142e49,
+    inset 0 -3px #0001;
+  gap: 0.5em;
+  white-space: nowrap;
+  padding: 0.64em 1.1em;
+  transition: filter 0.12s;
+}
+button:hover:enabled {
+  filter: brightness(1.12);
+}
+button:active:enabled {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 4px;
+}
+[hidden] {
+  display: none !important;
+}
+.dark {
+  color: white;
+  background: linear-gradient(135deg, #164561, #0d2c48);
+  border: 2px solid #10293c;
+  border-radius: 1.1em;
+  box-shadow:
+    0 3px 0 #0a203f,
+    0 6px 14px #04324344,
+    inset 0 0 0 2px #ffffff24;
+}
+.wallet {
+  padding: 0.5em 1.5em 0.5em 0.6em;
+  gap: 0.8em;
+  line-height: 1.3;
+}
+#face {
+  width: 3.7em;
+  height: 3.7em;
+  border-radius: 50%;
+  background: linear-gradient(#ffec9e, #ffa31a);
+  border: 3px solid #ffdc60;
+  box-shadow: 0 1px 0 2px var(--navy);
+}
+.wallet strong {
+  font-size: 1.02em;
+  letter-spacing: 0.08em;
+}
+.wallet span {
+  gap: 0.43em;
+  color: #ffdc68;
+  font-family: system-ui, sans-serif;
+  font-weight: 900;
+}
+#cash {
+  font-size: 1.44em;
+  font-variant-numeric: tabular-nums;
+}
+.coin {
+  font-size: 0.86em;
+  background: #ffd040;
+  color: #a04f16;
+  text-align: center;
+  border-radius: 50%;
+  height: 1.48em;
+  width: 1.48em;
+  border: 2px solid #fff0a3;
+  box-shadow: 0 2px #db790d;
+}
+.title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+.title div {
+  font-size: 2.45em;
+  line-height: 1.1;
+  font-weight: 1000;
+  letter-spacing: 0.06em;
+  transform: skew(-6deg);
+  color: #fff4bf;
+  text-shadow:
+    0 0.09em 0 #c56b17,
+    0 0.14em 0 var(--navy),
+    0 0.19em 0.13em #07315f88;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.15em var(--navy);
+}
+.title span {
+  display: inline-block;
+  margin-top: 0.65em;
+  font-size: 0.82em;
+  letter-spacing: 0.12em;
+  background: #0b354be8;
+  color: #fffbe3;
+  border-radius: 2em;
+  padding: 0.27em 1.4em;
+}
+nav {
+  gap: 0.7em;
+}
+nav button.dark {
+  width: 2.55em;
+  height: 2.55em;
+  padding: 0;
+  font: 900 1.2em system-ui;
+  border-radius: 50%;
+}
+#zoom {
+  position: absolute;
+  right: 2vw;
+  bottom: 3vh;
+  flex-direction: column;
+  padding: 0.25em;
+}
+#zoom button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  width: 2.4rem;
+  height: 2.36rem;
+  font: 700 1.5rem system-ui;
+  padding: 0;
+}
+#zoom button:hover {
+  color: #ffe588;
+}
+#zoom #home {
+  font-size: 1rem;
+  border-top: 1px solid #ffffff36;
+  border-radius: 0;
+}
+#zoom #ratio {
+  font-size: 0.72rem;
+  height: 1.6rem;
+  color: #a6eaf2;
+}
+footer {
+  bottom: 1.9vh;
+  flex-direction: column;
+  gap: 0.95em;
+}
+.action {
+  padding: 0.87em 0.96em 0.99em 1.3em;
+  gap: 1em;
+  background: #fff9e7;
+  border-radius: 1.35em;
+  border: 3px solid var(--navy);
+  box-shadow:
+    inset 0 -5px #f3d598,
+    0 4px 0 #102a44,
+    0 10px 18px #0430484f;
+  min-height: 6em;
+}
+.action > svg {
+  color: #db6432;
+  fill: #ffba52;
+  stroke: var(--navy);
+  width: 1.8em;
+  height: 1.8em;
+  margin-right: -0.48em;
+}
+#location {
+  min-width: 13.5em;
+}
+#name {
+  display: block;
+  font-size: 1.24em;
+  line-height: 1.5;
+}
+#detail {
+  color: #496076;
+  font-size: 0.86em;
+}
+.action button {
+  font-size: 1.15em;
+  min-width: 7.2em;
+  height: 2.85em;
+  font-weight: 900;
+}
+#buy,
+#ok {
+  background: linear-gradient(#55ddba, #1bae98);
+  box-shadow:
+    inset 0 3px 0 #95f2d1,
+    inset 0 -4px #128c78,
+    0 3px var(--navy);
+  color: #082e3b;
+}
+#roll {
+  background: linear-gradient(#ffe777, #ffb21c);
+  box-shadow:
+    inset 0 3px #fff4a9,
+    inset 0 -4px #ed8113,
+    0 3px var(--navy);
+}
+#roll svg {
+  transform: rotate(12deg);
+  fill: #fffaf3;
+}
+#hint {
+  color: white;
+  text-shadow: 0 1px 2px #064660;
+  font-size: 0.86em;
+  background: #093450bd;
+  padding: 0.34em 1.3em;
+  border-radius: 2rem;
+}
+#tip,
+#notice {
+  position: absolute;
+  pointer-events: none;
+  line-height: 1.7;
+  transform: translate(-50%, -100%);
+  padding: 0.55em 1em;
+  white-space: nowrap;
+}
+#tip {
+  font-size: 0.9rem;
+  text-align: center;
+}
+#tip strong {
+  color: #ffde79;
+}
+#notice {
+  background: #113249f7;
+  color: #ffecae;
+  border: 2px solid #ffda67;
+  border-radius: 0.9em;
+  left: 50%;
+  top: 22%;
+  z-index: 2;
+  box-shadow: 0 4px 10px #0003;
+}
+dialog {
+  border: 3px solid var(--navy);
+  border-radius: 1.35em;
+  background: #fffae8;
+  box-shadow: 0 6px var(--navy);
+  color: inherit;
+  padding: 1.5em 1.75em 1.6em;
+  width: 25em;
+}
+dialog::backdrop {
+  background: #09244166;
+  backdrop-filter: blur(3px);
+}
+h2 {
+  margin: 0 0 0.6em;
+  font-size: 1.38em;
+}
+#copy {
+  font-size: 0.96em;
+  line-height: 1.8;
+  color: #395064;
+  white-space: pre-line;
+}
+.buttons {
+  justify-content: end;
+  gap: 0.75em;
+  margin-top: 1.2em;
+}
+.buttons button {
+  min-width: 6em;
+}
+@media (max-height: 700px) {
+  :root {
+    font-size: 13px;
+  }
+}

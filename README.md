@@ -4,6 +4,10 @@
 
 单人离线版随 [0.8.0 发布包](https://github.com/bigcowking012-cmyk/dafuweng/releases/tag/v0.8.0) 提供。下载 Source code (zip) 并解压，打开 solo-0.8.0.html。联机请按下文启动服务器。
 
+## 美术样板
+
+[滨海漫游 · 试玩方法与验证记录](docs/seaside-sample.md)提供独立的桌面样板，可试钱多多四向行走、住宅购建与缩放。[下载样板预发布包](https://github.com/bigcowking012-cmyk/dafuweng/releases/tag/v0.8.0-art.1)后解压并打开 seaside.html。正式游戏仍按下文启动。
+
 ## 启动
 
 使用 Node.js 22 或更新版本。在仓库根目录运行以下命令。

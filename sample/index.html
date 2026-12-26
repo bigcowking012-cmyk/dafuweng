@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>海湾大亨 · 滨海漫游</title>
+    <link rel="stylesheet" href="bay.css" />
+  </head>
+  <body>
+    <canvas
+      id="world"
+      aria-label="滨海旅游区。点击住宅或道路圆点前往，方向键走一步，滚轮缩放。"
+    ></canvas>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="sound" viewBox="0 0 24 24">
+          <path d="M3 9h4l6-5v16l-6-5H3Z M16 8q4 4 0 8M19 5q7 7 0 14" />
+        </symbol>
+        <symbol id="mute" viewBox="0 0 24 24">
+          <path d="M3 9h4l6-5v16l-6-5H3Z M17 9l6 6m0-6-6 6" />
+        </symbol>
+        <symbol id="undo" viewBox="0 0 24 24">
+          <path d="M3 10a9 9 0 1 1 1 7M3 4v6h6" />
+        </symbol>
+        <symbol id="focus" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="7" />
+          <circle cx="12" cy="12" r="2" />
+          <path d="M12 1v4m0 14v4M1 12h4m14 0h4" />
+        </symbol>
+        <symbol id="pin" viewBox="0 0 24 24">
+          <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+          <circle cx="12" cy="10" r="2.5" />
+        </symbol>
+        <symbol id="die" viewBox="0 0 24 24">
+          <rect x="2" y="2" width="20" height="20" rx="5" />
+          <path
+            d="M7 7h.1M17 17h.1M7 17h.1M17 7h.1M12 12h.1"
+            stroke-width="3.5"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <header>
+      <section class="wallet dark">
+        <canvas id="face" width="132" height="132"></canvas>
+        <div>
+          <strong>钱多多</strong
+          ><span><b class="coin">¥</b><b id="cash">15,000</b></span>
+        </div>
+      </section>
+      <div class="title">
+        <div>海湾大亨</div>
+        <span>滨海旅游区 · 街景试玩</span>
+      </div>
+      <nav>
+        <button class="dark" id="audio" title="静音" aria-label="静音">
+          <svg><use href="#sound" /></svg>
+        </button>
+        <button class="dark" id="reset" title="重新开始" aria-label="重新开始">
+          <svg><use href="#undo" /></svg>
+        </button>
+        <button class="dark" id="guide" title="玩法说明" aria-label="玩法说明">
+          ?
+        </button>
+      </nav>
+    </header>
+    <aside class="dark" id="zoom">
+      <button aria-label="放大" id="plus">+</button>
+      <button aria-label="重置缩放" id="ratio">100%</button>
+      <button aria-label="缩小" id="minus">−</button>
+      <button aria-label="定位钱多多" id="home" title="定位钱多多（空格）">
+        <svg><use href="#focus" /></svg>
+      </button>
+    </aside>
+    <div id="tip" class="dark" hidden></div>
+    <div id="notice" role="status" hidden></div>
+    <footer>
+      <section class="action">
+        <svg><use href="#pin" /></svg>
+        <div id="location">
+          <strong id="name"></strong><small id="detail"></small>
+        </div>
+        <button id="buy"></button>
+        <button id="roll">
+          <svg><use href="#die" /></svg>掷骰子
+        </button>
+      </section>
+      <div id="hint">点击地块或道路移动　·　方向键走一步　·　滚轮缩放</div>
+    </footer>
+    <dialog id="panel">
+      <h2></h2>
+      <div id="copy"></div>
+      <div class="buttons">
+        <button id="cancel">取消</button><button id="ok">确定</button>
+      </div>
+    </dialog>
+    <script type="module" src="demo.js"></script>
+  </body>
+</html>
