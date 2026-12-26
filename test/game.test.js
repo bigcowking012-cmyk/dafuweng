@@ -84,9 +84,9 @@ test("one roll per round, confirmed money is reserved and stale requests are ign
   settle(g);
   assert(!act(g, g.players[0], { round: 1, op: "roll" }));
 });
-test("40 rounds with 6 players including timeout, assets finite, no extra settlement", () => {
+test("300 rounds with 6 players including timeout, assets finite, no extra settlement", () => {
   const g = crowd();
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 300; i++) {
     g.players.slice(1).forEach((p) => bot(g, p));
     expire(g, Date.now() + 30000);
     settle(g);
@@ -94,6 +94,7 @@ test("40 rounds with 6 players including timeout, assets finite, no extra settle
       assert(held(g, k) <= f.issued && f.issued <= 20);
     for (const p of g.players) assert(Number.isFinite(worth(g, p)));
   }
+  assert.equal(g.round, 300);
   assert(g.over);
   const final = structuredClone(g);
   settle(g);

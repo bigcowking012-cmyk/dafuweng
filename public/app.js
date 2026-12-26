@@ -21,6 +21,8 @@ let extra = 0,
 import {
   purchaseOpen,
   upgradeOpen,
+  defaultDays,
+  extensionDays,
   joinSeconds,
   bidSeconds,
   game,
@@ -115,8 +117,8 @@ function toast(text) {
 }
 let lastPolicy = "",
   lastVisit = "",
-  roomLimit = 40;
-function solo(limit = 40) {
+  roomLimit = defaultDays;
+function solo(limit = defaultDays) {
   lastVisit = "";
   offset = 0;
   clearTimeout(timer);
@@ -1157,7 +1159,12 @@ function refresh() {
         " 秒内有对手报名则暗标 " +
         bidSeconds +
         " 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>沿道路行走，点击路旁地块查看详情。地皮上的头像代表业主。普通住宅地从空地起收租，最高五级。大型地产临街两格，购买时选定规划，首次升级前没有任何收费或效果。业主再次停在任一格可升级，最高三级，不能直接改建。暂允许负现金。</p><h3>投资与联机</h3><p>经过交易所用存款买卖工厂或股票，每份 5%。东南路口办理银行业务。停在海湾保险必须投保。金融设施不影响同格住宅业务。净资产扣除应还贷款。单人局有三位电脑对手，联机可选倒计时，超时自动掷骰。</p>" +
-        btn("重开单人局 · 40 天 / 无限", "restart", "full", !!code) +
+        btn(
+          `重开单人局 · ${defaultDays} 天 / 无限`,
+          "restart",
+          "full",
+          !!code,
+        ) +
         (!code && !g.limit && !g.over
           ? btn(
               g.endRequested ? "已安排本轮结算" : "本轮结束后结算",
@@ -1171,7 +1178,7 @@ function refresh() {
     panel(
       "重新开始？",
       "<p>当前单人进度将清空。</p>" +
-        btn("40 回合 · 可续战", "solo", "gold full") +
+        btn(defaultDays + " 天 · 可续战", "solo", "gold full") +
         btn("无限回合", "endless", "full"),
     );
   if (popup === "result") {
@@ -1183,8 +1190,11 @@ function refresh() {
               code ? "again" : "solo",
               "gold full",
             )
-          : btn("继续战斗 · 再战 10 回合", "extend", "gold full") +
-            btn("结束本局", "finish", "full")
+          : btn(
+              "继续战斗 · 再战 " + extensionDays + " 天",
+              "extend",
+              "gold full",
+            ) + btn("结束本局", "finish", "full")
         : "<p>等待房主选择</p>";
     panel(
       "第 " + g.round + " 天 · " + (g.final ? "最终排名" : "阶段排名"),
@@ -1213,7 +1223,11 @@ function refresh() {
         esc(new URLSearchParams(location.search).get("room") || "") +
         '"></label>' +
         btn("加入房间", "join", "ok full") +
-        '<hr><label>总回合<select id="limit"><option value="40">40 回合 · 可续战</option><option value="0">无限回合</option></select></label><label>新房间每轮时长<select id="seconds">' +
+        '<hr><label>总天数<select id="limit"><option value="' +
+        defaultDays +
+        '">' +
+        defaultDays +
+        ' 天 · 可续战</option><option value="0">无限回合</option></select></label><label>新房间每轮时长<select id="seconds">' +
         [30, 45, 60, 15, 20, 0]
           .map(
             (n) =>
@@ -1231,7 +1245,7 @@ function refresh() {
     panel(
       "房间 " + code,
       "<p>" +
-        (roomLimit ? roomLimit + " 回合 · 可续战" : "无限回合") +
+        (roomLimit ? roomLimit + " 天 · 可续战" : "无限回合") +
         "　每轮 " +
         (seconds ? seconds + " 秒" : "不限时") +
         "　" +

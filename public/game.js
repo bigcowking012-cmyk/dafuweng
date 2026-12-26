@@ -25,6 +25,8 @@ import {
   cost,
   upgrade,
 } from "./city.js";
+export const defaultDays = 300,
+  extensionDays = 50;
 export const joinSeconds = 10,
   bidSeconds = 20;
 const openingCash = 15000,
@@ -54,7 +56,7 @@ export function balances(g, p) {
 }
 export const worth = (g, p) =>
   Object.values(balances(g, p)).reduce((sum, n) => sum + n, 0);
-export function game(names, limit = 40) {
+export function game(names, limit = defaultDays) {
   const players = names.map((name, id) => ({
     id,
     name,
@@ -115,7 +117,7 @@ export function nextDay(g) {
 }
 export function extend(g, round) {
   if (!g.over || g.final || !g.limit || g.round !== round) return false;
-  g.limit += 10;
+  g.limit += extensionDays;
   g.over = false;
   nextDay(g);
   return true;

@@ -7,8 +7,8 @@ import WebSocket from "ws";
 import { setTimeout as wait } from "node:timers/promises";
 
 test(
-  "real room: six clients, private orders, reconnect, 40 rounds, extension and rematch",
-  { timeout: 30000 },
+  "real room: six clients, private orders, reconnect, 300 rounds, 50-day extension and rematch",
+  { timeout: 120000 },
   async (t) => {
     const proc = spawn(process.execPath, ["server.js"], {
       env: { ...process.env, PORT: "0" },
@@ -52,7 +52,10 @@ test(
     );
     host.send("start");
     await until(() => clients.every((c) => c.data.g));
-    for (let round = 1; round <= 40; round++) {
+    assert(
+      clients.every((c) => c.data.limit === 300 && c.data.g.limit === 300),
+    );
+    for (let round = 1; round <= 350; round++) {
       for (const c of clients) {
         if (round === 1) c.send("direction", { round, n: roads[4].path[1] });
         c.send("roll", { round, n: round === 1 ? 5 : undefined });
@@ -89,7 +92,9 @@ test(
       for (const c of clients) c.send("ready", { round });
       await until(() =>
         clients.every((c) =>
-          round === 40 ? c.data.g?.over : c.data.g?.round === round + 1,
+          round === 300 || round === 350
+            ? c.data.g?.over
+            : c.data.g?.round === round + 1,
         ),
       );
       const state = (c) =>
@@ -101,29 +106,16 @@ test(
         }));
       for (const c of clients) assert.deepEqual(state(c), state(host));
       assert.equal(host.data.g.firms[0].issued, 20);
-    }
-    host.send("extend", { round: 40 });
-    await until(() =>
-      clients.every((c) => c.data.g.round === 41 && c.data.g.limit === 50),
-    );
-    for (let round = 41; round <= 50; round++) {
-      for (const c of clients) c.send("roll", { round });
-      await until(() => clients.every((c) => c.data.g.players[c.data.id].roll));
-      for (const c of clients) {
-        while (c.data.g.players[c.data.id].remaining) {
-          let n = c.data.g.players[c.data.id].pos;
-          c.send("resume", { round, n });
-          await until(() => c.data.g?.players[c.data.id].pos !== n);
-        }
-        c.send("ready", { round });
+      if (round === 300) {
+        host.send("extend", { round });
+        await until(() =>
+          clients.every(
+            (c) => c.data.g.round === 301 && c.data.g.limit === 350,
+          ),
+        );
       }
-      await until(() =>
-        clients.every((c) =>
-          round === 50 ? c.data.g.over : c.data.g.round === round + 1,
-        ),
-      );
     }
-    host.send("finish", { round: 50 });
+    host.send("finish", { round: 350 });
     await until(() => clients.every((c) => c.data.g.final));
     host.send("again");
     await until(() =>

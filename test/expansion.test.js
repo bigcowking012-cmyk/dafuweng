@@ -15,7 +15,7 @@ import {
 import { tiles, roads, neighbors, parcel, walk, fee } from "../public/city.js";
 import { rules, hurt, refill } from "../public/visits.js";
 
-function make(limit = 40) {
+function make(limit) {
   const g = game(["甲", "乙"], limit);
   g.boxes = [];
   return g;
@@ -193,14 +193,14 @@ test("stock basis, reserves, fees, valuation and transaction access", () => {
 test("insurance only on landing, with rent, renewal, event and tool payouts, no duplicate claim", () => {
   const g = make(),
     p = g.players[0];
-  g.round = 39;
+  g.round = 299;
   const i = tiles.findIndex((t) => t.office === "insurance");
   g.board[i].owner = 1;
   approach(g, "insurance");
   assert.equal(p.cash, 15000 - fee(g.board[i]));
   assert(send(g, 0, "insure"));
   const end = p.cover;
-  assert.equal(end, 38 + p.policy.die * 5);
+  assert.equal(end, 298 + p.policy.die * 5);
   assert(!send(g, 0, "insure"));
   assert.equal(g.insurance.premiums, p.policy.die * 5 * rules.premium);
   settle(g);
@@ -208,7 +208,7 @@ test("insurance only on landing, with rent, renewal, event and tool payouts, no 
   send(g, 0, "ready");
   assert.equal(p.cover, end + p.policy.die * 5);
   settle(g);
-  assert(extend(g, 40));
+  assert(extend(g, 300));
   const cash = p.cash,
     prior = g.insurance.claims;
   g.round = p.cover;
@@ -241,21 +241,24 @@ test("same economy snapshot produces identical capacity with or without trading"
 test("unlimited and repeated extension keep dates, assets and pending effects", () => {
   const g = make(),
     p = g.players[0];
-  g.round = 40;
-  p.cover = 68;
+  assert.equal(g.limit, 300);
+  g.round = 300;
+  p.cover = 328;
   p.art = 234;
-  for (const day of [40, 50, 60]) {
-    while (!g.over) settle(g);
+  for (const day of [300, 350, 400]) {
+    while (!g.over && g.round <= day) settle(g);
+    assert(g.over);
     assert.equal(g.round, day);
     const before = structuredClone(p);
     assert(extend(g, day));
+    assert.equal(g.limit, day + 50);
     assert(!extend(g, day));
     assert.equal(g.round, day + 1);
     assert.deepEqual(p, before);
   }
   const h = make(0);
-  for (let i = 0; i < 101; i++) settle(h);
-  assert.equal(h.round, 102);
+  for (let i = 0; i < 401; i++) settle(h);
+  assert.equal(h.round, 402);
   assert(!h.over);
   h.endRequested = true;
   settle(h);

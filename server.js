@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { WebSocketServer } from "ws";
 import {
   game,
+  defaultDays,
   act,
   settle,
   view,
@@ -185,7 +186,7 @@ wss.on("connection", (ws, req) => {
           code,
           people: [],
           host: 0,
-          limit: a.limit === 0 ? 0 : 40,
+          limit: a.limit === 0 ? 0 : defaultDays,
           seconds: [15, 20, 30, 45, 60, 0].includes(a.seconds) ? a.seconds : 30,
           until: 0,
         };
