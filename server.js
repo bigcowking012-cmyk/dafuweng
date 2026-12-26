@@ -2,7 +2,15 @@ import { parcel } from "./public/city.js";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { WebSocketServer } from "ws";
-import { game, act, settle, view, expire } from "./public/game.js";
+import {
+  game,
+  act,
+  settle,
+  view,
+  expire,
+  extend,
+  autoFinish,
+} from "./public/game.js";
 
 const types = { js: "text/javascript", css: "text/css", html: "text/html" };
 const server = http.createServer(async (req, res) => {
@@ -14,6 +22,8 @@ const server = http.createServer(async (req, res) => {
       "app.js",
       "art.js",
       "game.js",
+      "economy.js",
+      "visits.js",
       "style.css",
       "city.js",
       "map.js",
@@ -53,6 +63,7 @@ function sync(r) {
       key: p.key,
       host: r.host,
       seconds: r.seconds,
+      limit: r.limit,
       now: Date.now(),
       grace: !!r.grace,
       left: Math.max(0, (r.grace || r.until) - Date.now()),
@@ -90,22 +101,26 @@ function progress(r, force = false) {
   if (force || (r.until && now >= r.until)) {
     r.until = 0;
     for (const p of g.players) {
+      if (p.ready) continue;
+      const moved = !!p.roll;
+      autoFinish(g, p, now);
       if (
         !force &&
         !p.ready &&
-        p.roll &&
-        now - p.rolledAt < 3000 &&
+        moved &&
+        now - p.landedAt < 3000 &&
         !p.managed &&
         g.board[parcel(p.pos)].price &&
         [p.id, -1].includes(g.board[parcel(p.pos)].owner)
       ) {
-        r.grace = Math.max(r.grace, p.rolledAt + 3000);
+        r.grace = Math.max(r.grace, p.landedAt + 3000);
         continue;
       }
-      if (!p.roll) act(g, p, { op: "roll", round: g.round });
+
       p.ready = true;
     }
   }
+  if (g.players.every((p) => p.ready)) expire(g, now);
   if (g.players.every((p) => p.ready) && !Object.keys(g.auctions).length) {
     settle(g);
     startRound(r);
@@ -170,6 +185,7 @@ wss.on("connection", (ws, req) => {
           code,
           people: [],
           host: 0,
+          limit: a.limit === 0 ? 0 : 40,
           seconds: [15, 20, 30, 45, 60, 0].includes(a.seconds) ? a.seconds : 30,
           until: 0,
         };
@@ -204,11 +220,16 @@ wss.on("connection", (ws, req) => {
         r.people.length >= 2 &&
         r.people.every((x) => x.ws && (x.ready || x === p))
       ) {
-        r.g = game(r.people.map((x) => x.name));
+        r.g = game(
+          r.people.map((x) => x.name),
+          r.limit,
+        );
         startRound(r);
       }
     } else if (r.g.over) {
-      if (host && a.op === "again") {
+      if (host && a.op === "extend" && extend(r.g, a.round)) startRound(r);
+      if (host && a.op === "finish" && a.round === r.g.round) r.g.final = true;
+      if (host && a.op === "again" && r.g.final) {
         r.people = r.people.filter((x) => x.ws);
         r.g = null;
         r.host = r.people.indexOf(p);
@@ -230,6 +251,16 @@ wss.on("connection", (ws, req) => {
         progress(r);
       if (r.grace && !["bid", "buy", "build", "ready"].includes(a.op))
         return err("本轮仅可处理落点");
+      if (
+        host &&
+        a.op === "finish" &&
+        !r.g.limit &&
+        a.round === r.g.round &&
+        !r.g.over
+      ) {
+        r.g.endRequested = true;
+        return sync(r);
+      }
       if (!act(r.g, r.g.players[r.people.indexOf(p)], a))
         return err("操作未生效，请核对余额和回合");
       return progress(r);

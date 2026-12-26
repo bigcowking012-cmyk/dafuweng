@@ -3,6 +3,7 @@ import {
   tiles,
   parcel,
   roads,
+  roadPoint,
   world,
   businesses,
   rent,
@@ -10,6 +11,7 @@ import {
   arrow,
   fee,
   districts,
+  offices,
 } from "./city.js";
 
 const map = document.querySelector("#city"),
@@ -80,23 +82,21 @@ function track(c, X, Y, size, small = false) {
   c.save();
   c.lineJoin = "round";
   c.lineCap = "round";
-  for (const { path, shortcut } of roads) {
-    c.beginPath();
-    for (const i of path) c.lineTo(X(tiles[i].x), Y(tiles[i].y));
-    const fill = shortcut ? "#75e0c2" : "#ffdc94";
-    for (const [thick, color] of small
-      ? [[0.52, fill]]
-      : [
-          [0.99, ink],
-          [0.93, shortcut ? "#58bcac" : "#b38252"],
-          [0.84, fill],
-          [0.76, "#f9e5af"],
-        ]) {
+  for (const [layer, thick] of (small
+    ? [0.52]
+    : [0.99, 0.93, 0.84, 0.76]
+  ).entries())
+    for (const { curve, shortcut } of roads) {
+      c.beginPath();
+      for (const t of curve) c.lineTo(X(t.x), Y(t.y));
+      const fill = shortcut ? "#75e0c2" : "#ffdc94";
+      const color = small
+        ? fill
+        : [ink, shortcut ? "#58bcac" : "#b38252", fill, "#f9e5af"][layer];
       c.strokeStyle = color;
       c.lineWidth = Math.max(1.5, thick * size);
       c.stroke();
     }
-  }
   c.restore();
 }
 
@@ -157,12 +157,11 @@ function position(p, ts) {
     const f = (ts - a.at) / a.step,
       i = Math.floor(f);
     if (i >= 0 && i < a.route.length - 1) {
-      let b = tiles[a.route[i]],
-        e = tiles[a.route[i + 1]],
-        t = f - i;
+      const t = f - i,
+        point = roadPoint(a.route[i], a.route[i + 1], t);
       return {
-        x: b.x + (e.x - b.x) * t,
-        y: b.y + (e.y - b.y) * t - Math.sin(t * Math.PI) * 0.1,
+        x: point.x,
+        y: point.y - Math.sin(t * Math.PI) * 0.08,
         moving: true,
       };
     }
@@ -296,7 +295,8 @@ function collectPayments(reset) {
   for (const event of g.payments) {
     if (event.id <= seenPayment) continue;
     const move = anim[event.payer];
-    const at = move?.round === event.round ? move.end : performance.now();
+    const at =
+      move?.round === event.round && move.end ? move.end : performance.now();
     transfers.push({ ...event, at });
     seenPayment = event.id;
   }
@@ -404,6 +404,22 @@ function draw() {
     (world.width + 2 * pad) * unit,
     (world.height + 2 * pad) * unit,
   );
+  // Connect each title sign to its frontage before painting the shared road surface.
+  for (const point of tiles) {
+    const t = g.board[point.parcel];
+    if (!t.plot) continue;
+    const dx = Math.max(-0.56, Math.min(0.56, point.x - t.plot.x));
+    c.beginPath();
+    c.moveTo(X(point.x), Y(point.y));
+    c.lineTo(X(t.plot.x + (t.big ? dx : 0)), Y(t.plot.y));
+    c.lineWidth = 0.19 * unit;
+    c.strokeStyle = ink;
+    c.stroke();
+    c.lineWidth = 0.13 * unit;
+    c.strokeStyle =
+      t.owner >= 0 ? colors[t.owner] : t.big ? "#e69726" : tints[t.d];
+    c.stroke();
+  }
   track(c, X, Y, unit);
   for (const [i, [x, y]] of [
     [13.35, 5.45],
@@ -419,12 +435,14 @@ function draw() {
     text(c, districts[i], a + 0.37 * sz, b, sz, "#fffbdd");
   }
   if (overview) {
-    for (const [label, wy] of [
-      ["北湾近道 · 13 步", 12.2],
-      ["南湾近道 · 13 步", 15.8],
+    for (const [route, x, y] of [
+      [roads[4], 19, 10.65],
+      [roads[5], 17, 17.6],
+      [roads[6], 18, 15.1],
     ]) {
-      box(c, X(18) - 57, Y(wy) - 11, 114, 22, 8, "#156675");
-      text(c, label, X(18), Y(wy), 12, "white");
+      const label = route.name + " · " + (route.path.length - 1) + " 步";
+      box(c, X(x) - 59, Y(y) - 10, 118, 20, 8, "#156675");
+      text(c, label, X(x), Y(y), 12, "white");
     }
   }
   const me = g.players[id],
@@ -436,7 +454,7 @@ function draw() {
     park: "#cef19c",
     plaza: "#bcf1f3",
     gift: "#ffd692",
-    card: "#e3d5ff",
+
     bank: "#b2e6f7",
   };
   for (const [i, t] of g.board.entries()) {
@@ -476,67 +494,74 @@ function draw() {
       const dy = horizontal ? Math.sign(t.plot.y - point.y) : 0;
       box(
         c,
-        dx * 46 - (dx ? 12 : 15),
-        dy * 46 - (dy ? 12 : 15),
-        dx ? 24 : 30,
-        dy ? 24 : 30,
-        4,
-        trim,
-        ink,
-        2,
-      );
-      box(
-        c,
-        -42,
-        -42,
-        84,
-        84,
-        12,
-        t.big ? "#ffe9af" : "#fff0cc",
-        lit ? "#f26535" : t.big ? "#d68623" : "#aa815c",
-        lit ? 6 : 2,
-      );
-      box(
-        c,
-        dx * 33 - (dx ? 4 : 17),
-        dy * 33 - (dy ? 4 : 17),
-        dx ? 8 : 34,
-        dy ? 8 : 34,
+        dx * 39 - (dx ? 4 : 15),
+        dy * 39 - (dy ? 4 : 15),
+        dx ? 8 : 30,
+        dy ? 8 : 30,
         3,
-        trim,
+        lit ? "#ff6034" : trim,
       );
-      if (t.big) {
-        text(c, "★", 0, 0, 27, "#bf7c2a");
-      } else {
-        box(c, -6, -6, 12, 12, 6, "#d3ac7c");
-      }
-    } else {
-      box(
-        c,
-        -44,
-        -44,
-        88,
-        88,
-        14,
-        shades[t.base],
-        lit ? "#ff6435" : ink,
-        lit ? 6 : 3,
-      );
-      c.drawImage(art(t.base), -32, -34, 64, 48);
-      if (unit > 45 && !overview) text(c, t.name, 0, 25, 16);
+      if (t.big) text(c, "★", 0, 0, 23, "#be8739");
+      else if (lit) box(c, -7, -7, 14, 14, 7, "#f69755");
+    } else if (t.base !== "blank") {
+      const kind = t.office || t.base;
+      box(c, -34, -34, 68, 68, 34, shades[kind], lit ? "#ff6435" : ink, 2);
+      c.drawImage(art(kind), -27, -28, 54, 42);
+      if (unit > 45 && !overview)
+        text(
+          c,
+          t.office
+            ? "银行"
+            : t.base === "gift"
+              ? "奖池"
+              : t.base === "park"
+                ? "公园"
+                : t.name,
+          0,
+          19,
+          15,
+        );
+    }
+    if (t.office && t.price) {
+      const key = t.office;
+      const label = { stock: "证券", market: "工厂", insurance: "保险" }[key];
+      const mark = {
+        stock: "#874caa",
+        market: "#096e66",
+        insurance: "#be4a36",
+      }[key];
+      const y = t.plot.y > point.y ? -16 : 16;
+      box(c, -41, y - 19, 82, 38, 12, mark, "#fffbdf", 3);
+      text(c, label, 0, y, 21, "white");
+    }
+    if (g.boxes.includes(i)) {
+      c.save();
+      c.translate(t.office ? 20 : 0, t.office ? -18 : 0);
+      box(c, -21, -14, 42, 33, 4, "#ff564d", ink, 3);
+      box(c, -24, -20, 48, 12, 3, "#f34c61", ink, 3);
+      box(c, -5, -20, 10, 38, 1, "#ffe96c");
+      for (const side of [-1, 1])
+        box(c, side * 8 - 8, -31, 16, 12, 6, "#ffd445", ink, 2);
+      c.restore();
     }
     if (
       !inMotion() &&
       options.length > 1 &&
       options.includes(i) &&
       !me.ready &&
+      !me.remaining &&
       !overview
     ) {
       box(c, -16, -16, 32, 32, 10, i === me.direction ? "#f0653b" : ink);
       text(c, arrow(me.pos, i), 0, 0, 24, "#fff");
     }
     c.restore();
-    if (overview && i < 4) {
+    if (overview && t.office) {
+      const label = offices[t.office],
+        w = label.length * 12 + 10;
+      box(c, x - w / 2, y - 10, w, 20, 7, "#173a50", "#ffed99", 1);
+      text(c, label, x, y, 12, "#ffefab");
+    } else if (overview && i < 4) {
       box(c, x - 11, y - 11, 22, 22, 11, ink, "#fff", 1);
       text(c, String(i + 1), x, y, 13, "#fff");
     }
@@ -594,7 +619,14 @@ function draw() {
     box(c, tx - 134, ty, 268, 82, 10, "#173a50f5", "#fff3cc", 2);
     text(c, title, tx, ty + 17, 14, "#fffbe3");
     text(c, sub, tx, ty + 41, 14, "#ffcf60");
-    text(c, districts[a.d] + " · " + st.trait, tx, ty + 63, 13, "#abe9df");
+    text(
+      c,
+      (a.office ? offices[a.office] : districts[a.d]) + " · " + st.trait,
+      tx,
+      ty + 63,
+      13,
+      "#abe9df",
+    );
   }
   drawPayments(c, points, X, Y, ts);
   const m = context(mini),
@@ -657,14 +689,21 @@ export function updateMap(newGame, me, reset) {
   }
   for (const p of g.players) {
     if (!p.route.length || reset) {
-      anim[p.id] = { pos: p.pos, round: p.route.length ? g.round : null };
-    } else if (anim[p.id]?.round !== g.round) {
+      anim[p.id] = {
+        pos: p.pos,
+        round: p.route.length ? g.round : null,
+        remaining: p.remaining,
+      };
+    } else if (
+      anim[p.id]?.round !== g.round ||
+      anim[p.id]?.remaining !== p.remaining
+    ) {
       if (p.id === id) {
         focusId = id;
         overview = false;
         hover = -1;
       }
-      const local = p.id === id;
+      const local = p.id === id && anim[p.id]?.round !== g.round;
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
       const at = performance.now() + (local ? (reduced ? 330 : spinTime) : 0);
       const step = reduced ? 30 : Math.min(130, 940 / p.roll);
@@ -672,9 +711,10 @@ export function updateMap(newGame, me, reset) {
       anim[p.id] = {
         at,
         step,
-        end: at + step * p.roll,
+        end: at + step * p.route.length,
+        remaining: p.remaining,
         round: g.round,
-        route: [anim[p.id]?.pos ?? 0, ...p.route],
+        route: [p.segmentStart, ...p.route],
         pos: p.pos,
       };
     }
@@ -711,10 +751,17 @@ function hit(e) {
       Math.abs(t.plot.y - y) <= t.plot.h / 2,
   );
   if (lot >= 0) return lot;
-  return (
-    tiles.find((t) => Math.max(Math.abs(t.x - x), Math.abs(t.y - y)) <= 0.5)
-      ?.parcel ?? -1
-  );
+  let nearest = 0.52,
+    index = -1;
+  for (const { curve } of roads)
+    for (const point of curve) {
+      const dist = Math.hypot(x - point.x, y - point.y);
+      if (dist < nearest) {
+        index = point.parcel;
+        nearest = dist;
+      }
+    }
+  return index;
 }
 map.onwheel = (e) => {
   e.preventDefault();

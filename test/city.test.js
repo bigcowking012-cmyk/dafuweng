@@ -30,29 +30,30 @@ const east = roads[0].path[1],
   mall = roads[0].path[5];
 function setup() {
   const g = game(["a", "b", "c"]);
+  g.boxes = [];
   for (const p of g.players) assert(send(g, p.id, "direction", east));
   return g;
 }
-test("one ring, two shortcuts, four three-way junctions and no hidden edges", () => {
+test("one ring, three shortcuts, four junctions and no hidden edges", () => {
   const seen = new Set([0]);
   for (const i of seen)
     for (const j of neighbors[i]) {
       assert(neighbors[j].includes(i));
       seen.add(j);
     }
-  assert.equal(tiles.length, 132);
-  assert.equal(seen.size, 132);
+  assert.equal(tiles.length, 136);
+  assert.equal(seen.size, 136);
   assert.deepEqual(
     roads.map((r) => r.path.length - 1),
-    [27, 27, 27, 27, 13, 13],
+    [25, 26, 25, 26, 11, 11, 15],
   );
-  assert.equal(neighbors.filter((a) => a.length === 3).length, 4);
-  assert.equal(neighbors.filter((a) => a.length === 2).length, 128);
+  assert.equal(neighbors.filter((a) => a.length === 3).length, 2);
+  assert.equal(neighbors.filter((a) => a.length === 2).length, 132);
   for (const [i, t] of tiles.entries()) {
     const p = { pos: i, from: null };
     const next = exits(p);
-    if (next.length === 3)
-      assert.equal(new Set(next.map((j) => arrow(i, j))).size, 3);
+    if (next.length >= 3)
+      assert.equal(new Set(next.map((j) => arrow(i, j))).size, next.length);
     for (const u of tiles.slice(i + 1))
       assert(Math.max(Math.abs(t.x - u.x), Math.abs(t.y - u.y)) > 0.9);
     if (t.plot)
@@ -71,12 +72,14 @@ test("one ring, two shortcuts, four three-way junctions and no hidden edges", ()
       }
   }
 });
-test("20 continuous residential streets and 8 two-stop sites separated by public spaces", () => {
+test("20 continuous residential streets and 8 ring two-stop sites separated by public spaces", () => {
   const g = setup();
   for (const d of [0, 1, 2, 3]) {
-    const groups = g.streets.flatMap((s, i) =>
-      s.d === d ? [tiles.flatMap((t, j) => (t.street === i ? [j] : []))] : [],
-    );
+    const groups = g.streets
+      .slice(0, 28)
+      .flatMap((s, i) =>
+        s.d === d ? [tiles.flatMap((t, j) => (t.street === i ? [j] : []))] : [],
+      );
     assert.deepEqual(groups.map((a) => a.length).sort(), [1, 1, 3, 4, 4, 4, 5]);
     for (const group of groups) {
       if (group.length === 1) {

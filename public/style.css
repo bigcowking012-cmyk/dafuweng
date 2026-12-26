@@ -1008,3 +1008,23 @@ hr {
     }
   }
 }
+.walletActions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.walletActions button {
+  padding: 6px 2px;
+  font-size: 14px;
+}
+.companies.quotes {
+  grid-template-columns: 1fr 1fr;
+}
+#dialog .trade {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#dialog .trade b {
+  text-align: center;
+}

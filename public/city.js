@@ -36,6 +36,16 @@ export const streets = [
     type: (d + j) % 3,
   })),
 );
+const leisurePlot = streets.length;
+streets.push({
+  name: "海湾乐园用地",
+  d: 3,
+  big: true,
+  trait: "湖滨休闲",
+  pop: 0,
+  ec: 105,
+  type: 0,
+});
 export const businesses = [
   ["大酒店", 850, "支付住宿费，下轮正常出发。"],
   ["大商场", 420, "购物获得一件随机道具。"],
@@ -58,7 +68,7 @@ export const levels = [
 ];
 export const powers = ["遥控骰", "双骰", "减租券"];
 const types = {
-  card: "机遇",
+  blank: "步道",
   bank: "银行",
   gift: "奖池",
   park: "公园",
@@ -110,18 +120,13 @@ gates.forEach(([x, y, d], i) => add(x, y, d, null, 0, i ? "fork" : "start"));
 // Offsets from the north-west gate to each road's midpoint.
 // Landmarks get a wider footprint between a square and a park.
 const shore = [
-  [-0.06, -1.19],
-  [-0.4, -2.38],
-  [-0.75, -3.57],
-  [-0.94, -4.8],
-  [-0.72, -6.55],
-  [0.96, -7.55],
-  [2.04, -7.82],
-  [3.12, -8],
-  [4.2, -8],
-  [5.28, -7.77],
-  [6.36, -7.6],
-  [7.44, -7.5],
+  [-0.04, -1.35],
+  [-0.92, -2.85],
+  [-1.65, -4.54],
+  [-1.28, -6.42],
+  [0.58, -7.1],
+  [2.28, -7.1],
+  ...Array.from({ length: 5 }, (_, j) => [3.25 + 1.05 * j, -7.1]),
 ];
 const west = [
   [-1.15, -0.24],
@@ -129,17 +134,13 @@ const west = [
   [-3.45, -1.1],
   [-4.6, -1.5],
   [-5.8, -1.75],
-  [-7.57, -1.7],
-  [-9.25, -1.08],
-  [-9.74, 0.02],
-  [-9.92, 1.12],
-  [-9.76, 2.22],
-  [-9.57, 3.32],
-  [-9.6, 4.42],
+  [-7.58, -1.75],
+  [-9.2, -1.75],
+  ...Array.from({ length: 5 }, (_, j) => [-9.55, -0.58 + 1.07 * j]),
 ];
-const bridge = Array.from({ length: 6 }, (_, j) => [
-  (16 * (j + 1)) / 13,
-  0.85 * Math.sin(((j + 1) * 2 * Math.PI) / 13),
+const bridge = Array.from({ length: 5 }, (_, j) => [
+  (16 * (j + 1)) / 11,
+  -0.48 * Math.sin(((j + 1) * 2 * Math.PI) / 11),
 ]);
 // Keep an uninterrupted run of 3–5 homes, including at bends.
 function half(gate, kind) {
@@ -162,7 +163,6 @@ function half(gate, kind) {
       [s + (d === 1 ? 6 : 5)],
       "park",
       ...street(1, 5),
-      east ? "card" : "bank",
     ],
     [
       ...street(2, 4),
@@ -170,15 +170,14 @@ function half(gate, kind) {
       [s + (d === 1 ? 5 : 6)],
       "plaza",
       ...street(3, 4),
-      east !== south ? "bank" : "gift",
+      ...(east !== south ? [] : ["gift"]),
     ],
-    ["card", ...street(4, 4), east ? "park" : "gift"],
+    [...street(4, 4), east ? "park" : "gift"],
   ][kind];
   const points = [shore, west, bridge][kind];
   return layout.map((entry, i) => {
     let [dx, dy] = points[i];
-    if (kind === 0 && east) dy -= 0.9 * Math.sin((i * Math.PI) / 11);
-    if (kind === 1 && south) dx -= 0.9 * Math.sin((i * Math.PI) / 11);
+
     const x = gx + (east ? -dx : dx);
     const y = gy + (south ? -dy : dy) * (kind === 2 && east ? -1 : 1);
     if (!Array.isArray(entry)) return add(x, y, d, null, 0, entry);
@@ -190,16 +189,16 @@ function half(gate, kind) {
     let dxLot = 0,
       dyLot = 0;
     if (t.big) {
-      dyLot = -1.24 * sy;
+      dyLot = -1.31 * sy;
     } else if (kind === 0) {
       if (i < 3) {
-        dxLot = 1.08 * sx;
-        dyLot = -0.18 * sy;
+        dxLot = (i === 0 ? -1.71 : -1.49) * sx;
+        dyLot = (i === 0 ? -0.41 : -0.14) * sy;
       } else dyLot = 1.04 * sy;
     } else if (kind === 1) {
-      if (i < 4) dyLot = 1.06 * sy;
-      else dxLot = 1.08 * sx;
-    } else dyLot = 1.04 * sy;
+      if (i < 4) dyLot = 1.25 * sy;
+      else dxLot = -1.08 * sx;
+    } else dyLot = -1.1 * sy;
     t.plot = {
       x: x + dxLot,
       y: y + dyLot,
@@ -227,6 +226,52 @@ connect("南岸环路", 2, 3, 0);
 connect("西岸环路", 3, 0, 1);
 connect("北湾近道", 0, 1, 2);
 connect("南湾近道", 2, 3, 2);
+// One diagonal connection, sharing both gates. Its wide plot has two entrances.
+const promenade = [0];
+for (const side of [0, 1]) {
+  for (const [j, base] of [
+    "blank",
+    "park",
+    "blank",
+    "gift",
+    "blank",
+    "park",
+  ].entries()) {
+    const n = side * 6 + j,
+      x = [
+        10.34, 11.25, 12.4, 13.6, 14.8, 16.15, 19.85, 21.2, 22.4, 23.6, 24.75,
+        25.66,
+      ][n],
+      y = [
+        10.23, 11.28, 12.28, 13.11, 13.72, 14, 14, 14.28, 14.89, 15.72, 16.72,
+        17.77,
+      ][n];
+    const i = add(x, y, side ? 3 : 0, null, 0, base);
+    tiles[i].name =
+      (side ? "湖滨步道" : "海风步道") +
+      (base === "blank" ? "" : " · " + types[base]);
+    promenade.push(i);
+  }
+  if (!side) {
+    const i = add(18, 14, 3, leisurePlot);
+    tiles[i].plot = { x: 18, y: 12.69, w: 2.12, h: 1.42 };
+    promenade.push(i);
+  }
+}
+roads.push({ name: "海湾休闲路", path: [...promenade, 2], shortcut: true });
+export const offices = {
+  bank: "港口银行",
+  market: "工厂交易所",
+  stock: "证券交易所",
+  insurance: "海湾保险",
+};
+tiles[2].office = "bank";
+for (const [name, office] of [
+  ["国际广场2号", "market"],
+  ["美食街2号", "stock"],
+  ["灯塔路2号", "insurance"],
+])
+  tiles.find((t) => t.name === name).office = office;
 // Preserve existing parcel IDs. Extra road positions reference the same parcel,
 // so neither the economy nor an auction can count a large site twice.
 export const boardSize = tiles.length;
@@ -245,6 +290,55 @@ for (const road of roads) {
     return [index, second];
   });
   link(road.path);
+}
+// Curves use the same control points for the road, the hit area and each moving pawn.
+const edges = new Map();
+for (const { path } of roads) {
+  for (let j = 1; j < path.length; j++) {
+    const a = path[j - 1],
+      b = path[j],
+      start = tiles[a],
+      end = tiles[b];
+    const before = tiles[path[j - 2]] || start,
+      after = tiles[path[j + 1]] || end;
+    const straight = parcel(a) === parcel(b);
+    const one = {},
+      two = {};
+    for (const axis of ["x", "y"]) {
+      one[axis] =
+        start[axis] +
+        (straight
+          ? (end[axis] - start[axis]) / 3
+          : (end[axis] - before[axis]) / 6);
+      two[axis] =
+        end[axis] -
+        (straight
+          ? (end[axis] - start[axis]) / 3
+          : (after[axis] - start[axis]) / 6);
+    }
+    edges.set(a * tiles.length + b, [one, two]);
+    edges.set(b * tiles.length + a, [two, one]);
+  }
+}
+export function roadPoint(a, b, t) {
+  const [p, q] = edges.get(a * tiles.length + b),
+    u = 1 - t;
+  const at = (axis) =>
+    u ** 3 * tiles[a][axis] +
+    3 * u * u * t * p[axis] +
+    3 * u * t * t * q[axis] +
+    t ** 3 * tiles[b][axis];
+  return { x: at("x"), y: at("y") };
+}
+for (const road of roads) {
+  road.curve = [tiles[road.path[0]]];
+  for (let j = 1; j < road.path.length; j++) {
+    for (let step = 1; step <= 10; step++)
+      road.curve.push({
+        ...roadPoint(road.path[j - 1], road.path[j], step / 10),
+        parcel: parcel(road.path[j - (step < 5 ? 1 : 0)]),
+      });
+  }
 }
 export function signpost(from, to) {
   const road = roads.find(
@@ -432,9 +526,8 @@ export function land(g, p) {
       p,
       (reduced ? "减租券 · " : "") + "付给 " + owner.name + " " + amount,
     );
-  } else if (t.base === "card") record(g, p, "机遇 · " + grant(p, random(3)));
-  else if (["park", "bank", "gift"].includes(t.base)) {
-    const inc = { park: 450, bank: 500, gift: 800 }[t.base];
+  } else if (["park", "gift"].includes(t.base)) {
+    const inc = { park: 450, gift: 800 }[t.base];
     p.cash += inc;
     record(g, p, t.name + " +" + inc);
   }
