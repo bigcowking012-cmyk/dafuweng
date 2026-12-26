@@ -80,6 +80,7 @@ test("one roll per round, confirmed money is reserved and stale requests are ign
   assert(!action(g, 0, "order", 5));
   assert(action(g, 0, "order", 4));
   assert(!action(g, 0, "transfer", -10000));
+  assert(action(g, 0, "decline", 0, g.players[0].pos));
   assert(action(g, 0, "ready"));
   assert(!action(g, 0, "order", 0));
   settle(g);
@@ -91,6 +92,10 @@ test("300 rounds with 6 players including timeout, assets finite, no extra settl
     g.players.slice(1).forEach((p) => bot(g, p));
     expire(g, Date.now() + 30000);
     settle(g);
+    if (g.sale) {
+      while (g.sale) expire(g, g.sale.next);
+      settle(g);
+    }
     for (const f of g.firms)
       assert(held(g, f.id) <= f.issued && f.issued <= 20);
     for (const p of g.players) assert(Number.isFinite(worth(g, p)));

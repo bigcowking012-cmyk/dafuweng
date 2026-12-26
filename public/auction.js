@@ -1,0 +1,166 @@
+// Public sales of developed properties run between the ordinary sealed bids and day close.
+import { choose } from "./deck.js";
+export const valueOfLot = (t) => t.price + t.lv * (t.big ? 700 : 350);
+export const callMs = 5000;
+export const sources = {
+  city_expropriation: "城市征收",
+  citywide_expropriation: "全城征收",
+  forced_auction: "强制拍卖",
+  auction_card: "拍卖卡",
+};
+export const candidates = (g, exclude = -1) =>
+  g.board.filter(
+    (t) =>
+      t.lv > 0 &&
+      t.owner >= 0 &&
+      t.owner !== exclude &&
+      !t.queued &&
+      !g.auctions[t.parcel],
+  );
+export function enqueue(g, source, p) {
+  const pool = candidates(g, source === "auction_card" ? p.id : -1);
+  if (!pool.length) return "";
+  const targets =
+    source === "citywide_expropriation"
+      ? g.players
+          .map((q) => choose(pool.filter((t) => t.owner === q.id)))
+          .filter(Boolean)
+      : [choose(pool)];
+  const seized =
+    source === "city_expropriation" || source === "citywide_expropriation";
+  g.queue.push(
+    targets.map((t) => {
+      t.queued = true;
+      const value = valueOfLot(t);
+      return {
+        id: ++g.lotId,
+        source,
+        site: t.parcel,
+        owner: t.owner,
+        seized,
+        value,
+        base: seized ? Math.floor(value / 2) : value,
+      };
+    }),
+  );
+  const message = targets.map((t) => t.name).join("、") + " 将于日末公开拍卖";
+  g.saleNotice = {
+    id: g.lotId,
+    day: g.round,
+    message: sources[source] + " · " + message,
+  };
+  return message;
+}
+export const eligible = (s, id) => s.seized || id !== s.owner;
+export const minimum = (s) => (s.leader == null ? s.base : s.high + 100);
+export const reserved = (g, p) => (g.sale?.leader === p.id ? g.sale.high : 0);
+export function bidPublic(g, p, { op, n, k }, now) {
+  const s = g.sale;
+  if (
+    !s ||
+    s.id !== k ||
+    now >= s.next + (2 - s.calls) * callMs ||
+    !eligible(s, p.id) ||
+    s.passed.includes(p.id) ||
+    p.id === s.leader
+  )
+    return false;
+  if (op === "drop") {
+    s.passed.push(p.id);
+    return true;
+  }
+  if (
+    op !== "raisePublic" ||
+    !Number.isSafeInteger(n) ||
+    n < minimum(s) ||
+    n > p.cash
+  )
+    return false;
+  Object.assign(s, { leader: p.id, high: n, calls: 0, next: now + callMs });
+  return true;
+}
+// The whole batch is compensated before any of its lots is offered.
+export function beginSale(g, now) {
+  if (g.sale || !g.queue.length) return;
+  const batch = g.queue[0];
+  for (const s of batch)
+    if (s.seized && !s.paid) {
+      const t = g.board[s.site],
+        owner = g.players[s.owner];
+      owner.cash += s.base;
+      t.owner = -1;
+      t.boom = false;
+      t.ask = s.base;
+      s.paid = true;
+      owner.notes.push(t.name + " 征收补偿 +" + s.base);
+      g.live.unshift(t.name + " 收归系统 · " + owner.name + " 补偿 +" + s.base);
+    }
+  const s = batch.shift();
+  if (!batch.length) g.queue.shift();
+  g.sale = {
+    ...s,
+    leader: null,
+    high: 0,
+    calls: 0,
+    passed: [],
+    next: now + callMs,
+  };
+}
+export function tickSale(g, now) {
+  const s = g.sale;
+  if (!s || now < s.next) return;
+  // Each bot has a fixed ceiling. It cannot outbid itself or bid on its own forced sale.
+  for (const p of g.players) {
+    if (!p.auto || !eligible(s, p.id) || p.id === s.leader) continue;
+    const n = minimum(s);
+    if (
+      n <= s.value * (1 + 0.05 * ((p.id + s.id) % 4)) &&
+      bidPublic(g, p, { op: "raisePublic", n, k: s.id }, now)
+    )
+      return;
+  }
+  while (s.calls < 3 && now >= s.next) {
+    s.calls++;
+    s.next += callMs;
+  }
+  if (s.calls < 3) return;
+  const t = g.board[s.site],
+    seller = g.players[s.owner],
+    buyer = g.players[s.leader];
+  delete t.queued;
+  if (buyer) {
+    buyer.cash -= s.high;
+    if (!s.seized) seller.cash += s.high;
+    t.owner = buyer.id;
+    delete t.ask;
+    t.acquired = t.changed = g.round;
+  }
+  const result =
+    t.name +
+    " · 三次落槌 · " +
+    (buyer
+      ? buyer.name +
+        " 以 " +
+        s.high +
+        " 成交，款付" +
+        (s.seized ? "系统" : seller.name)
+      : "流拍，" + (s.seized ? "系统暂持" : seller.name + " 保留产权"));
+  g.live.unshift(result);
+  for (const p of g.players)
+    p.notes.push(
+      (!buyer || !eligible(s, p.id)
+        ? ""
+        : p === buyer
+          ? "中标 · "
+          : "未中标 · ") + result,
+    );
+  g.saleResult = {
+    id: s.id,
+    leader: s.leader,
+    owner: s.owner,
+    seized: s.seized,
+    result,
+  };
+  g.sale = null;
+  beginSale(g, now);
+}

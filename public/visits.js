@@ -3,8 +3,6 @@ export { hurt };
 import { tiles, random, walk, land, record, exits } from "./city.js";
 export const rules = {
   boxes: 4,
-  distance: 18,
-  reward: 1200,
   refill: 2,
   premium: 20,
   loan: 3000,
@@ -57,12 +55,6 @@ export function advance(g, p, now, skip = false) {
       p.navEnd = now + 10000;
       break;
     }
-  }
-  p.travel = (p.travel || 0) + p.route.length;
-  if (p.travel >= rules.distance) {
-    p.travel -= rules.distance;
-    p.cash += rules.reward;
-    record(g, p, "环游奖励 +" + rules.reward);
   }
   if (p.remaining) return;
   p.landedAt = now;

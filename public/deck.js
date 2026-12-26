@@ -151,7 +151,7 @@ export const deck = [
     "停留卡",
     1,
     "掷骰前",
-    "本轮不移动，重新触发所处格的正常落脚效果一次（可买地、升级、设施、命运），不计环游步数；不能与其他移动卡组合。不能绕过当日首购大型地产禁止首次建设的规则。",
+    "本轮不移动，重新触发所处格的正常落脚效果一次（可买地、升级、设施、命运）；不能与其他移动卡组合。不能绕过当日首购大型地产禁止首次建设的规则。",
   ],
   [
     23,
@@ -231,7 +231,7 @@ export const deck = [
     "传送卡",
     2,
     "掷骰前",
-    "传送到地图可行走道路上的随机位置，随机合法朝向，不触发途经或落脚节点（含设施、礼盒、陷阱、房产、命运），不计环游步数，替代本轮移动。",
+    "传送到地图可行走道路上的随机位置，随机合法朝向，不触发途经或落脚节点（含设施、礼盒、陷阱、房产、命运），替代本轮移动。",
   ],
   [
     34,
@@ -240,6 +240,14 @@ export const deck = [
     2,
     "静止时",
     "本轮结束时，按全体玩家各自现金+存款的非负余额占比，认缴玩家数×2000元的资金池；如果合计不足则全交，然后所有玩家均分资金池，弹出全房公告。",
+  ],
+  [
+    35,
+    "auction_card",
+    "拍卖卡",
+    2,
+    "静止时",
+    "随机强制拍卖其他玩家的一栋已建建筑。原业主不能参拍，成交款全归原业主。",
   ],
 ].map(([no, id, name, tier, timing, description], index) => ({
   no,
@@ -251,6 +259,9 @@ export const deck = [
   index,
 }));
 export const fates = [
+  ["city_expropriation", "城市征收", 2, 1],
+  ["citywide_expropriation", "全城征收", 2, 1],
+  ["forced_auction", "强制拍卖", 2, 2],
   ["found_cash", "路边拾金", 0, 0],
   ["bonus", "工作奖金", 0, 0],
   ["tax_refund", "退税到账", 1, 0],
@@ -305,24 +316,10 @@ export function give(p, i, count = 1) {
   p.cards[i] += count;
   return powers[i];
 }
-export function drawCard(
-  p,
-  lab = false,
-  rareUsed = false,
-  tier = lab ? rarity(40, 50) : rarity(60, 34),
-) {
-  if (rareUsed && tier === 2) tier = 1;
+export function drawCard(p, tier = rarity(60, 34)) {
   const c = choose(deck.filter((x) => x.tier === tier));
   give(p, c.index);
   return c;
-}
-export function rewards(p, count, lab) {
-  let rare = false;
-  return Array.from({ length: count }, () => {
-    const c = drawCard(p, lab, lab && rare);
-    if (c.tier === 2) rare = true;
-    return c.name;
-  }).join("、");
 }
 export const discount = (amount) =>
   Math.min(Math.floor(amount / 2), Math.max(0, amount - 500));

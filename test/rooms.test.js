@@ -1,3 +1,4 @@
+import { purchaseOpen } from "../public/game.js";
 import { roads } from "../public/city.js";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -89,7 +90,12 @@ test(
           ),
         );
       }
-      for (const c of clients) c.send("ready", { round });
+      for (const c of clients) {
+        const pos = c.data.g.players[c.data.id].pos;
+        if (purchaseOpen(c.data.g, c.data.g.players[c.data.id]))
+          c.send("decline", { round, k: pos });
+        c.send("ready", { round });
+      }
       await until(() =>
         clients.every((c) =>
           round === 300 || round === 350

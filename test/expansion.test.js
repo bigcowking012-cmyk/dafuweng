@@ -101,6 +101,7 @@ test("all ready closes registration early, retains 20s for bids and ends immedia
     send(g, 0, "ready");
     expire(g, 200);
     assert.equal(g.auctions[i].phase, "join");
+    if (competitors === 1) assert(send(g, 1, "decline", 0, g.players[1].pos));
     send(g, 1, "ready");
     expire(g, 300);
     if (competitors === 2) {
@@ -128,7 +129,7 @@ test("exchange pauses only the visitor, cannot bill residential rent until landi
   send(g, 0, "roll", 4);
   assert.equal(p.remaining, 2);
   assert.equal(p.cash, 15000);
-  assert.equal(p.travel, 2);
+  assert.equal(p.travel, undefined);
   assert(!purchaseOpen(g, p));
   assert(!send(g, 0, "ready"));
   assert(!send(g, 0, "buy"));
@@ -138,7 +139,7 @@ test("exchange pauses only the visitor, cannot bill residential rent until landi
   assert(send(g, 1, "roll", 1));
   assert(send(g, 0, "resume", path[2]));
   assert(!send(g, 0, "resume", path[2]));
-  assert.equal(p.travel, 4);
+  assert.equal(p.travel, undefined);
   assert.equal(p.pos, path[4]);
   assert.equal(g.boxes.length, 1);
   assert(!send(g, 0, "order", 0, 0));

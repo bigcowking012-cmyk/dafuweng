@@ -1,4 +1,4 @@
-import { discount, give, take, cards, rewards } from "./deck.js";
+import { discount, take, cards, drawCard, rarity, choose } from "./deck.js";
 export { powers } from "./deck.js";
 export const districts = [
   "中央商务区",
@@ -48,18 +48,58 @@ streets.push({
   ec: 105,
   type: 0,
 });
+// Order matches the original artwork and product IDs.
 export const businesses = [
-  ["大酒店", 850, "支付住宿费，下轮正常出发。"],
-  ["大商场", 420, "购物获得一件随机道具。"],
-  ["建筑公司", 550, "随机升级自己在本区的一处住宅。没有合适住宅不收费。"],
-  ["研究所", 380, "付费取得特殊道具。业主落脚也需付费研发。"],
-  ["游乐园", 350, "买票抽奖，奖金随等级提高。"],
-  ["美食城", 300, "用餐后下一次普通掷骰额外前进。"],
-  ["电影院", 320, "观看一场电影，触发惊喜或小意外。"],
-  ["汽车城", 480, "获得一次双骰移动机会。"],
-  ["度假村", 480, "获得住宅租金减免券。"],
-  ["展览馆", 350, "购票获得珍藏品，计入净资产。"],
+  [
+    "大酒店",
+    [400, 550, 700, 850, 1000],
+    "访客次日住宿，不能移动。业主免住宿。",
+  ],
+  ["大商场", [420, 650, 950, 1300, 1750], "每次获得一件道具。"],
+  [
+    "建筑公司",
+    [650, 800, 950, 1150, 1300],
+    "到期在全图随机免费升级自己的一处地产。",
+  ],
+  [
+    "研究所",
+    [500, 750, 1050, 1450, 1950],
+    "研发失败率 40%，成功获得稀有或珍稀道具。",
+  ],
+  [
+    "游乐园",
+    [650, 900, 1200, 1550, 1950],
+    "访客抽取 0～6 倍奖金，由业主支付。",
+  ],
+  ["美食城", [300, 390, 480, 570, 660], "下次普通骰获得额外步数。"],
 ];
+export function service(k, lv) {
+  const cost = k === 1 || k === 3 ? lv * 100 : 0;
+  const wait = 6 - lv,
+    unit = 58 + lv * 2,
+    bonus = lv < 4 ? 2 : 3;
+  const common = 82 - 2 * lv,
+    rare = 17 + lv,
+    labRare = 56 - lv;
+  const info = [
+    "住宿 1 天",
+    "常见 " + common + "% · 稀有 " + rare + "% · 珍稀 " + (lv + 1) + "%",
+    wait + " 天后交付",
+    "稀有 " + labRare + "% · 珍稀 " + (lv + 4) + "%",
+    "奖金 0～" + unit * 6,
+    "普通骰 +" + bonus + " 步",
+  ][k];
+  return {
+    cost,
+    wait,
+    unit,
+    bonus,
+    common,
+    rare,
+    labRare,
+    info: info + (cost ? " · 业主成本 " + cost : ""),
+  };
+}
 export const levels = [
   "空地",
   "平房",
@@ -393,7 +433,7 @@ export const fee = (t) =>
   t.big
     ? t.lv === 0
       ? 0
-      : Math.round(businesses[t.kind][1] * (0.7 + 0.3 * t.lv))
+      : businesses[t.kind][1][t.lv - 1]
     : t.sealed
       ? 0
       : Math.round(
@@ -417,10 +457,10 @@ export function rent(t, g) {
   );
 }
 export function upgrade(t) {
-  return t.owner >= 0 && !t.sealed && t.lv < (t.big ? 3 : 5);
+  return t.owner >= 0 && !t.sealed && !t.queued && t.lv < 5;
 }
 export const cost = (t) =>
-  t.big ? [2100, 2100, 4200][t.lv] : 900 + t.lv * 300;
+  t.big ? 2100 * Math.max(1, t.lv) : 900 + t.lv * 300;
 export const canImprove = (g, t) =>
   upgrade(t) && t.changed !== g.round && !g.auctions[t.parcel];
 export function improve(g, t) {
@@ -444,7 +484,8 @@ export function policyPrices(g) {
     t.price = st.sale >= g.round ? Math.round(t.normal / 2) : t.normal;
   }
 }
-export const salePrice = (g, t) => g.auctions[t.parcel]?.price ?? t.price;
+export const salePrice = (g, t) =>
+  g.auctions[t.parcel]?.price ?? t.ask ?? t.price;
 export const visibleOwner = (g, t) =>
   t.owner >= 0 ? t.owner : (g.auctions[t.parcel]?.members[0] ?? -1);
 
@@ -453,21 +494,7 @@ export function record(g, p, text) {
   p.notes.push(text);
   g.live.unshift(p.name + " · " + text);
 }
-function grant(p, i, qty = 1) {
-  return give(p, i, qty) + " ×" + qty;
-}
-const feeNames = [
-  "住宿费",
-  "购物款",
-  "施工费",
-  "研发费",
-  "游乐园门票",
-  "餐费",
-  "电影票",
-  "汽车城消费",
-  "度假费",
-  "展览门票",
-];
+const feeNames = ["住宿费", "购物款", "施工费", "研发费", "游乐园门票", "餐费"];
 function payOwner(g, p, t, amount, label) {
   const owner = g.players[t.owner];
   p.cash -= amount;
@@ -486,74 +513,102 @@ function payOwner(g, p, t, amount, label) {
   // Keep recent transfers across round changes, including timeout rolls.
   if (g.payments.length > 12) g.payments.shift();
 }
-function visit(g, p, t) {
-  const owner = g.players[t.owner],
-    k = t.kind;
-  if (p === owner && k !== 3) return;
-  const eligible = g.board.filter(
-    (a) => a.owner === p.id && a.d === t.d && !a.big && canImprove(g, a),
-  );
-  if (k === 2 && !eligible.length)
-    return record(g, p, "本区无可升级住宅 · 免收费");
-  const coupon = take(p, "consumption_coupon");
-  const price = coupon ? Math.floor(fee(t) / 2) : fee(t);
-  if (owner === p) p.cash -= price;
-  else payOwner(g, p, t, price, feeNames[k]);
-  let result = "";
-  switch (k) {
-    case 0:
-      result = "住宿一晚";
-      break;
-    case 1:
-      result = rewards(p, t.lv, false);
-      break;
-    case 2: {
-      const house = eligible[random(eligible.length)];
-      improve(g, house);
-      result = house.name + " 升至 " + house.lv + " 级";
-      break;
+const buildSites = (g, p) =>
+  g.board.filter((a) => a.owner === p.id && canImprove(g, a));
+export function completeJob(g, p, kind, site) {
+  const t = g.board[site];
+  if (
+    p.project == null ||
+    p.project !== site ||
+    !Number.isInteger(kind) ||
+    !businesses[kind] ||
+    !t ||
+    t.owner !== p.id ||
+    t.lv ||
+    !t.big ||
+    !canImprove(g, t)
+  )
+    return false;
+  t.kind = kind;
+  delete p.project;
+  improve(g, t);
+  record(g, p, t.name + " 免费竣工 · " + businesses[kind][0]);
+  deliver(g, p);
+  return true;
+}
+export function deliver(g, p) {
+  while (p.jobs?.some((day) => day <= g.round) && p.project == null) {
+    const t = choose(buildSites(g, p));
+    if (!t) return;
+    p.jobs.splice(
+      p.jobs.findIndex((day) => day <= g.round),
+      1,
+    );
+    if (t.big && !t.lv) {
+      p.project = t.parcel;
+      return;
     }
-    case 3:
-      result = rewards(p, t.lv, true);
-      break;
-    case 4: {
-      const bonus = random(7) * 120 * t.lv;
-      p.cash += bonus;
-      result = "抽奖 +" + bonus;
-      break;
-    }
-    case 5:
-      p.bonus += t.lv + 1;
-      result = "下次普通骰 +" + (t.lv + 1);
-      break;
-    case 6: {
-      let v = random(3) ? 400 * t.lv : -100;
-      p.cash += v;
-      result = v > 0 ? "首映礼 +" + v : "错过末班车 −100";
-      break;
-    }
-    case 7:
-      result = grant(p, 1, t.lv);
-      break;
-    case 8:
-      result = grant(p, 2, t.lv);
-      break;
-    case 9: {
-      let v = (200 + random(5) * 100) * t.lv;
-      p.art += v;
-      result = "珍藏品 +" + v;
-      break;
-    }
+    improve(g, t);
+    record(g, p, t.name + " 免费竣工 · " + t.lv + " 级");
   }
+}
+function visit(g, p, t) {
+  const k = t.kind,
+    owner = g.players[t.owner],
+    self = p === owner;
+  const { cost, bonus, unit, wait, common, rare, labRare } = service(k, t.lv);
+  if (k === 2 && !buildSites(g, p).length)
+    return record(g, p, "没有可升级地产 · 免施工费");
+  const coupon = !self && take(p, "consumption_coupon");
+  const price = self ? 0 : coupon ? Math.floor(fee(t) / 2) : fee(t);
+  if (price) payOwner(g, p, t, price, feeNames[k]);
+  owner.cash -= cost;
+  let result = "",
+    prize = 0;
+  if (k === 0) {
+    if (self) return;
+    p.hotelDay = g.round + 1;
+    result = "第 " + p.hotelDay + " 天住宿，不能移动";
+  } else if (k === 1 || k === 3) {
+    const tier = k === 1 ? rarity(common, rare) : rarity(40, labRare);
+    if (k === 3 && !tier) result = "研发失败";
+    else {
+      const card = drawCard(p, tier);
+      result = ["常见", "稀有", "珍稀"][tier] + " · " + card.name + " +1";
+    }
+  } else if (k === 2) {
+    (p.jobs ??= []).push(g.round + wait);
+    result = "施工委托 · 第 " + (g.round + wait) + " 天交付";
+  } else if (k === 4) {
+    prize = self ? 0 : random(7) * unit;
+    owner.cash -= prize;
+    p.cash += prize;
+    result = self
+      ? "业主游玩，净额 0"
+      : "奖金 +" + prize + " · 游客净额 " + (prize - price);
+  } else if (k === 5) {
+    p.bonus += bonus;
+    result = "下次普通骰 +" + bonus;
+  }
+  const ledger =
+    cost || k === 4
+      ? " · 业主实收 " +
+        price +
+        (cost ? " · 运营成本 " + cost : " · 支付奖金 " + prize) +
+        " · 净额 " +
+        (price - prize - cost)
+      : "";
+  if (ledger && !self) owner.notes.push(t.name + ledger);
+  if (price && ledger) g.payments.at(-1).ledger = ledger;
   record(
     g,
     p,
     (coupon ? "消费券 · " : "") +
       businesses[k][0] +
-      " −" +
-      price +
+      (self ? " · 业主免服务费" : " −" + price) +
       " · " +
-      result,
+      result +
+      ledger,
   );
 }
 export function land(g, p) {

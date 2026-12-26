@@ -13,7 +13,12 @@ import {
   autoFinish,
 } from "./public/game.js";
 
-const types = { js: "text/javascript", css: "text/css", html: "text/html" };
+const types = {
+  mp3: "audio/mpeg",
+  js: "text/javascript",
+  css: "text/css",
+  html: "text/html",
+};
 const server = http.createServer(async (req, res) => {
   const path = req.url.split("?")[0];
   const file = path === "/" ? "index.html" : path.slice(1);
@@ -21,6 +26,14 @@ const server = http.createServer(async (req, res) => {
     ![
       "index.html",
       "app.js",
+      "auction.js",
+      "sound.js",
+      "bay.mp3",
+      "dice.mp3",
+      "money.mp3",
+      "build.mp3",
+      "item.mp3",
+      "hammer.mp3",
       "hud.js",
       "art.js",
       "game.js",
@@ -68,6 +81,7 @@ function sync(r) {
       seats,
       id: i,
       key: p.key,
+      accepted: p.accepted,
       host: r.host,
       seconds: r.seconds,
       limit: r.limit,
@@ -77,10 +91,12 @@ function sync(r) {
       g: r.g ? view(r.g, i) : null,
     }),
   );
+  for (const p of r.people) delete p.accepted;
 }
+
 function startRound(r) {
   r.grace = 0;
-  r.until = r.seconds ? Date.now() + 1000 * r.seconds : 0;
+  r.until = r.seconds && !r.g?.sale ? Date.now() + 1000 * r.seconds : 0;
   schedule(r);
 }
 // A pending land sale owns its clock independently of the room deadline.
@@ -90,6 +106,7 @@ function schedule(r) {
   const times = Object.values(r.g.auctions).map((a) => a.end);
   for (const p of r.g.players)
     if (p.rentDue || p.navEnd) times.push(p.rentDue?.end ?? p.navEnd);
+  if (r.g.sale) times.push(r.g.sale.next);
   if (r.until) times.push(r.until);
   if (r.grace) times.push(r.grace);
   if (times.length)
@@ -103,6 +120,11 @@ function progress(r, force = false) {
   if (!g || g.over) return;
   const now = Date.now();
   expire(g, now);
+  if (g.sale) {
+    schedule(r);
+    sync(r);
+    return;
+  }
   if (r.grace && now >= r.grace) {
     for (const p of g.players) p.ready = true;
     r.grace = 0;
@@ -131,7 +153,7 @@ function progress(r, force = false) {
   }
   if (g.players.every((p) => p.ready)) expire(g, now);
   if (g.players.every((p) => p.ready) && !Object.keys(g.auctions).length) {
-    settle(g);
+    settle(g, now);
     startRound(r);
   } else schedule(r);
   sync(r);
@@ -253,17 +275,22 @@ wss.on("connection", (ws, req) => {
       )
         return progress(r, true);
       if (
+        (r.g.sale && Date.now() >= r.g.sale.next) ||
         (r.grace && Date.now() >= r.grace) ||
         (r.until && Date.now() >= r.until) ||
         Object.values(r.g.auctions).some((x) => Date.now() >= x.end)
       )
         progress(r);
-      if (r.grace && !["bid", "buy", "build", "ready"].includes(a.op))
+      if (
+        r.grace &&
+        !["bid", "buy", "build", "ready", "decline"].includes(a.op)
+      )
         return err("本轮仅可处理落点");
       if (
         host &&
         a.op === "finish" &&
         !r.g.limit &&
+        !r.g.sale &&
         a.round === r.g.round &&
         !r.g.over
       ) {
@@ -271,7 +298,12 @@ wss.on("connection", (ws, req) => {
         return sync(r);
       }
       if (!act(r.g, r.g.players[r.people.indexOf(p)], a))
-        return err("操作未生效，请核对余额和回合");
+        return err(
+          r.g.sale
+            ? "报价未接受，请核对最新价格、资格和现金"
+            : "操作未生效，请核对余额和回合",
+        );
+      p.accepted = a.op;
       return progress(r);
     }
     sync(r);

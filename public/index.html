@@ -12,13 +12,38 @@
         <div id="mode"></div>
         <div id="bar"></div>
         <div class="utilities">
-        <button id="help"></button><button id="friends"></button></div>
+          <button
+            id="audioButton"
+            popovertarget="audioControls"
+            aria-label="声音设置"
+          ></button
+          ><button id="help"></button><button id="friends"></button>
+        </div>
       </div>
     </header>
+    <section popover id="audioControls">
+      <b>声音设置</b>
+      <label
+        >背景音乐<input
+          type="range"
+          name="music"
+          min="0"
+          max="100" /><output></output
+      ></label>
+      <label
+        >游戏音效<input
+          type="range"
+          name="effects"
+          min="0"
+          max="100" /><output></output
+      ></label>
+      <button class="ok full">全部静音</button>
+    </section>
     <main>
       <section id="board">
         <div id="viewport">
           <canvas id="city" aria-label="晴港市可拖动地图"></canvas>
+          <section id="publicSale" hidden></section>
           <div id="dice" role="status" hidden></div>
           <section id="offer" aria-label="购地提示" hidden></section>
           <button id="labels" aria-pressed="true"></button>

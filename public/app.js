@@ -1,6 +1,7 @@
+import { play } from "./sound.js";
+import { eligible, minimum, sources } from "./auction.js";
 import { cards, deck, movement, discount } from "./deck.js";
 import { inventory, selectCard, announce, factoryInfo } from "./panels.js";
-import { salePrice } from "./city.js";
 import { factoryQuota } from "./economy.js";
 import { stages, tuning } from "./industry.js";
 let site = null,
@@ -8,6 +9,8 @@ let site = null,
 import { rules } from "./visits.js";
 import {
   districts,
+  service,
+  salePrice,
   offices,
   parcel,
   businesses,
@@ -60,7 +63,6 @@ import {
   calendar,
   report,
   portfolio,
-  travelMeter,
   hidePeek,
 } from "./hud.js";
 let g,
@@ -106,17 +108,33 @@ function solo(limit = defaultDays) {
   me = 0;
   code = "";
   dismissed = "";
+  pendingTurn = "";
   grace = false;
   resetMap = true;
+  seenNotice = seenResult = 0;
+  seenCall = "";
   g = game(["小橘", "阿团", "可可", "桃桃"], limit);
   close();
   render();
 }
+let pendingTurn = "",
+  lastTurn = 0;
+function cue(op, p = player()) {
+  if (["build", "complete"].includes(op)) play("build");
+  if (["buy", "transfer", "loan", "insure"].includes(op)) play("money");
+  if (op === "card" || (op === "roll" && p?.moveId)) play("item");
+}
 function action(op, n, k) {
   const a = { op, n, k, round: g?.round };
   if (code) {
-    if (ws?.readyState === 1) ws.send(JSON.stringify(a));
-    else toast("正在重连");
+    if (ws?.readyState === 1) {
+      if (["roll", "ready"].includes(op)) {
+        if (pendingTurn) return;
+        pendingTurn = op;
+        controls(player(), g.board[parcel(player().pos)]);
+      }
+      ws.send(JSON.stringify(a));
+    } else toast("正在重连");
     return;
   }
   if (op === "extend" || op === "finish") {
@@ -136,8 +154,9 @@ function action(op, n, k) {
     return;
   }
   expire(g);
+  cue(op);
   const current = g;
-  if (op === "roll")
+  if (op === "roll" || (op === "ready" && player().hotelDay === g.round))
     g.players.slice(1).forEach((p, i) =>
       setTimeout(
         () => {
@@ -160,6 +179,7 @@ function finish() {
   if (code || g.over) return;
   const pending = Object.values(g.auctions);
   const deadlines = pending.map((a) => a.end);
+  if (g.sale) deadlines.push(g.sale.next);
   for (const p of g.players)
     if (p.rentDue || p.navEnd) deadlines.push(p.rentDue?.end ?? p.navEnd);
   if (deadlines.length) {
@@ -178,6 +198,7 @@ function finish() {
         settle(g);
         close();
         render();
+        if (g.sale) finish();
       }
     }, 380);
 }
@@ -199,7 +220,13 @@ function join(id, key) {
   socket.onmessage = (e) => {
     if (ws !== socket) return;
     const m = JSON.parse(e.data);
+    if (m.accepted) {
+      pendingTurn = "";
+      cue(m.accepted, m.g?.players[m.id]);
+    }
     if (m.error) {
+      pendingTurn = "";
+      if (code && g) controls(player(), g.board[parcel(player().pos)]);
       if (code && g) offer();
       if (!code || key) {
         ws = null;
@@ -212,7 +239,10 @@ function join(id, key) {
       toast(m.error);
       return;
     }
-    if (key) resetMap = true;
+    if (key) {
+      resetMap = true;
+      pendingTurn = "";
+    }
     key = null;
     grace = m.grace;
     const first = code !== m.code;
@@ -231,6 +261,10 @@ function join(id, key) {
       resetMap = true;
       open("lobby");
       return;
+    }
+    if (first || popup === "lobby") {
+      seenNotice = seenResult = 0;
+      seenCall = "";
     }
     if (first || popup === "lobby" || m.g.round !== g.round) {
       close();
@@ -273,6 +307,10 @@ function landingKey() {
   return [code, me, g.round, p.pos, p.rolledAt].join("/");
 }
 function dismissOffer() {
+  if (purchaseOpen(g, player(), serverTime())) {
+    action("decline", 0, player().pos);
+    return;
+  }
   dismissed = landingKey();
   if (code) sessionStorage.setItem("passed" + code, dismissed);
   $("#offer").hidden = true;
@@ -287,6 +325,7 @@ function offer() {
   if (
     (!building && !purchaseOpen(g, p, serverTime())) ||
     inMotion() ||
+    p.declined ||
     key === dismissed ||
     (code && sessionStorage.getItem("passed" + code) === key)
   ) {
@@ -307,44 +346,61 @@ function offer() {
   offerSignature = signature;
   const amount = building ? cost(t) : salePrice(g, t),
     short = p.cash < (building ? buildCost(p, t) : amount);
-  const next = building ? fee({ ...t, lv: t.lv + 1 }) + rent(t, g) - fee(t) : 0;
+  const initial = building && t.big && !t.lv;
+  const next =
+    building && !initial
+      ? fee({ ...t, lv: t.lv + 1 }) + rent(t, g) - fee(t)
+      : 0;
   const title =
-    building && t.big ? t.name + " · " + businesses[t.kind][0] : t.name;
-  const copy = building
-    ? (t.lv === 0 ? "地皮" : t.big ? businesses[t.kind][0] : levels[t.lv]) +
-      " " +
+    building && t.big && !initial
+      ? t.name + " · " + businesses[t.kind][0]
+      : t.name;
+  const copy = t.ask
+    ? "系统暂持 · 保留 " +
       t.lv +
-      " 级 → " +
-      (t.lv + 1) +
-      " 级"
-    : a
-      ? '竞争报名剩余 <b data-time="' + a.end + '"></b>'
-      : t.big
-        ? "两格共用一地 · 首次升级后开业"
-        : "普通住宅用地 · 报名 " + joinSeconds + " 秒";
-  const label = building
-    ? buildCost(p, t) < cost(t)
-      ? "用券 / 升级"
-      : "升级"
-    : a
-      ? "竞争购买"
-      : t.big
-        ? "选择业态"
-        : "购买";
-  const change = building
-    ? '<div class="change">' +
-      (t.big ? "落点费" : "整街租金") +
-      " " +
-      money(rent(t, g)) +
-      " → " +
-      money(next) +
-      "</div>"
-    : "";
-  const art = building
-    ? t.big
-      ? String(t.kind + 2)
-      : "home" + (t.lv + 1)
-    : "lot";
+      " 级" +
+      (t.big ? businesses[t.kind][0] : levels[t.lv])
+    : building
+      ? (t.lv === 0 ? "地皮" : t.big ? businesses[t.kind][0] : levels[t.lv]) +
+        " " +
+        t.lv +
+        " 级 → " +
+        (t.lv + 1) +
+        " 级"
+      : a
+        ? '竞争报名剩余 <b data-time="' + a.end + '"></b>'
+        : t.big
+          ? "仅购买地皮 · 再次停留时选择建筑"
+          : "普通住宅用地 · 报名 " + joinSeconds + " 秒";
+  const label = initial
+    ? "选择建筑"
+    : building
+      ? buildCost(p, t) < cost(t)
+        ? "用券 / 升级"
+        : "升级"
+      : a
+        ? "竞争购买"
+        : t.big
+          ? t.ask
+            ? "购买建筑"
+            : "购买地皮"
+          : "购买";
+  const change =
+    building && !initial
+      ? '<div class="change">' +
+        (t.big ? "落点费" : "整街租金") +
+        " " +
+        money(rent(t, g)) +
+        " → " +
+        money(next) +
+        "</div>"
+      : "";
+  const art =
+    building && !initial
+      ? t.big
+        ? String(t.kind + 2)
+        : "home" + (t.lv + 1)
+      : "lot";
   html(
     "#offer",
     '<div class="offerhead"><canvas data-art="' +
@@ -368,16 +424,16 @@ function offer() {
           "</div>"
         : "") +
       '<div class="pair">' +
-      btn("放弃", "pass") +
+      btn("取消", "pass") +
       btn(
         label,
-        building ? "build" : t.big ? "tile:" + parcel(p.pos) : "buy",
+        initial ? "construct" : building ? "build" : "buy",
         "gold",
         short,
       ) +
       "</div>",
   );
-  el.classList.toggle("aside", t.plot.y > tiles[p.pos].y + 0.5);
+
   el.hidden = false;
   clock();
 }
@@ -405,24 +461,25 @@ function choices(p) {
   )
     return "";
   if (purchaseOpen(g, p, serverTime())) {
-    return t.big
-      ? btn(
-          (sale ? "竞争购买 · " : "选择业态 · ") + salePrice(g, t),
-          "tile:" + parcel(p.pos),
-          "gold",
-          p.cash < salePrice(g, t),
-        )
-      : btn(
-          (sale ? "竞争购买 " : "买地 ") + fmt(salePrice(g, t)),
-          "buy",
-          "gold",
-          p.cash < salePrice(g, t),
-        );
+    return btn(
+      (sale
+        ? "竞争购买 "
+        : t.ask
+          ? "购买建筑 "
+          : t.big
+            ? "购买地皮 "
+            : "买地 ") + fmt(salePrice(g, t)),
+      "buy",
+      "gold",
+      p.cash < salePrice(g, t),
+    );
   }
   if (upgradeOpen(g, p))
     return btn(
-      "升级 " + buildCost(p, t) + (buildCost(p, t) < cost(t) ? " 起" : ""),
-      "build",
+      (t.big && !t.lv ? "首次建设 " : "升级 ") +
+        buildCost(p, t) +
+        (buildCost(p, t) < cost(t) ? " 起" : ""),
+      t.big && !t.lv ? "construct" : "build",
       "gold",
       p.cash < buildCost(p, t),
     );
@@ -453,66 +510,106 @@ function controls(p, t) {
       : t.owner < 0 && salePrice(g, t)
         ? "停留可购买，竞争报名 " + joinSeconds + " 秒"
         : "");
-  let row = "";
-  if (g.over) row = btn("查看排名", "result", "gold");
-  else if (a?.phase === "bid" && inside && a.offers[me] == null) {
-    row = btn("提交暗标", "auction", "gold");
-  } else if (p.ready) {
-    row =
+  const hotel = p.hotelDay === g.round;
+  const waiting = !!pendingTurn || inMotion();
+  const blocked = purchaseOpen(g, p, serverTime()) && !p.declined;
+  let main = "",
+    extras = "";
+  if (g.over) main = btn("查看排名", "result", "gold");
+  else if (g.sale) main = btn("正在拍卖", "busy", "", true);
+  else if (a?.phase === "bid" && inside && a.offers[me] == null)
+    main = btn("提交暗标", "auction", "gold");
+  else if (p.ready) {
+    main =
       code &&
       !seconds &&
       host === me &&
       seats.every((s, i) => !s.online || g.players[i].ready) &&
       !Object.keys(g.auctions).length
         ? btn("跳过离线玩家", "skip", "gold")
-        : "<b>等待结算 · " +
-          g.players.filter((q) => q.ready).length +
-          "/" +
-          g.players.length +
-          " 已准备</b>";
+        : btn(
+            "等待结算 · " + finished + "/" + g.players.length,
+            "busy",
+            "",
+            true,
+          );
+  } else if (waiting)
+    main = btn(
+      pendingTurn === "ready" ? "等待结算" : inMotion() ? "移动中…" : "掷骰中…",
+      "busy",
+      "",
+      true,
+    );
+  else if (p.project != null) main = btn("免费建设", "project", "gold");
+  else if (p.rentDue) main = btn("处理过路费", "rent", "gold");
+  else if (p.remaining) {
+    label = (offices[p.visit] || "导航") + " · 还剩 " + p.remaining + " 步";
+    if (p.visit === "navigate") main = btn("选择方向", "navigate", "gold");
+    else {
+      extras = btn("办理业务", p.visit);
+      main = btn("继续前进", "resume:" + p.pos, "gold");
+    }
   } else {
-    if (canTurn)
-      row += btn(
+    if (canTurn && !hotel)
+      extras = btn(
         p.direction == null
           ? icon("compass") + "选择方向"
           : arrow(p.pos, p.direction) + " 已选",
         "turn",
       );
-    if (!p.roll) {
-      row +=
-        btn(
-          icon("bag") +
-            "道具 <b>" +
-            p.cards.reduce((a, b) => a + b, 0) +
-            "</b>",
-          "items",
-        ) +
-        btn(
-          '<span class="die"><i></i><i></i><i></i><i></i><i></i></span>掷骰子' +
-            (p.bonus ? " +" + p.bonus : ""),
-          "roll",
-          "gold roll",
+    if (!p.roll && !hotel) {
+      main = btn(
+        '<span class="die"><i></i><i></i><i></i><i></i><i></i></span>掷骰子' +
+          (p.bonus ? " +" + p.bonus : ""),
+        "roll",
+        "gold roll",
+      );
+    } else {
+      if (hotel) {
+        label = "酒店住宿 · 今日停留";
+        hint = "可使用非移动道具，明天恢复移动";
+      }
+      if (p.visit)
+        extras += btn(
+          p.visit === "insurance" ? "投保" : offices[p.visit],
+          p.visit,
         );
-    } else
-      row +=
-        btn(icon("bag") + "道具", "items", "", inMotion()) +
-        choices(p) +
-        btn(icon("check") + "结束回合", "ready", remind ? "ok pulse" : "ok");
+      if (!blocked && !hotel) extras += choices(p);
+      main = btn(
+        icon("check") + "结束回合",
+        "ready",
+        remind ? "ok pulse" : "ok",
+        blocked,
+      );
+      if (blocked) hint = "请先购买或取消，再结束回合";
+      else if (p.declined && !p.managed) hint = "已取消提示，仍可从底栏购买";
+    }
   }
-  if (!p.ready && p.visit && !g.over && a?.phase !== "bid") {
-    if (p.remaining) {
-      label = offices[p.visit] + " · 还剩 " + p.remaining + " 步";
-      row =
-        btn("办理业务", p.visit) + btn("继续前进", "resume:" + p.pos, "gold");
-    } else
-      row =
-        btn(p.visit === "insurance" ? "投保" : offices[p.visit], p.visit) + row;
-  }
-  if (p.visit === "navigate") {
-    label = "导航 · 还剩 " + p.remaining + " 步";
-    row = btn("选择方向", "navigate", "gold");
-  }
-  if (p.rentDue) row = btn("处理过路费", "rent", "gold");
+  if (p.jobs?.length)
+    hint +=
+      " · 施工 " +
+      p.jobs
+        .map((d) => (d <= g.round ? "等待目标" : d - g.round + " 天"))
+        .join(" / ");
+  const bag = btn(
+    icon("bag") + "道具 <b>" + p.cards.reduce((a, b) => a + b, 0) + "</b>",
+    "items",
+    "",
+    waiting ||
+      p.ready ||
+      g.over ||
+      !!p.rentDue ||
+      p.project != null ||
+      !!g.sale,
+  );
+  const row =
+    '<div class="extras">' +
+    extras +
+    "</div>" +
+    bag +
+    '<div class="primary">' +
+    main +
+    "</div>";
   if (!p.roll && p.nav) hint = "导航生效 · 下个途经路口可选方向";
   if (!p.roll && p.turtle === g.round) hint = "乌龟卡 · 今天只走 1 步";
   else if (!p.roll && p.slow) hint = "交通管制 · 下次移动 −2 步";
@@ -549,8 +646,7 @@ function controls(p, t) {
       "</b><small>" +
       hint +
       "</small>" +
-      travelMeter(p) +
-      "</section><div>" +
+      '</section><div class="turnBar">' +
       row +
       "</div>",
   );
@@ -599,7 +695,7 @@ function tilePanel() {
   const a = g.auctions[sel];
 
   const tip = {
-    start: "起点也是路口。每走 18 步得 1,200。",
+    start: "起点也是路口，可选择出发方向。",
     blank: "休闲步道 · 自由通行。",
     fork: "正好停留可选下次出发方向，途中经过随机选路。",
     bank: "经过可存取款，停下还可贷款。",
@@ -629,11 +725,11 @@ function tilePanel() {
     "　" +
     (t.owner < 0 ? "待售" : "业主 " + esc(g.players[t.owner].name)) +
     "</p>";
-  if (t.owner >= 0)
+  if (t.ask) desc += "<p>系统暂持，接手保留等级及业态。暂不收取费用。</p>";
+  if (t.owner >= 0 || t.ask)
     desc += t.big
       ? t.lv === 0
-        ? "<h3>待建地皮 · 规划" +
-          building[0] +
+        ? "<h3>待建地皮 · 尚未选择建筑" +
           "</h3>两格共用产权，首次升级后生效。当前不收过路费。"
         : "<h3>" +
           building[0] +
@@ -642,7 +738,10 @@ function tilePanel() {
           "</h3>" +
           building[2] +
           " 落点费 " +
-          money(fee(t))
+          money(fee(t)) +
+          "<p>" +
+          service(t.kind, t.lv).info +
+          "</p>"
       : levels[t.lv] +
         " · 本地 " +
         fee(t) +
@@ -652,7 +751,7 @@ function tilePanel() {
         rent(t, g);
   if (!t.big && t.owner < 0)
     desc += "<p>本格基础租金 " + money(fee(t)) + "</p>";
-  if (t.lv < (t.big ? 3 : 5))
+  if (t.lv < 5)
     desc +=
       "<p>" +
       (t.big && !t.lv ? "首次开业" : "下一级建设") +
@@ -682,31 +781,9 @@ function tilePanel() {
       ' 人 · <b data-time="' +
       a.end +
       '"></b></p>';
-  if (t.big && t.owner < 0) {
-    if (here && purchaseOpen(g, p, serverTime())) {
-      desc +=
-        "<h3>" +
-        (a ? "竞争购买" : "购买地皮") +
-        " · " +
-        money(salePrice(g, t)) +
-        "</h3><p>选择规划并支付底价。买下时为空地，不收费。下次停在任一临街格，可花 " +
-        money(cost(t)) +
-        " 建成一级。下列金额是开业后的落点费。</p>";
-      desc +=
-        '<div class="kinds">' +
-        businesses
-          .map(([name, price, what], k) =>
-            btn(
-              "<b>" + name + " · " + price + "</b><small>" + what + "</small>",
-              "buy:" + k,
-              "",
-              p.cash < salePrice(g, t),
-            ),
-          )
-          .join("") +
-        "</div>";
-    } else desc += "<p>大型地皮占两格道路，首次升级前不收费。</p>";
-  } else if (here) desc += choices(p);
+  if (t.big && !t.lv) desc += "<p>首次建设时选择业态，两格共用产权。</p>";
+  if (t.queued) desc += "<p>已列入公共拍卖，暂停改建与升级。</p>";
+  if (here) desc += choices(p);
   panel(t.name, desc);
 }
 // The server keeps settled purchase receipts through round changes. An
@@ -797,6 +874,15 @@ function render() {
         " 天",
     );
   }
+  salePanel();
+  if (p.project != null && popup !== "project") open("project");
+  else if (popup === "project" && p.project == null) close();
+  else if (popup === "project") buildingPanel(p, true);
+  if (g.sale) {
+    close();
+    receipt.close();
+    return;
+  }
   if (g.over) open("result");
   else if (
     popup === "market" ||
@@ -810,6 +896,81 @@ function render() {
     refresh();
   showReceipts();
 }
+let seenResult = 0,
+  seenNotice = 0,
+  seenCall = "";
+function salePanel() {
+  const el = $("#publicSale"),
+    s = g.sale;
+  document.body.classList.toggle("selling", !!s);
+  el.hidden = !s;
+  const r = g.saleResult;
+  if (r && r.id !== seenResult) {
+    seenResult = r.id;
+    play("hammer");
+    const badge =
+      r.leader == null || !eligible(r, me)
+        ? ""
+        : r.leader === me
+          ? "中标 · "
+          : "未中标 · ";
+    toast(badge + r.result);
+  }
+  if (!s) {
+    if (g.saleNotice?.day === g.round && g.saleNotice.id !== seenNotice) {
+      seenNotice = g.saleNotice.id;
+      toast(g.saleNotice.message);
+    }
+    return;
+  }
+  const p = player(),
+    t = g.board[s.site],
+    can = eligible(s, me),
+    leading = s.leader === me;
+  const call = s.id + "/" + s.high + "/" + s.calls;
+  if (call !== seenCall) {
+    if (s.calls) play("hammer");
+    else if (s.high) play("money");
+    seenCall = call;
+  }
+  const price = minimum(s),
+    cash = p.cash - locked(g, p);
+  const saved = el.dataset.id === String(s.id) ? $("#publicPrice")?.value : "";
+  const typing = document.activeElement?.id === "publicPrice";
+  el.dataset.id = s.id;
+  const owner = esc(g.players[s.owner].name);
+  const submit = (label, v) => btn(label, "raisePublic:" + v, "", cash < v);
+  const bid = !can
+    ? "原业主仅旁观"
+    : leading
+      ? "当前领先 · 已预留 " + money(s.high)
+      : s.passed.includes(me)
+        ? "已放弃本栋竞拍"
+        : '<div class="bidRow">' +
+          (s.high ? "" : submit("底价", price)) +
+          [100, 500, 1000]
+            .map((n) => submit("+" + n, (s.high || s.base) + n))
+            .join("") +
+          '</div><div class="bidRow"><input type="number" aria-label="自定义报价" id="publicPrice" min="' +
+          price +
+          '" max="' +
+          cash +
+          '" placeholder="最低 ' +
+          price +
+          '">' +
+          btn("报价", "raisePublic:custom", "gold", cash < price) +
+          btn("放弃", "drop") +
+          "</div>";
+  el.innerHTML = `<small>公开拍卖 · ${sources[s.source]}</small><h3>${t.name} · ${t.big ? businesses[t.kind][0] : levels[t.lv]} ${t.lv} 级</h3>
+ <p>${s.seized ? "系统持有 · " + owner + " 获补偿 " + s.base + "，款付系统" : "业主 " + owner + " 获全部成交款"}<br>估值 ${fmt(s.value)} · 起拍 ${fmt(s.base)}</p>
+ <div class="high">${s.high ? esc(g.players[s.leader].name) + " 领先" : "等待首价"}<strong>${money(s.high || s.base)}</strong></div>
+ <p>${["等待叫价", "一次", "两次"][s.calls]} · <b data-time="${s.next}"></b> 后${s.calls === 2 ? "三次落槌" : "叫价"}<br>可用现金 ${fmt(cash)} · 最低报价 ${fmt(price)}</p>${bid}`;
+  if ($("#publicPrice")) {
+    $("#publicPrice").value = saved || "";
+    if (typing) $("#publicPrice").focus();
+  }
+  clock();
+}
 function clock() {
   for (const el of document.querySelectorAll("[data-time]"))
     el.textContent =
@@ -818,8 +979,9 @@ function clock() {
   const end = $("#offer [data-time]")?.dataset.time;
   if (end && +end <= serverTime()) $("#offer").hidden = true;
   if ($("#clock"))
-    $("#clock").textContent =
-      code && seconds
+    $("#clock").textContent = g.sale
+      ? "拍卖中"
+      : code && seconds
         ? (grace ? "落点 " : "") +
           Math.max(0, Math.ceil((until - Date.now()) / 1000)) +
           " s"
@@ -1110,9 +1272,44 @@ function bankPanel(p, off) {
       visitFooter(p, "bank"),
   );
 }
+function buildingPanel(p, free) {
+  const t = g.board[free ? p.project : parcel(p.pos)];
+  if (!t || (!free && !upgradeOpen(g, p))) return close();
+  panel(
+    t.name + " · " + (free ? "免费竣工" : "首次建设"),
+    "<p>" +
+      (free
+        ? "建筑公司代建，无需支付费用。"
+        : "建设费 " + money(cost(t)) + "，建设券可在付款时使用。") +
+      " 选择后确认开业。</p>" +
+      '<div class="kinds">' +
+      businesses
+        .map(([name, fees, what], i) =>
+          btn(
+            "<b>" +
+              name +
+              " · " +
+              fees[0] +
+              "</b><small>" +
+              what +
+              " " +
+              service(i, 1).info +
+              "</small>",
+            (free ? "complete:" : "build:") + i,
+            "",
+            !free && p.cash < buildCost(p, t),
+          ),
+        )
+        .join("") +
+      "</div><p class='muted'>金额为一级访客标准费用。业主免服务费，商场和研究所仍扣运营成本。</p>",
+    free,
+  );
+}
 function refresh() {
   let p = player(),
     off = p?.ready || g.over || (code && grace);
+  if (["construct", "project"].includes(popup))
+    buildingPanel(p, popup === "project");
   if (["market", "stock"].includes(popup)) marketPanel(p, popup, off);
   if (popup === "bank") bankPanel(p, off);
   if (popup === "insurance") {
@@ -1190,26 +1387,40 @@ function refresh() {
   if (popup === "pay") {
     const t = g.board[parcel(p.pos)],
       build = payKind.build,
-      amount = build ? cost(t) : salePrice(g, t);
+      amount = build ? cost(t) : salePrice(g, t),
+      initial = build && payKind.kind != null,
+      coupon = cards[build ? "building_coupon" : "buy_coupon"],
+      hasCoupon = !p.active && p.cards[coupon] > 0;
+    if (build ? !upgradeOpen(g, p) : !purchaseOpen(g, p, serverTime()))
+      return close();
     panel(
-      t.name + (build ? " · 升级" : " · 购地"),
-      "<p>" +
-        deck[cards[build ? "building_coupon" : "buy_coupon"]].description +
-        "</p>" +
+      t.name +
+        (initial
+          ? " · 建造" + businesses[payKind.kind][0]
+          : build
+            ? " · 升级"
+            : " · 购地"),
+      (initial ? "<p>确认后建成一级建筑。以后更换业态需要改建卡。</p>" : "") +
+        (hasCoupon
+          ? "<p>" +
+            deck[coupon].description +
+            "</p>" +
+            btn(
+              build
+                ? "建设券 · 支付 " + money(discount(amount))
+                : "使用补贴卡 · 先付 " + money(amount),
+              "confirmPay:1",
+              "gold full",
+              p.cash < (build ? discount(amount) : amount),
+            )
+          : "") +
         btn(
-          build
-            ? "建设券 · 支付 " + money(discount(amount))
-            : "使用补贴卡 · 先付 " + money(amount),
-          "confirmPay:1",
-          "gold full",
-          p.cash < (build ? discount(amount) : amount),
-        ) +
-        btn(
-          "不用券 · 支付 " + money(amount),
+          (hasCoupon ? "不用券 · 支付 " : "确认建设 · 支付 ") + money(amount),
           "confirmPay:0",
-          "full",
+          hasCoupon ? "full" : "gold full",
           p.cash < amount,
-        ),
+        ) +
+        (initial ? btn("重新选择", "construct", "full") : ""),
     );
   }
   if (popup === "portfolio") panel("资产明细", portfolio(g, g.players[sel]));
@@ -1218,11 +1429,11 @@ function refresh() {
   if (popup === "help")
     panel(
       "玩法指南",
-      "<h3>每天一回合 · 按净资产排名</h3><p>所有人同步行动。每走 18 步领 1,200。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换地块信息。</p><h3>买地与收租</h3><p>落脚弹出提示，放弃仍能在准备前从底栏购买。点击购买立即扣底价，" +
+      "<h3>每天一回合 · 按净资产排名</h3><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换地块信息。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
         joinSeconds +
         " 秒内有对手报名则暗标 " +
         bidSeconds +
-        " 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>沿道路行走，点击路旁地块查看详情。地皮上的头像代表业主。普通住宅地从空地起收租，最高五级。大型地产临街两格，购买时选定规划，首次升级前没有任何收费或效果。业主再次停在任一格可升级，最高三级，改建需使用改建卡。暂允许负现金。</p><h3>投资与联机</h3><p>经过交易所用存款买卖工厂或股票，每份 5%。工厂交易所途经限 2 份，停留限 4 份，跨厂买卖合计。工厂每天经营，每 7 天分红和重估，连续亏损存在破产风险。银行按日均存款每周结息 " +
+        " 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>沿道路行走，点击路旁地块查看详情。地皮上的头像代表业主。普通住宅地从空地起收租，最高五级。大型地产临街两格，购地不选建筑。再次停在任一格可选业态并首次建设，开业前免费，最高五级，改建需使用改建卡。暂允许负现金。</p><h3>公共拍卖</h3><p>命运或拍卖卡可让已建房产进入日末拍卖。公开报价至少加 100 元，每次出价重置叫价，连续三次无人加价后成交。强制拍卖款给原主，征收先补偿原主一半估值，成交款给系统。</p><h3>投资与联机</h3><p>经过交易所用存款买卖工厂或股票，每份 5%。工厂交易所途经限 2 份，停留限 4 份，跨厂买卖合计。工厂每天经营，每 7 天分红和重估，连续亏损存在破产风险。银行按日均存款每周结息 " +
         tuning.bankRate * 100 +
         "%。东南路口办理银行业务。停在海湾保险必须投保。金融设施不影响同格住宅业务。净资产扣除应还贷款。单人局有三位电脑对手，联机可选倒计时，超时自动掷骰。</p>" +
         btn(
@@ -1361,6 +1572,20 @@ function click(e) {
   const [cmd, arg] = (el.dataset.cmd || el.id).split(":"),
     n = Number(arg);
   hidePeek();
+  if (cmd === "busy" || el.disabled) return;
+  if (cmd === "complete") {
+    action("complete", n, player().project);
+    return;
+  }
+  if (cmd === "raisePublic" || cmd === "drop") {
+    const value = arg === "custom" ? Number($("#publicPrice").value) : n;
+    return action(cmd, value, g.sale?.id);
+  }
+  if (el.closest(".primary")) {
+    const now = performance.now();
+    if (now - lastTurn < 360 && lastTurn) return;
+    lastTurn = now;
+  }
   if (cmd === "fold") {
     const folded = $("#" + arg).classList.toggle("folded");
     el.setAttribute("aria-expanded", String(!folded));
@@ -1412,9 +1637,10 @@ function click(e) {
     return;
   }
   if (
-    (cmd === "build" || cmd === "buy") &&
-    !player().active &&
-    player().cards[cards[cmd === "build" ? "building_coupon" : "buy_coupon"]]
+    (cmd === "build" && arg != null) ||
+    ((cmd === "build" || cmd === "buy") &&
+      !player().active &&
+      player().cards[cards[cmd === "build" ? "building_coupon" : "buy_coupon"]])
   ) {
     payKind = { build: cmd === "build", kind: arg == null ? null : n };
     open("pay");
@@ -1437,8 +1663,7 @@ function click(e) {
     dismissOffer();
     return;
   }
-  if (cmd === "tile" && n === parcel(player().pos) && player().roll)
-    dismissOffer();
+
   if (cmd === "buy" || cmd === "build") $("#offer").hidden = true;
   if (cmd === "order")
     action(cmd, n, popup === "stock" ? "s" + sel : g.firms[sel].id);
@@ -1478,7 +1703,7 @@ function click(e) {
 }
 document.addEventListener("click", click);
 dlg.addEventListener("cancel", (e) => {
-  if (["lobby", "result", "navigate", "rent"].includes(popup))
+  if (["lobby", "result", "navigate", "rent", "project"].includes(popup))
     e.preventDefault();
   else popup = "";
 });
@@ -1487,7 +1712,6 @@ html("#radar", icon("map") + "小地图" + icon("down"));
 html("#help", icon("help") + "玩法");
 $("#city").addEventListener("chooseExit", (e) => action("direction", e.detail));
 $("#city").addEventListener("inspect", (e) => {
-  if (player().roll && parcel(player().pos) === e.detail) dismissOffer();
   open("tile", e.detail);
 });
 document.addEventListener("keydown", (e) => {

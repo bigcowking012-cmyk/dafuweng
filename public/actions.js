@@ -1,3 +1,4 @@
+import { enqueue, candidates } from "./auction.js";
 import { cards, deck, movement, choose, take } from "./deck.js";
 import {
   neighbors,
@@ -23,7 +24,10 @@ export function targets(g, p, id) {
         .map((t) => t.parcel);
     case "remodel":
       return g.board
-        .filter((t) => owned(t) && t.big && t.lv && t.changed !== g.round)
+        .filter(
+          (t) =>
+            owned(t) && t.big && t.lv && !t.queued && t.changed !== g.round,
+        )
         .map((t) => t.parcel);
     case "pickup":
       return g.boxes.filter((i) => i === p.pos || neighbors[p.pos].includes(i));
@@ -40,7 +44,7 @@ export function targets(g, p, id) {
       return g.stocks.map((_, i) => i);
     case "demolition":
       return g.board
-        .filter((t) => !t.big && t.lv && t.owner >= 0 && !owned(t))
+        .filter((t) => !t.big && !t.queued && t.lv && t.owner >= 0 && !owned(t))
         .map((t) => t.parcel);
     case "rent_control": {
       const streets = new Set(
@@ -58,7 +62,9 @@ export function targets(g, p, id) {
 export function available(g, p, c) {
   if (!c || !p.cards[c.index] || p.ready || p.rentDue || g.over) return false;
   const id = c.id;
+  if (id === "auction_card" && !candidates(g, p.id).length) return false;
   if (movement.includes(id)) {
+    if (p.hotelDay === g.round) return false;
     if (id === "sweeper" && p.remaining && !p.moveId && !p.sweep) return true;
     if (
       p.roll ||
@@ -99,6 +105,10 @@ export function useCard(g, p, n, k) {
   const t = g.board[target],
     s = g.streets[target];
   switch (id) {
+    case "auction_card":
+      detail = enqueue(g, id, p);
+      if (!detail) return false;
+      break;
     case "worker":
       improve(g, t);
       detail = t.name + " 升至 " + t.lv + " 级";
@@ -176,7 +186,7 @@ export function useCard(g, p, n, k) {
 }
 
 export function move(g, p, n, id, now) {
-  if (p.roll) return false;
+  if (p.roll || p.hotelDay === g.round) return false;
   const fixed = p.turtle === g.round;
   if (id == null && n != null) id = n === 7 ? "double_dice" : "remote_dice";
   if (

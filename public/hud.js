@@ -2,7 +2,7 @@ import { draw, colors } from "./art.js";
 import { balances, worth } from "./game.js";
 import { parcel, districts } from "./city.js";
 import { tuning } from "./industry.js";
-import { rules } from "./visits.js";
+
 import { deck } from "./deck.js";
 export const $ = (s) => document.querySelector(s);
 export const html = (s, x) => {
@@ -71,11 +71,6 @@ export function calendar(g, p) {
  <span>${icon("clock")}<b id="clock"></b></span>
  ${p.cover >= g.round ? "<span>保至 " + p.cover + " 天</span>" : ""}`,
   );
-}
-export function travelMeter(p) {
-  return p.roll
-    ? ""
-    : `<div class="travel"><progress value="${p.travel || 0}" max="${rules.distance}"></progress> 再走 ${rules.distance - (p.travel || 0)} 步领 ${money(rules.reward)}</div>`;
 }
 function breakdown(g, q) {
   const entries = Object.entries(balances(g, q)).filter(

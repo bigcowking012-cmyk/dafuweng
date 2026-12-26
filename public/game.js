@@ -1,5 +1,14 @@
 import {
+  valueOfLot,
+  bidPublic,
+  beginSale,
+  tickSale,
+  reserved,
+} from "./auction.js";
+import {
   canImprove,
+  completeJob,
+  deliver,
   improve,
   resolveRent,
   policyPrices,
@@ -42,8 +51,7 @@ const openingCash = 15000,
   openingBank = 12000;
 export function balances(g, p) {
   const property = g.board.reduce(
-    (v, t) =>
-      v + (t.owner === p.id ? t.price + (t.big ? t.lv * 700 : t.lv * 350) : 0),
+    (v, t) => v + (t.owner === p.id ? valueOfLot(t) : 0),
     0,
   );
   const shares = assets(g).reduce(
@@ -112,6 +120,9 @@ export function game(names, limit = defaultDays) {
     nextFirm: goods.length,
     firms: goods.map((_, k) => factory(k)),
     auctions: {},
+    queue: [],
+    lotId: 0,
+    sale: null,
     paymentId: 0,
     payments: [],
     round: 1,
@@ -119,7 +130,7 @@ export function game(names, limit = defaultDays) {
     live: [],
     log: [
       "停在岔路可选方向，途经时随机。",
-      "每走 18 步领取 1,200。试试遥控骰！",
+      "遥控骰可选点数，买地提示可先取消。",
     ],
     over: false,
   };
@@ -129,6 +140,10 @@ export function game(names, limit = defaultDays) {
 export function nextDay(g) {
   g.round++;
   policyPrices(g);
+  for (const p of g.players) {
+    deliver(g, p);
+    if (p.auto) autoProjects(g, p);
+  }
   refill(g);
 }
 export function extend(g, round) {
@@ -139,6 +154,7 @@ export function extend(g, round) {
   return true;
 }
 export function locked(g, p) {
+  if (g.sale) return reserved(g, p);
   const a = g.auctions[parcel(p.pos)];
   return a?.offers[p.id] != null
     ? a.offers[p.id] - salePrice(g, g.board[parcel(p.pos)])
@@ -150,7 +166,7 @@ function commitSale(g, i, a) {
   const tied = a.members.filter((id) => (a.offers[id] ?? a.price) === best);
   const winner = g.players[tied[random(tied.length)]];
   t.owner = winner.id;
-  t.lv = 0;
+  delete t.ask;
   t.acquired = g.round;
   t.changed = g.round;
   for (const id of a.subsidies) {
@@ -164,7 +180,7 @@ function commitSale(g, i, a) {
       record(g, q, "落标退回购地补贴卡");
     }
   }
-  t.kind = t.big ? a.kinds[winner.id] : -1;
+  if (!t.lv) t.kind = -1;
   winner.managed = true;
   winner.cash -= best - a.price;
   for (const id of a.members)
@@ -178,7 +194,7 @@ function commitSale(g, i, a) {
     winner,
     "购入 " +
       t.name +
-      (t.big ? "地皮 · 规划" + businesses[t.kind][0] : "") +
+      (t.lv ? " · 保留 " + t.lv + " 级" : t.big ? "地皮" : "") +
       " −" +
       best,
   );
@@ -196,6 +212,7 @@ function commitSale(g, i, a) {
   delete g.auctions[i];
 }
 export function expire(g, now = Date.now()) {
+  if (g.sale) return tickSale(g, now);
   for (const p of g.players) {
     if (p.rentDue?.end <= now) resolveRent(g, p, false);
     if (p.navEnd <= now && p.visit === "navigate") {
@@ -238,6 +255,7 @@ export function purchaseOpen(g, p, now = Date.now()) {
     !p.managed &&
     !g.over &&
     t.price &&
+    !t.queued &&
     t.owner < 0 &&
     (!a || (a.phase === "join" && now < a.end && !a.members.includes(p.id)))
   );
@@ -259,11 +277,29 @@ export function upgradeOpen(g, p) {
 export function act(g, p, a, now = Date.now()) {
   if (!p || g.over || a.round !== g.round) return false;
   const { op, n, k } = a;
+  if (g.sale) return bidPublic(g, p, a, now);
+  if (p.project != null) return op === "complete" && completeJob(g, p, n, k);
+  if (op === "decline" && purchaseOpen(g, p, now) && k === p.pos) {
+    p.declined = true;
+    return true;
+  }
+  if (op === "ready" && purchaseOpen(g, p, now) && !p.declined) return false;
+  if (p.hotelDay === g.round && op === "ready" && !p.ready) {
+    p.ready = true;
+    return true;
+  }
+  if (p.hotelDay === g.round && op !== "card") return false;
   const coupon = n === 1 && (op === "buy" || op === "build");
   const cardId = op === "buy" ? "buy_coupon" : "building_coupon";
   if (coupon && (p.active || !p.cards[cards[cardId]])) return false;
   const t = g.board[parcel(p.pos)],
     sale = g.auctions[parcel(p.pos)];
+  const first = t.big && !t.lv;
+  if (
+    op === "build" &&
+    (first ? !Number.isInteger(k) || !businesses[k] : k != null)
+  )
+    return false;
   if (op === "bid") {
     if (
       !sale ||
@@ -314,7 +350,7 @@ export function act(g, p, a, now = Date.now()) {
   if (p.remaining && !["order", "transfer"].includes(op)) return false;
   if (p.visit === "insurance" && ["buy", "build", "ready"].includes(op)) {
     if (op === "buy" && !purchaseOpen(g, p, now)) return false;
-    if (op === "build" && (!upgradeOpen(g, p) || k != null)) return false;
+    if (op === "build" && !upgradeOpen(g, p)) return false;
     insure(g, p);
     if (
       op !== "ready" &&
@@ -337,15 +373,13 @@ export function act(g, p, a, now = Date.now()) {
     purchaseOpen(g, p, now) &&
     p.cash >= salePrice(g, t)
   ) {
-    if (t.big && (!Number.isInteger(k) || !businesses[k])) return false;
     const auction = (g.auctions[parcel(p.pos)] ??= {
       phase: "join",
-      price: t.price,
+      price: salePrice(g, t),
       subsidies: [],
       end: now + joinSeconds * 1000,
       members: [],
       offers: {},
-      kinds: {},
     });
     if (coupon) {
       take(p, cardId);
@@ -354,13 +388,14 @@ export function act(g, p, a, now = Date.now()) {
       auction.subsidies.push(p.id);
     }
     auction.members.push(p.id);
-    auction.kinds[p.id] = k;
+
     p.cash -= salePrice(g, t);
     p.managed = true;
     record(g, p, "认购 " + t.name + " · 已扣 " + salePrice(g, t));
-  } else if (op === "build" && k == null && upgradeOpen(g, p)) {
+  } else if (op === "build" && upgradeOpen(g, p)) {
     const amount = coupon ? discount(cost(t)) : cost(t);
     if (p.cash < amount) return false;
+    if (first) t.kind = k;
     const news = t.big
       ? !t.lv
         ? t.name +
@@ -397,7 +432,13 @@ export function act(g, p, a, now = Date.now()) {
   else return false;
   return true;
 }
+function autoProjects(g, p) {
+  while (p.project != null)
+    if (!completeJob(g, p, random(businesses.length), p.project)) break;
+}
 export function autoFinish(g, p, now = Date.now()) {
+  autoProjects(g, p);
+  if (p.hotelDay === g.round) return;
   if (!p.roll) act(g, p, { op: "roll", round: g.round }, now);
   if (p.visit === "navigate") p.nav = false;
   if (p.remaining) advance(g, p, now, true);
@@ -408,6 +449,11 @@ export function autoFinish(g, p, now = Date.now()) {
 }
 export function bot(g, p, now = Date.now()) {
   p.auto = true;
+  autoProjects(g, p);
+  if (p.hotelDay === g.round) {
+    p.ready = true;
+    return;
+  }
   const play = (op, n, k) => act(g, p, { round: g.round, op, n, k }, now);
   const start = p.pos,
     route = [];
@@ -430,8 +476,10 @@ export function bot(g, p, now = Date.now()) {
   p.route = route;
   p.segmentStart = start;
   const t = g.board[parcel(p.pos)];
-  if (t.price && t.owner < 0) play("buy", 0, random(businesses.length));
-  if (t.owner === p.id) play("build");
+  if (t.price && t.owner < 0) play("buy");
+  if (t.owner === p.id)
+    play("build", 0, t.big && !t.lv ? random(businesses.length) : null);
+  if (purchaseOpen(g, p, now)) play("decline", 0, p.pos);
   play("ready");
 }
 export function view(g, id) {
@@ -465,10 +513,15 @@ export function view(g, id) {
     }),
   };
 }
-export function settle(g) {
-  if (g.over || Object.keys(g.auctions).length) return;
+export function settle(g, now = Date.now()) {
+  if (g.sale || g.over || Object.keys(g.auctions).length) return;
   const ps = g.players;
-  for (const p of ps) autoFinish(g, p);
+  for (const p of ps) autoFinish(g, p, now);
+  if (g.queue.length) {
+    for (const p of ps) p.ready = true;
+    beginSale(g, now);
+    return;
+  }
   closeDay(g);
   const log = [...g.live],
     notes = ps.map((p) => p.notes);
@@ -503,6 +556,7 @@ export function settle(g) {
     p.delta = worth(g, p) - p.opening;
     p.opening = worth(g, p);
     p.notes = [];
+    p.declined = false;
     p.managed = false;
     p.effect = "";
     p.route = [];

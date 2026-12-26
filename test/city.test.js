@@ -23,6 +23,7 @@ import {
   rent,
   land,
   businesses,
+  deliver,
 } from "../public/city.js";
 const send = (g, i, op, n, k, now = 0) =>
   act(g, g.players[i], { op, n, k, round: g.round }, now);
@@ -202,7 +203,8 @@ test("same owner, nonadjacent rent, no leakage into another street or independen
   assert.equal(rent(t, g), fee(t) + Math.round((fee(v) + fee(w)) / 2));
   assert.equal(rent(u, g), fee(u));
 });
-test("each large business triggers only on landing, no periodic payments or production", () => {
+test("each large business triggers only on landing, no periodic payments or production", (test) => {
+  test.mock.method(Math, "random", () => 0.5);
   for (let k = 0; k < businesses.length; k++) {
     const g = setup(),
       [a, b, c] = g.players;
@@ -218,6 +220,7 @@ test("each large business triggers only on landing, no periodic payments or prod
     assert.equal(a.cash, before);
     assert.deepEqual(b.cards, [0, 0, 0]);
     site.lv = 1;
+    site.kind = k;
     b.pos = roads[0].path[4];
     b.from = roads[0].path[3];
     b.roll = 0;
@@ -226,7 +229,7 @@ test("each large business triggers only on landing, no periodic payments or prod
     send(g, 1, "roll", 3);
     assert.equal(a.cash, start);
     send(g, 2, "roll", 5);
-    assert.equal(a.cash, start + (k === 2 ? 0 : fee(g.board[mall])));
+    assert.equal(a.cash, start + [400, 320, 0, 400, 470, 300][k]);
     if (k === 3)
       assert.equal(
         c.cards.reduce((n, v) => n + v, 0),
@@ -240,31 +243,34 @@ test("each large business triggers only on landing, no periodic payments or prod
     );
   }
 });
-test("builder upgrades only a visitor’s eligible home within its district and waives the fee otherwise", () => {
+test("builder defers an upgrade across districts and waives the fee without a project", () => {
   const g = setup();
   const t = g.board[mall];
   Object.assign(t, { kind: 2, owner: 1, lv: 1 });
   g.board[east].owner = 0;
   g.board[east].lv = 5;
   const other = g.board[roads[0].path.at(-2)];
-  other.owner = 0;
+  other.owner = -1;
   const p = g.players[0];
   p.pos = mall;
   land(g, p);
   assert.equal(p.cash, 15000);
-  g.board[east].lv = 0;
+  other.owner = 0;
   land(g, p);
-  assert.equal(g.board[east].lv, 1);
+  assert.deepEqual(p.jobs, [6]);
   assert.equal(other.lv, 0);
-  assert.equal(p.cash, 14450);
-  assert.equal(g.players[1].cash, 15550);
+  g.round = 6;
+  deliver(g, p);
+  assert.equal(other.lv, 1);
+  assert.equal(p.cash, 14350);
+  assert.equal(g.players[1].cash, 15650);
 });
 test("owner pays for research, cannot directly rebuild, cannot place a lab on residential lot", () => {
   const g = setup(),
     p = g.players[0];
   Object.assign(g.board[mall], { kind: 3, owner: 0, lv: 1 });
   send(g, 0, "roll", 5);
-  assert.equal(p.cash, 14620);
+  assert.equal(p.cash, 14900);
   assert(!send(g, 0, "build", 0, 4));
   assert(!send(g, 0, "build", 0, 5));
   assert.equal(g.board[mall].kind, 3);
@@ -297,7 +303,9 @@ test("prompts follow the exact landing, cash check, action lock and join deadlin
   const other = setup();
   send(other, 0, "roll", 5);
   assert(purchaseOpen(other, other.players[0], 0));
-  send(other, 0, "ready");
+  assert(!send(other, 0, "ready"));
+  assert(send(other, 0, "decline", 0, other.players[0].pos));
+  assert(send(other, 0, "ready"));
   assert(!purchaseOpen(other, other.players[0], 1));
 });
 test("both frontages share one sale, receipt, inactive vacant site, upgrade and fee", () => {
@@ -320,7 +328,7 @@ test("both frontages share one sale, receipt, inactive vacant site, upgrade and 
   assert(send(g, 1, "bid", t.price, null, 11000));
   expire(g, 11001);
   assert.equal(t.lv, 0);
-  assert.equal(t.kind, 3);
+  assert.equal(t.kind, -1);
   assert.equal(t.owner, 0);
   assert.equal(worth(g, a), 26800);
   assert.equal(b.cash, 15000);
@@ -344,8 +352,9 @@ test("both frontages share one sale, receipt, inactive vacant site, upgrade and 
   assert.equal(a.pos, b.pos);
   assert(upgradeOpen(g, a));
   assert.equal(a.cash, before);
-  assert(!send(g, 0, "build", 0, 1));
-  assert(send(g, 0, "build"));
+  assert(!send(g, 0, "build"));
+  assert(!send(g, 0, "build", 0, 6));
+  assert(send(g, 0, "build", 0, 3));
   assert.equal(a.cash, before - 2100);
   assert.equal(t.lv, 1);
   assert(!send(g, 0, "build"));
@@ -353,13 +362,13 @@ test("both frontages share one sale, receipt, inactive vacant site, upgrade and 
     c.pos = pos;
     const start = c.cash;
     land(g, c);
-    assert.equal(c.cash, start - 380);
+    assert.equal(c.cash, start - 500);
   }
 });
 test("upgrade eligibility excludes full and managed properties, lack of cash costs nothing", () => {
   for (const [pos, max, step] of [
     [east, 5, 1],
-    [mall, 3, 6],
+    [mall, 5, 6],
   ]) {
     const g = setup(),
       p = g.players[0],
@@ -373,7 +382,7 @@ test("upgrade eligibility excludes full and managed properties, lack of cash cos
     assert.equal(t.lv, 0);
     assert.equal(p.cash, 0);
     p.cash = 2100;
-    assert(send(g, 0, "build"));
+    assert(send(g, 0, "build", 0, t.big ? 0 : null));
     assert(!upgradeOpen(g, p));
     p.managed = false;
     t.lv = max;
@@ -444,8 +453,8 @@ test("no event before opening or on personal research, both stops log actual bus
   assert.deepEqual(
     g.payments.map((e) => [e.site, e.amount, e.label]),
     [
-      [mall, 380, "研发费"],
-      [mall, 380, "研发费"],
+      [mall, 500, "研发费"],
+      [mall, 500, "研发费"],
     ],
   );
 });

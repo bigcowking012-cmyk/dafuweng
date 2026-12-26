@@ -1,3 +1,4 @@
+import { enqueue, candidates } from "./auction.js";
 import { choose, rarity, take, drawCard, powers, fates } from "./deck.js";
 import { record, canImprove, improve, damage } from "./city.js";
 import { assets, reserve } from "./economy.js";
@@ -57,7 +58,7 @@ const cash = (amount) => (p) => {
 const portion = (value, rate, cap = 1500) =>
   Math.min(cap, Math.floor((Math.max(0, value) * rate) / 100));
 function effects(g, p, key) {
-  const own = g.board.filter((t) => !t.big && t.owner === p.id);
+  const own = g.board.filter((t) => !t.queued && !t.big && t.owner === p.id);
   const up = own.filter((t) => canImprove(g, t)),
     down = own.filter((t) => t.lv > 0);
   const held = p.cards.flatMap((n, i) => Array(n).fill(i));
@@ -88,7 +89,7 @@ function effects(g, p, key) {
         improve(g, t);
         return t.name + " 免费升至 " + t.lv + " 级";
       }),
-    rare_card: () => drawCard(p, false, false, 1).name + " +1",
+    rare_card: () => drawCard(p, 1).name + " +1",
     insurance_gift: () => insureFree(g, p),
     travel_bonus: () => {
       p.bonus += 2;
@@ -139,6 +140,13 @@ export function fate(g, p) {
   if (p.fate?.key === key) return;
   const pool = effects(g, p, key),
     tier = rarity(70, 25);
+  if (tier === 2 && candidates(g).length)
+    for (const id of [
+      "city_expropriation",
+      "citywide_expropriation",
+      "forced_auction",
+    ])
+      pool[id] = () => enqueue(g, id, p);
   const event = choose(fates.filter((e) => e.tier === tier && pool[e.id]));
   const result = pool[event.id](p);
   p.fate = { ...event, key, day: g.round, result };

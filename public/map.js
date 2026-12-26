@@ -1,3 +1,4 @@
+import { play } from "./sound.js";
 import { colors, islands, sprite } from "./art.js";
 import {
   tiles,
@@ -35,34 +36,21 @@ const pipSets = [
 ];
 const spinTime = 680;
 function showDice(p) {
-  const cube = (value) => {
-    const faces = [
-      value,
-      ...[1, 2, 3, 4, 5, 6].filter((n) => n !== value && n !== 7 - value),
-      7 - value,
-    ];
-    return (
-      '<div class="cube">' +
-      faces
-        .map(
-          (n) =>
-            "<div>" +
-            pipSets[n - 1]
-              .map(
-                (j) =>
-                  '<i style="grid-area:' +
-                  Math.ceil(j / 3) +
-                  "/" +
-                  (1 + ((j - 1) % 3)) +
-                  '"></i>',
-              )
-              .join("") +
-            "</div>",
-        )
-        .join("") +
-      "</div>"
-    );
-  };
+  // A single painted face per die avoids intersecting compositor layers.
+  play("dice");
+  const cube = (value) =>
+    '<div class="cube"><div>' +
+    pipSets[value - 1]
+      .map(
+        (j) =>
+          '<i style="grid-area:' +
+          Math.ceil(j / 3) +
+          "/" +
+          (1 + ((j - 1) % 3)) +
+          '"></i>',
+      )
+      .join("") +
+    "</div></div>";
   const label =
     (p.controlled ? "遥控骰 " : "") +
     p.dice.join(" + ") +
@@ -322,7 +310,8 @@ function drawLot(c, t, size, sale, lit) {
       w * 0.73,
     );
     box(c, -x + 1, -y + 1, 28, 28, 8, trim, ink, 2);
-    c.drawImage(art("pet" + owner), -x + 3, -y + 3, 24, 24);
+    if (own) c.drawImage(art("pet" + owner), -x + 3, -y + 3, 24, 24);
+    else text(c, "市", -x + 15, -y + 15, 18, "white");
     if (detail) {
       box(c, x - 24, -y + 1, 23, 21, 5, ink);
       text(c, t.lv, x - 13, -y + 12, 15, "white");
@@ -342,7 +331,7 @@ function drawLot(c, t, size, sale, lit) {
             ? wide && vacant
               ? "地皮 · 免收"
               : (wide ? "费" : "租") + rent(t, g)
-            : "¥" + t.price;
+            : (t.ask ? "市售 " : "¥") + salePrice(g, t);
     const band = wide ? 48 : 38;
     box(c, -x + 3, y - band - 5, x * 2 - 6, band, 4, "#fff9e3");
     text(
@@ -400,7 +389,11 @@ function notifyPayment(e) {
   const who = income
     ? "收到 " + g.players[e.payer].name + " 的"
     : "向 " + g.players[e.owner].name + " 支付";
-  node.append(amount, who + e.label + " · " + g.board[e.site].name);
+  play("money");
+  node.append(
+    amount,
+    who + e.label + " · " + g.board[e.site].name + (e.ledger || ""),
+  );
   notices.append(node);
   if (notices.showPopover && !notices.matches(":popover-open"))
     notices.showPopover();
@@ -547,7 +540,7 @@ function draw() {
     }
   }
   const me = g.players[id],
-    highlight = g.board[hover];
+    highlight = g.sale ? null : g.board[hover];
   const choices = availableExits();
   const preview = choices.includes(pointedExit) ? pointedExit : me.direction;
   const shades = {
@@ -566,6 +559,7 @@ function draw() {
     if (x < -unit * 1.2 || x > w + unit * 1.2 || y < -unit || y > h + unit)
       continue;
     const lit =
+      g.sale?.site === i ||
       i === hover ||
       (!inMotion() && i === parcel(me.pos)) ||
       (highlight?.owner >= 0 &&
@@ -836,6 +830,53 @@ function draw() {
         (h * mh) / (unit * height),
       );
     }
+    // Place the nearest free name tag, even when all six pawns share a gate.
+    const labels = [];
+    m.font = "bold 11px sans-serif";
+    points.forEach((q, i) => {
+      const name = g.players[i].name,
+        x = mx(q.x),
+        y = my(q.y);
+      const tw = Math.min(mw / 2 - 4, Math.ceil(m.measureText(name).width) + 9);
+      let best,
+        score = Infinity;
+      for (let ty = 2; ty <= mh - 17; ty += 16)
+        for (let tx = 2; tx <= mw - tw - 1; tx += 4) {
+          if (
+            labels.some(
+              (l) => l.y === ty && l.x < tx + tw + 1 && l.x + l.w + 1 > tx,
+            )
+          )
+            continue;
+          const d =
+            Math.hypot(tx + tw / 2 - x, ty + 7 - y) +
+            (points.some(
+              (a) =>
+                mx(a.x) >= tx - 4 &&
+                mx(a.x) <= tx + tw + 4 &&
+                my(a.y) >= ty - 4 &&
+                my(a.y) <= ty + 18,
+            )
+              ? 100
+              : 0);
+          if (d < score) {
+            score = d;
+            best = { x: tx, y: ty, w: tw };
+          }
+        }
+      if (!best) return;
+      labels.push(best);
+      m.strokeStyle = colors[i];
+      m.beginPath();
+      m.moveTo(x, y);
+      m.lineTo(best.x + tw / 2, best.y + 7);
+      m.stroke();
+      box(m, best.x, best.y, tw, 14, 4, ink, colors[i], 1.5);
+      m.fillStyle = "white";
+      m.textAlign = "center";
+      m.textBaseline = "middle";
+      m.fillText(name, best.x + tw / 2, best.y + 7, tw - 4);
+    });
     points.forEach((q, i) =>
       box(
         m,
@@ -857,7 +898,9 @@ function draw() {
     frame = requestAnimationFrame(draw);
   if (landed) map.dispatchEvent(new Event("arrived"));
 }
+let savedCamera = null;
 export function updateMap(newGame, me, reset) {
+  if (reset) savedCamera = null;
   g = newGame;
   id = me;
   if (reset) {
@@ -900,6 +943,16 @@ export function updateMap(newGame, me, reset) {
       };
     }
   }
+  if (g.sale) {
+    savedCamera ??= { focusId, center, overview, zoom };
+    overview = false;
+    zoom = 1.16;
+    focusId = null;
+    center = g.board[g.sale.site].plot;
+  } else if (savedCamera) {
+    ({ focusId, center, overview, zoom } = savedCamera);
+    savedCamera = null;
+  }
   collectPayments(reset);
   if (lastRound !== g.round || inMotion() || reset) {
     hover = -1;
@@ -909,6 +962,7 @@ export function updateMap(newGame, me, reset) {
   draw();
 }
 export function camera(cmd, n) {
+  if (g.sale) return;
   if (cmd === "labels") {
     labels = !labels;
     const button = document.querySelector("#labels");
@@ -983,6 +1037,7 @@ map.onwheel = (e) => {
   camera("zoom", e.deltaY < 0 ? 0.1 : -0.1);
 };
 map.onpointerdown = (e) => {
+  if (g.sale) return;
   map.setPointerCapture(e.pointerId);
   drag = { x: e.clientX, y: e.clientY, c: center };
 };
@@ -1019,6 +1074,7 @@ map.onpointerleave = () => {
 };
 map.onpointercancel = () => (drag = null);
 map.onpointerup = (e) => {
+  if (g.sale) return;
   const i = hit(e);
   const exit = arrowHit(e);
   if (!drag?.moved && exit != null) {

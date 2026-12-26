@@ -44,14 +44,14 @@ const send = (g, p, op, n, k, now = 100) =>
   act(g, p, { op, n, k, round: g.round }, now);
 const add = (p, id) => give(p, cards[id]);
 const use = (g, p, id, k) => send(g, p, "card", cards[id], k);
-test("32 cards, 24 fates, six stops and exact rarity boundaries", (t) => {
+test("33 cards, 27 fates, six stops and exact rarity boundaries", (t) => {
   assert.deepEqual(
     [0, 1, 2].map((i) => deck.filter((c) => c.tier === i).length),
-    [10, 13, 9],
+    [10, 13, 10],
   );
   assert.deepEqual(
     [0, 1, 2].map((i) => fates.filter((c) => c.tier === i).length),
-    [13, 8, 3],
+    [13, 8, 6],
   );
   assert.equal(tiles.filter((t) => t.base === "fate").length, 6);
   assert(!deck.some((c) => [22, 31].includes(c.no)));
@@ -61,8 +61,8 @@ test("32 cards, 24 fates, six stops and exact rarity boundaries", (t) => {
   x = 0.95;
   assert.equal(rarity(70, 25), 2);
   const { g, p } = setup();
-  assert.equal(drawCard(p, true, true).tier, 1);
-  assert.equal(drawCard(p, false).tier, 2);
+  assert.equal(drawCard(p, 1).tier, 1);
+  assert.equal(drawCard(p).tier, 2);
   assert.equal(view(g, 1).players[0].cards, undefined);
 });
 test("every fate is reachable in its own tier, resolves just once and records its net effect", (t) => {
@@ -325,13 +325,13 @@ test("pickup does not move, worker cannot upgrade twice, consumption discount pr
   assert(!upgradeOpen(g, q));
   r.pos = path[5];
   big.owner = p.id;
-  big.kind = 7;
+  big.kind = 5;
   big.lv = 1;
   add(r, "consumption_coupon");
   land(g, r);
-  assert.equal(r.cash, 14760);
-  assert.equal(p.cash, 15240);
-  assert.equal(r.cards[1], 1);
+  assert.equal(r.cash, 14850);
+  assert.equal(p.cash, 15150);
+  assert.equal(r.bonus, 2);
 });
 test("turn follows entry, parity respects slow, acceleration keeps face and turtle overrides", (t) => {
   t.mock.method(Math, "random", () => 0.5);
