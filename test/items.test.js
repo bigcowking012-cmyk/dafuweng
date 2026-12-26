@@ -199,17 +199,17 @@ test("renovation, building coupon, management limit and conversion", () => {
   const { g, p, q, t, big } = setup();
   assert.deepEqual(
     [0, 1, 2, 3, 4].map((lv) => cost({ lv })),
-    [600, 800, 1000, 1200, 1400],
+    [900, 1200, 1500, 1800, 2100],
   );
   assert.deepEqual(
     [0, 1, 2].map((lv) => cost({ lv, big: true })),
-    [1400, 1400, 2800],
+    [2100, 2100, 4200],
   );
   t.owner = p.id;
   add(p, "building_coupon");
   send(g, p, "roll", 1);
   assert(send(g, p, "build", 1));
-  assert.equal(p.cash, 14900);
+  assert.equal(p.cash, 14600);
   add(p, "worker");
   assert(!use(g, p, "worker", t.parcel));
   big.owner = q.id;

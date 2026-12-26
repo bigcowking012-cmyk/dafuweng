@@ -41,14 +41,14 @@ test("one ring, three shortcuts, four junctions and no hidden edges", () => {
       assert(neighbors[j].includes(i));
       seen.add(j);
     }
-  assert.equal(tiles.length, 136);
-  assert.equal(seen.size, 136);
+  assert.equal(tiles.length, 138);
+  assert.equal(seen.size, 138);
   assert.deepEqual(
     roads.map((r) => r.path.length - 1),
-    [25, 26, 25, 26, 11, 11, 15],
+    [26, 26, 26, 26, 11, 11, 15],
   );
   assert.equal(neighbors.filter((a) => a.length === 3).length, 2);
-  assert.equal(neighbors.filter((a) => a.length === 2).length, 132);
+  assert.equal(neighbors.filter((a) => a.length === 2).length, 134);
   for (const [i, t] of tiles.entries()) {
     const p = { pos: i, from: null };
     const next = exits(p);
@@ -346,7 +346,7 @@ test("both frontages share one sale, receipt, inactive vacant site, upgrade and 
   assert.equal(a.cash, before);
   assert(!send(g, 0, "build", 0, 1));
   assert(send(g, 0, "build"));
-  assert.equal(a.cash, before - 1400);
+  assert.equal(a.cash, before - 2100);
   assert.equal(t.lv, 1);
   assert(!send(g, 0, "build"));
   for (const pos of [mall, b.pos]) {
@@ -372,7 +372,7 @@ test("upgrade eligibility excludes full and managed properties, lack of cash cos
     assert(!send(g, 0, "build"));
     assert.equal(t.lv, 0);
     assert.equal(p.cash, 0);
-    p.cash = 2000;
+    p.cash = 2100;
     assert(send(g, 0, "build"));
     assert(!upgradeOpen(g, p));
     p.managed = false;
@@ -406,7 +406,7 @@ test("payments are actual transfers, one event per landing after street aggregat
   g.board[b].lv = 5;
   other.cards[2] = 1;
   send(g, other.id, "roll", 1);
-  const reduced = full + Math.round(fee(g.board[b]) / 2) - 500;
+  const reduced = Math.floor((full + Math.round(fee(g.board[b]) / 2)) / 2);
   assert.deepEqual(
     g.payments.map(({ id, payer, owner, amount }) => [
       id,
@@ -448,4 +448,29 @@ test("no event before opening or on personal research, both stops log actual bus
       [mall, 380, "研发费"],
     ],
   );
+});
+
+test("shore parks separate independent streets and pay only on landing", () => {
+  for (const road of [roads[0], roads[2]]) {
+    const g = setup(),
+      p = g.players[0];
+    const [a, park, b] = road.path.slice(12, 15);
+    assert.equal(tiles[park].base, "park");
+    assert.notEqual(tiles[a].street, tiles[b].street);
+    assert.equal(tiles[a].number, 5);
+    assert.equal(tiles[b].number, 5);
+    p.pos = a;
+    p.from = road.path[11];
+    p.direction = null;
+    assert(send(g, 0, "roll", 1));
+    assert.equal(p.cash, 15450);
+    const q = g.players[1];
+    q.pos = a;
+    q.from = road.path[11];
+    q.direction = null;
+    assert(send(g, 1, "roll", 2));
+    assert.equal(q.cash, 15000);
+  }
+  assert.equal(fee({ price: 1000, lv: 0 }), 240);
+  assert.equal(fee({ price: 1000, lv: 5 }), 1200);
 });

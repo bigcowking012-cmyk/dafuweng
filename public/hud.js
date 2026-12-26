@@ -1,0 +1,227 @@
+import { draw, colors } from "./art.js";
+import { balances, worth } from "./game.js";
+import { parcel, districts } from "./city.js";
+import { tuning } from "./industry.js";
+import { rules } from "./visits.js";
+import { deck } from "./deck.js";
+export const $ = (s) => document.querySelector(s);
+export const html = (s, x) => {
+  $(s).innerHTML = x;
+  $(s).querySelectorAll("canvas[data-art]").forEach(draw);
+};
+export const esc = (x) =>
+  String(x)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+export const fmt = (x) => x.toLocaleString("en-US");
+export const money = (x) => "¥ " + fmt(x);
+const paths = {
+  pin: "M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
+  chart: "M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5",
+  bag: "M4 8h16l1 13H3L4 8Zm4 2V7a4 4 0 1 1 8 0v3m-8 4h8",
+  cash: "M3 5h18v14H3ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM6 12h.1M18 12h.1",
+  map: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16M15 5v16",
+  layers: "M2 8l10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5",
+  compass: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM16 8l-6 2-2 6 6-2Z",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
+  down: "M6 9l6 6 6-6",
+  info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v6m0-10h.01",
+
+  friends:
+    "M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M8.5 3a4 4 0 1 1-.01 8 4 4 0 0 1 .01-8M16 4a4 4 0 0 1 0 7m2 4q5 0 4 6",
+  help: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 3q-1 .3-1 2m0 3h.01",
+  bank: "M2 9h20L12 3 2 9Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20",
+  factory: "M3 21V4h4l1 8 6-4v4l7-4v13H3Zm5-5v1m4-1v1m4-1v1",
+  crown: "M3 6l5 5 4-7 4 7 5-5-2 12H5L3 6Zm3 15h12",
+  news: "M3 12h4l13-7v14L7 15H3zm4 3 2 6h3l-2-5M16 8v9",
+  check: "M4 12l5 5L21 5",
+  book: "M5 4h15v16H5q-2 0-2-2V6q0-2 2-2Zm-2 14q0-2 2-2h15M8 8h7",
+  trophy:
+    "M7 3h10v6a5 5 0 0 1-10 0V3Zm0 2H2q0 8 6 8m9-8h5q0 8-6 8m-4 1v6m-5 1h10",
+  clock: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2",
+  coin: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 8l3 4 3-4m-6 5h6m-3-1v5",
+};
+export const icon = (name) =>
+  '<svg viewBox="0 0 24 24"><path d="' + paths[name] + '"/></svg>';
+export const btn = (text, cmd, cls = "", off = false) =>
+  '<button data-cmd="' +
+  cmd +
+  '" class="' +
+  cls +
+  '" ' +
+  (off ? "disabled" : "") +
+  ">" +
+  text +
+  "</button>";
+const pet = (i) => '<canvas data-art="pet' + i + '"></canvas>';
+
+const fold = (id, title) =>
+  `<button class="fold" data-cmd="fold:${id}" aria-label="展开或收起${title}" aria-expanded="${!$("#" + id).classList.contains("folded")}">${icon("down")}</button>`;
+
+export function calendar(g, p) {
+  const current = ((g.round - 1) % tuning.week) + 1;
+  const left = tuning.week - current;
+  html(
+    "#bar",
+    `<span>${icon("sun")} 第 <strong>${String(g.round).padStart(2, "0")}</strong> / ${g.limit || "∞"} 天</span>
+ <span class="week" tabindex="0" data-tip="第 ${g.round + left} 天结束后，银行按日均存款结息，工厂按原持股分红。">
+ <i>${Array.from({ length: tuning.week }, (_, j) => '<i class="' + (j < current ? "on" : "") + '"></i>').join("")}</i>${left ? left + " 天后周报" : "今日周报"}</span>
+ <span>${icon("clock")}<b id="clock"></b></span>
+ ${p.cover >= g.round ? "<span>保至 " + p.cover + " 天</span>" : ""}`,
+  );
+}
+export function travelMeter(p) {
+  return p.roll
+    ? ""
+    : `<div class="travel"><progress value="${p.travel || 0}" max="${rules.distance}"></progress> 再走 ${rules.distance - (p.travel || 0)} 步领 ${money(rules.reward)}</div>`;
+}
+function breakdown(g, q) {
+  const entries = Object.entries(balances(g, q)).filter(
+    ([key, value]) => value || ["现金", "存款", "地产", "持股"].includes(key),
+  );
+  return `<div class="split">${entries.map(([key, v]) => `<div>${key}<b>${money(v)}</b></div>`).join("")}</div>`;
+}
+export function portfolio(g, q) {
+  const lots = g.board.filter((t) => t.owner === q.id);
+  const shares = [
+    ...g.firms.map((f) => [f, f.id]),
+    ...g.stocks.map((f, i) => [f, "s" + i]),
+  ].filter(([, k]) => q.hold[k]);
+  return `<div class="profile" style="--color:${colors[q.id]}">${pet(q.id)}<b>${esc(q.name)}</b>净资产 <strong>${money(worth(g, q))}</strong></div>
+ ${breakdown(g, q)}
+ ${q.loan ? "<p>第 " + q.loan.due + " 天还款 " + money(q.loan.amount) + "</p>" : ""}
+ <details open><summary>地产 · ${lots.length} 块</summary>${lots.map((t) => btn(t.name + " · " + (t.lv ? t.lv + " 级" : "地皮"), "tile:" + t.parcel, "asset")).join("") || "<p>暂无地产</p>"}</details>
+ <details open><summary>投资 · ${shares.length} 家</summary>${shares.map(([f, k]) => `<p>${f.name} · ${q.hold[k] * 5}%　${money(q.hold[k] * f.price)}</p>`).join("") || "<p>暂无持股</p>"}</details>
+ ${btn(icon("pin") + "定位棋子", "locate:" + q.id, "ok full")}`;
+}
+export function report(g, p, all) {
+  const delta = p.delta;
+  const row = (kind, label, x) =>
+    `<div class="${kind}"><b>${label}</b><span>${esc(x)}</span></div>`;
+  const events = [
+    ...g.live.map((x) => row("live", "现场", x)),
+    ...(p.report || []).map((x) => row("personal", "我的", x)),
+    ...g.log.map((x) => row("local", g.round === 1 ? "提示" : "城市", x)),
+  ];
+  return (
+    (delta == null
+      ? ""
+      : row(
+          delta >= 0 ? "personal" : "live",
+          "上轮",
+          "净资产 " + (delta >= 0 ? "+" : "") + fmt(delta),
+        )) + events.slice(0, all ? 100 : 12).join("")
+  );
+}
+
+export function dashboard(g, p, code, seats) {
+  const sorted = [...g.players].sort((a, b) => worth(g, b) - worth(g, a));
+  const lead = Math.max(1, worth(g, sorted[0]));
+  html(
+    "#wallet",
+    `
+ <div class="profile" style="--color:${colors[p.id]}">
+ ${pet(p.id)}
+ <button class="summary" data-summary="${p.id}" data-cmd="portfolio:${p.id}">
+ <small>我的净资产 ${icon("info")}</small><strong>${money(worth(g, p))}</strong></button>
+ ${fold("wallet", "资产")}
+ </div>
+ <div class="balances"><div>${icon("cash")} 随身现金<b>${money(p.cash)}</b></div><div>${icon("bank")} 银行存款<b>${money(p.bank)}</b></div></div>
+ <div class="walletActions">
+ ${btn(icon("factory") + "工厂", "market")}${btn(icon("chart") + "股票", "stock")}${btn(icon("bank") + "银行", "bank")}
+ </div>`,
+  );
+  html(
+    "#ranks",
+    `<div class="line"><b>${icon("trophy")}财富排行</b><small>已结束 ${sorted.filter((q) => q.ready).length}/${sorted.length}</small>${fold("ranks", "排行")}</div><div class="list">` +
+      sorted
+        .map((q, i) => {
+          const score = worth(g, q);
+          const state =
+            code && !seats[q.id]?.online
+              ? "离线"
+              : q.ready
+                ? "已结束"
+                : q.roll
+                  ? q.moveId === "stay"
+                    ? "停留"
+                    : q.teleported
+                      ? "传送"
+                      : q.roll + " 点"
+                  : "";
+          return `<div class="rank ${q === p ? "self" : ""}" style="--color:${colors[q.id]};--score:${Math.max(0, score / lead) * 100}%">
+ <button class="follow" data-summary="${q.id}" data-cmd="focus:${q.id}" aria-label="定位${esc(q.name)}"><em>${i === 0 ? icon("crown") : i + 1}</em>${pet(q.id)}<span>${esc(q.name)}${q === p ? " <small>我</small>" : ""}</span></button>
+ <small>${state}</small><button class="net" data-summary="${q.id}" data-cmd="portfolio:${q.id}" aria-label="${esc(q.name)}的资产明细">${fmt(score)}</button></div>`;
+        })
+        .join("") +
+      "</div>",
+  );
+  const scroll = $("#news .feed")?.scrollTop || 0;
+  html(
+    "#news",
+    `<div class="line"><b>${icon("news")}海湾快讯</b>${btn("全部 ›", "news", "link")}</div><div class="feed">${report(g, p, false)}</div>`,
+  );
+  $("#news .feed").scrollTop = scroll;
+  const hints = {
+    market: "工厂交易所 · 途中可买卖 2 份，停留 4 份。现在可查看行情和周报。",
+    stock: "证券交易所 · 查看股价和浮盈，经过或停留时可交易。",
+    bank:
+      "港口银行 · 经过可存取，停留可贷款。周利率 " +
+      tuning.bankRate * 100 +
+      "%。",
+    items:
+      deck
+        .filter((c) => p.cards[c.index])
+        .map((c) => c.name + " × " + p.cards[c.index])
+        .join("、") || "背包空空，准确停在礼盒上可获得道具。",
+    turn: "停在路口可以选择出发方向，途中经过路口时随机转向。",
+    roll: "掷骰后出发。要控制点数，请先打开道具。",
+  };
+  for (const b of document.querySelectorAll(
+    "#controls button,.walletActions button",
+  )) {
+    if (hints[b.dataset.cmd]) b.dataset.tip = hints[b.dataset.cmd];
+  }
+  for (const b of document.querySelectorAll("[data-summary]")) {
+    const q = g.players[b.dataset.summary],
+      t = g.board[parcel(q.pos)];
+    b.dataset.preview = `<strong>${esc(q.name)} · ${money(worth(g, q))}</strong><p>${districts[t.d]} · ${t.name}</p>${breakdown(g, q)}<small>${b.classList.contains("follow") ? "点击定位棋子" : "点击查看资产明细"}</small>`;
+  }
+  hidePeek();
+}
+
+const peek = $("#peek");
+export function hidePeek() {
+  peek.hidden = true;
+}
+function preview(e) {
+  const b = e.target.closest("[data-tip],[data-preview]");
+  if (!b || e.pointerType === "touch" || document.querySelector("dialog[open]"))
+    return hidePeek();
+  if (b.dataset.preview) peek.innerHTML = b.dataset.preview;
+  else peek.textContent = b.dataset.tip;
+  peek.hidden = false;
+  const r = b.getBoundingClientRect(),
+    w = peek.offsetWidth,
+    h = peek.offsetHeight;
+  const side = b.closest("aside")?.getBoundingClientRect().left;
+  const left = side > w + 24 ? side - w - 12 : r.x + (r.width - w) / 2;
+  const top =
+    side > w + 24
+      ? r.y + (r.height - h) / 2
+      : r.top > h + 20
+        ? r.top - h - 10
+        : r.bottom + 10;
+  peek.style.left = Math.max(8, Math.min(left, innerWidth - w - 8)) + "px";
+  peek.style.top = Math.max(8, Math.min(top, innerHeight - h - 8)) + "px";
+}
+document.addEventListener("pointerover", preview);
+document.addEventListener("focusin", preview);
+document.addEventListener("focusout", hidePeek);
+document.addEventListener("scroll", hidePeek, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") hidePeek();
+});
+document.documentElement.addEventListener("pointerleave", hidePeek);

@@ -1,7 +1,8 @@
 import { cards, deck, movement, discount } from "./deck.js";
 import { inventory, selectCard, announce, factoryInfo } from "./panels.js";
 import { salePrice } from "./city.js";
-import { stages } from "./industry.js";
+import { factoryQuota } from "./economy.js";
+import { stages, tuning } from "./industry.js";
 let site = null,
   payKind = null;
 import { rules } from "./visits.js";
@@ -46,48 +47,22 @@ import {
   held,
   reserve,
 } from "./game.js";
-import { draw, paint, colors } from "./art.js";
-const $ = (s) => document.querySelector(s);
-const html = (s, x) => {
-  $(s).innerHTML = x;
-  $(s).querySelectorAll("canvas[data-art]").forEach(draw);
-};
-const esc = (x) =>
-  String(x)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-const fmt = (x) => x.toLocaleString("en-US");
-const money = (x) => "¥ " + fmt(x);
-const paths = {
-  friends:
-    "M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M8.5 3a4 4 0 1 1-.01 8 4 4 0 0 1 .01-8M16 4a4 4 0 0 1 0 7m2 4q5 0 4 6",
-  help: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 3q-1 .3-1 2m0 3h.01",
-  bank: "M2 9h20L12 3 2 9Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20",
-  factory: "M3 21V4h4l1 8 6-4v4l7-4v13H3Zm5-5v1m4-1v1m4-1v1",
-  crown: "M3 6l5 5 4-7 4 7 5-5-2 12H5L3 6Zm3 15h12",
-  news: "M3 12h4l13-7v14L7 15H3zm4 3 2 6h3l-2-5M16 8v9",
-  check: "M4 12l5 5L21 5",
-  book: "M5 4h15v16H5q-2 0-2-2V6q0-2 2-2Zm-2 14q0-2 2-2h15M8 8h7",
-  trophy:
-    "M7 3h10v6a5 5 0 0 1-10 0V3Zm0 2H2q0 8 6 8m9-8h5q0 8-6 8m-4 1v6m-5 1h10",
-  clock: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2",
-  coin: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 8l3 4 3-4m-6 5h6m-3-1v5",
-};
-const icon = (name) =>
-  '<svg viewBox="0 0 24 24"><path d="' + paths[name] + '"/></svg>';
-const btn = (text, cmd, cls = "", off = false) =>
-  '<button data-cmd="' +
-  cmd +
-  '" class="' +
-  cls +
-  '" ' +
-  (off ? "disabled" : "") +
-  ">" +
-  text +
-  "</button>";
-const pet = (i) => '<canvas data-art="pet' + i + '"></canvas>';
+import { paint } from "./art.js";
+import {
+  $,
+  html,
+  esc,
+  fmt,
+  money,
+  btn,
+  icon,
+  dashboard,
+  calendar,
+  report,
+  portfolio,
+  travelMeter,
+  hidePeek,
+} from "./hud.js";
 let g,
   me = 0,
   ws,
@@ -432,7 +407,7 @@ function choices(p) {
   if (purchaseOpen(g, p, serverTime())) {
     return t.big
       ? btn(
-          (sale ? "竞争购买 · " : "选址建造 · ") + salePrice(g, t),
+          (sale ? "竞争购买 · " : "选择业态 · ") + salePrice(g, t),
           "tile:" + parcel(p.pos),
           "gold",
           p.cash < salePrice(g, t),
@@ -474,7 +449,7 @@ function controls(p, t) {
   let hint =
     esc(p.effect) ||
     (!p.roll
-      ? "每走 18 步领取 1,200"
+      ? ""
       : t.owner < 0 && salePrice(g, t)
         ? "停留可购买，竞争报名 " + joinSeconds + " 秒"
         : "");
@@ -498,12 +473,20 @@ function controls(p, t) {
   } else {
     if (canTurn)
       row += btn(
-        p.direction == null ? "选择方向" : arrow(p.pos, p.direction) + " 已选",
+        p.direction == null
+          ? icon("compass") + "选择方向"
+          : arrow(p.pos, p.direction) + " 已选",
         "turn",
       );
     if (!p.roll) {
       row +=
-        btn("道具 " + p.cards.reduce((a, b) => a + b, 0), "items") +
+        btn(
+          icon("bag") +
+            "道具 <b>" +
+            p.cards.reduce((a, b) => a + b, 0) +
+            "</b>",
+          "items",
+        ) +
         btn(
           '<span class="die"><i></i><i></i><i></i><i></i><i></i></span>掷骰子' +
             (p.bonus ? " +" + p.bonus : ""),
@@ -512,7 +495,7 @@ function controls(p, t) {
         );
     } else
       row +=
-        btn("道具", "items", "", inMotion()) +
+        btn(icon("bag") + "道具", "items", "", inMotion()) +
         choices(p) +
         btn(icon("check") + "结束回合", "ready", remind ? "ok pulse" : "ok");
   }
@@ -561,10 +544,13 @@ function controls(p, t) {
   html(
     "#controls",
     "<section><b>" +
+      icon("pin") +
       label +
       "</b><small>" +
       hint +
-      "</small></section><div>" +
+      "</small>" +
+      travelMeter(p) +
+      "</section><div>" +
       row +
       "</div>",
   );
@@ -664,6 +650,15 @@ function tilePanel() {
         (rent(t, g) - fee(t)) +
         " = 租金 " +
         rent(t, g);
+  if (!t.big && t.owner < 0)
+    desc += "<p>本格基础租金 " + money(fee(t)) + "</p>";
+  if (t.lv < (t.big ? 3 : 5))
+    desc +=
+      "<p>" +
+      (t.big && !t.lv ? "首次开业" : "下一级建设") +
+      " " +
+      money(cost(t)) +
+      " · 优惠前</p>";
   if (t.office)
     desc +=
       "<p>" +
@@ -770,19 +765,7 @@ function render() {
   html("#friends", icon("friends") + (code ? "房间信息" : "好友联机"));
   updateMap(g, me, resetMap);
   resetMap = false;
-  html(
-    "#bar",
-    "<span>第 <strong>" +
-      String(g.round).padStart(2, "0") +
-      "</strong> / " +
-      (g.limit || "∞") +
-      " 天</span>" +
-      (g.round % 7 === 0 ? "<span>周报 · 结息日</span>" : "") +
-      (p.cover >= g.round ? "<span>保至 " + p.cover + " 天</span>" : "") +
-      "<span>" +
-      icon("clock") +
-      '<b id="clock"></b></span>',
-  );
+  calendar(g, p);
   controls(p, t);
   visitPrompt();
   offer();
@@ -796,70 +779,7 @@ function render() {
     } else if (popup === "auction") auctionPanel();
   } else if (popup === "auction") close();
   clock();
-  html(
-    "#wallet",
-    '<div class="line"><b>我的资产</b><strong>' +
-      money(worth(g, p)) +
-      '</strong></div><div class="balances"><div>随身现金<b>' +
-      money(p.cash) +
-      "</b></div><div>银行存款<b>" +
-      money(p.bank) +
-      '</b></div></div><div class="walletActions">' +
-      btn(icon("factory") + "工厂", "market", "ok") +
-      btn("股票", "stock") +
-      btn(icon("bank") + "银行", "bank") +
-      "</div>",
-  );
-  const sorted = [...g.players].sort((a, b) => worth(g, b) - worth(g, a));
-  html(
-    "#ranks",
-    '<div class="line"><b>' +
-      icon("trophy") +
-      "财富排行</b><small>净资产</small></div>" +
-      sorted
-        .map(
-          (q, i) =>
-            '<div data-focus="' +
-            q.id +
-            '" title="查看位置" class="rank ' +
-            (q === p ? "self" : "") +
-            '" style="--color:' +
-            colors[q.id] +
-            '"><em>' +
-            (i + 1) +
-            "</em>" +
-            pet(q.id) +
-            "<span>" +
-            esc(q.name) +
-            (q === p ? " <small>我</small>" : "") +
-            "</span><small>" +
-            (code && !seats[q.id]?.online
-              ? "离线"
-              : q.roll
-                ? (q.moveId === "stay"
-                    ? "停留"
-                    : q.teleported
-                      ? "传送"
-                      : q.roll + " 点") + (q.ready ? " ✓" : "")
-                : q.ready
-                  ? "已好"
-                  : "") +
-            "</small><b>" +
-            fmt(worth(g, q)) +
-            "</b></div>",
-        )
-        .join(""),
-  );
-  html(
-    "#news",
-    '<div class="line"><b>' +
-      icon("news") +
-      "海湾快讯</b>" +
-      btn("全部 ›", "news", "link") +
-      '</div><div class="feed">' +
-      report(false) +
-      "</div>",
-  );
+  dashboard(g, p, code, seats);
   if (
     (popup === "insurance" && !p.visit) ||
     (grace && ["stock", "market", "bank"].includes(popup))
@@ -884,26 +804,11 @@ function render() {
     popup === "insurance" ||
     popup === "tile" ||
     popup === "bank" ||
-    popup === "news"
+    popup === "news" ||
+    popup === "portfolio"
   )
     refresh();
   showReceipts();
-}
-function report(all) {
-  let p = player(),
-    delta = p.delta;
-  return (
-    (delta == null
-      ? ""
-      : "<div><b>上轮净资产 " +
-        (delta >= 0 ? "+" : "") +
-        fmt(delta) +
-        "</b></div>") +
-    [...g.live, ...(p.report || []), ...g.log]
-      .slice(0, all ? 100 : 5)
-      .map((x) => "<div>" + esc(x) + "</div>")
-      .join("")
-  );
 }
 function clock() {
   for (const el of document.querySelectorAll("[data-time]"))
@@ -926,6 +831,7 @@ function close() {
   dlg.close();
 }
 function open(type, k) {
+  hidePeek();
   if (k != null) sel = k;
   if (popup !== type) dlg.scrollTop = 0;
   popup = type;
@@ -933,6 +839,9 @@ function open(type, k) {
   if (!dlg.open) dlg.showModal();
 }
 function panel(title, body, lock = false) {
+  const expanded =
+    dlg.dataset.page === popup && dlg.querySelector(".companyStory[open]");
+  dlg.dataset.page = popup;
   let top = dlg.scrollTop;
   html(
     "#dialog",
@@ -943,6 +852,8 @@ function panel(title, body, lock = false) {
       "</div>" +
       body,
   );
+  if (expanded && dlg.querySelector(".companyStory"))
+    dlg.querySelector(".companyStory").open = true;
   dlg.scrollTop = top;
 }
 function visitPrompt() {
@@ -1039,7 +950,10 @@ function marketPanel(p, type, off) {
           (stock ? "" : " · 分红 " + q.dividend) +
           "</small>" +
           (p.orders[key(i)]
-            ? "<small>委托 " + p.orders[key(i)] + " 份</small>"
+            ? '<small class="ordered">' +
+              (p.orders[key(i)] > 0 ? "买" : "卖") +
+              Math.abs(p.orders[key(i)]) +
+              " 份</small>"
             : ""),
         type + ":" + i,
         i === sel ? "chosen" : "",
@@ -1072,12 +986,19 @@ function marketPanel(p, type, off) {
       "</p>" +
       factoryInfo(f, g.round);
   const enabled = !off && p.visit === type;
+  const quota = stock ? null : factoryQuota(g, p);
+  const full = quota?.free === 0;
+  const meter =
+    !stock && enabled
+      ? `<div class="quota"><b>${p.remaining ? "途经" : "停留"} · 已用 ${quota.used}/${quota.limit} 份</b><span>${Array.from({ length: quota.limit }, (_, i) => '<i class="' + (i < quota.used ? "used" : "") + '"></i>').join("")}</span>剩余 ${quota.free} 份（${quota.free * 5}%）</div>`
+      : "";
   const trade = !enabled
     ? "<p class='muted'>仅供查看 · 经过或停在" +
       offices[type] +
       "时可买卖。</p>"
-    : '<div class="trade">' +
-      btn("−", "order:" + (n - 1), "", n <= -own) +
+    : meter +
+      '<div class="trade">' +
+      btn("−", "order:" + (n - 1), "", n <= -own || (full && n <= 0)) +
       "<b>" +
       (!n
         ? "未下单"
@@ -1092,10 +1013,10 @@ function marketPanel(p, type, off) {
         "+",
         "order:" + (n + 1),
         "",
-        n >= free || (n >= 0 && f.price > avail),
+        (full && n >= 0) || n >= free || (n >= 0 && f.price > avail),
       ) +
-      "</div><p class='muted'>加减即下单，调回 0 撤单。卖出扣 5%，轮末同价成交。" +
-      (stock ? "" : "每 7 天按原持股分红。") +
+      "</div><p class='muted'>加减即下单，调回 0 撤单。卖出扣 5%，轮末成交。" +
+      (stock ? "" : "各厂买卖共用额度。") +
       "</p>";
   panel(
     offices[type],
@@ -1111,17 +1032,26 @@ function marketPanel(p, type, off) {
       f.name +
       " · " +
       f.news +
-      "</b><br>" +
-      detail +
-      "持有 " +
+      "</b><div>持有 " +
       own +
       " 份　可购 " +
       free +
       " 份　每份 " +
       money(f.price) +
-      "</div>" +
+      "</div></div>" +
       trade +
-      visitFooter(p, type),
+      (stock
+        ? '<div class="detail">' + detail + "</div>"
+        : '<details class="companyStory"><summary>经营与周报 · ' +
+          (f.weekly
+            ? f.weekly.reason + " " + f.weekly.percent + "%"
+            : "等待首周结算") +
+          "</summary>" +
+          detail +
+          "</details>") +
+      '<div class="visitFooter">' +
+      visitFooter(p, type) +
+      "</div>",
   );
 }
 function bankPanel(p, off) {
@@ -1138,7 +1068,9 @@ function bankPanel(p, off) {
   const enabled = p.visit === "bank" && !off;
   panel(
     "港口银行",
-    "<p>周利率 0.5% · 按日末余额平均计息 · 每周自动复利<br>下一结息日为第 " +
+    "<p>周利率 " +
+      tuning.bankRate * 100 +
+      "% · 按日末余额平均计息 · 每周自动复利<br>下一结息日为第 " +
       (g.round + 6 - ((g.round - 1) % 7)) +
       " 天 · 上周利息 " +
       money(p.interest || 0) +
@@ -1280,16 +1212,19 @@ function refresh() {
         ),
     );
   }
+  if (popup === "portfolio") panel("资产明细", portfolio(g, g.players[sel]));
   if (popup === "news")
-    panel("海湾快讯", '<div class="feed">' + report(true) + "</div>");
+    panel("海湾快讯", '<div class="feed">' + report(g, p, true) + "</div>");
   if (popup === "help")
     panel(
       "玩法指南",
-      "<h3>每天一回合 · 按净资产排名</h3><p>所有人同步行动。每走 18 步领 1,200。停在岔路可选下次方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。</p><h3>买地与收租</h3><p>落脚弹出提示，放弃仍能在准备前从底栏购买。点击购买立即扣底价，" +
+      "<h3>每天一回合 · 按净资产排名</h3><p>所有人同步行动。每走 18 步领 1,200。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换地块信息。</p><h3>买地与收租</h3><p>落脚弹出提示，放弃仍能在准备前从底栏购买。点击购买立即扣底价，" +
         joinSeconds +
         " 秒内有对手报名则暗标 " +
         bidSeconds +
-        " 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>沿道路行走，点击路旁地块查看详情。地皮上的头像代表业主。普通住宅地从空地起收租，最高五级。大型地产临街两格，购买时选定规划，首次升级前没有任何收费或效果。业主再次停在任一格可升级，最高三级，改建需使用改建卡。暂允许负现金。</p><h3>投资与联机</h3><p>经过交易所用存款买卖工厂或股票，每份 5%。工厂每天经营，每 7 天分红和重估，连续亏损存在破产风险。银行按日均存款每周结息 0.5%。东南路口办理银行业务。停在海湾保险必须投保。金融设施不影响同格住宅业务。净资产扣除应还贷款。单人局有三位电脑对手，联机可选倒计时，超时自动掷骰。</p>" +
+        " 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>沿道路行走，点击路旁地块查看详情。地皮上的头像代表业主。普通住宅地从空地起收租，最高五级。大型地产临街两格，购买时选定规划，首次升级前没有任何收费或效果。业主再次停在任一格可升级，最高三级，改建需使用改建卡。暂允许负现金。</p><h3>投资与联机</h3><p>经过交易所用存款买卖工厂或股票，每份 5%。工厂交易所途经限 2 份，停留限 4 份，跨厂买卖合计。工厂每天经营，每 7 天分红和重估，连续亏损存在破产风险。银行按日均存款每周结息 " +
+        tuning.bankRate * 100 +
+        "%。东南路口办理银行业务。停在海湾保险必须投保。金融设施不影响同格住宅业务。净资产扣除应还贷款。单人局有三位电脑对手，联机可选倒计时，超时自动掷骰。</p>" +
         btn(
           `重开单人局 · ${defaultDays} 天 / 无限`,
           "restart",
@@ -1330,7 +1265,7 @@ function refresh() {
     panel(
       "第 " + g.round + " 天 · " + (g.final ? "最终排名" : "阶段排名"),
       "<h3>净资产排名</h3>" +
-        $("#ranks").innerHTML +
+        $("#ranks .list").innerHTML +
         '<div class="detail"><b>我的资产</b><br>' +
         Object.entries(balances(g, p))
           .filter(([, v]) => v !== 0)
@@ -1425,6 +1360,22 @@ function click(e) {
   }
   const [cmd, arg] = (el.dataset.cmd || el.id).split(":"),
     n = Number(arg);
+  hidePeek();
+  if (cmd === "fold") {
+    const folded = $("#" + arg).classList.toggle("folded");
+    el.setAttribute("aria-expanded", String(!folded));
+    return;
+  }
+  if (cmd === "labels" || cmd === "radar") {
+    camera(cmd);
+    return;
+  }
+  if (cmd === "locate") {
+    close();
+    camera("focus", n);
+    return;
+  }
+
   if (cmd === "clearRoad") {
     if (!inMotion()) action("card", cards.sweeper);
     return;
@@ -1531,13 +1482,21 @@ dlg.addEventListener("cancel", (e) => {
     e.preventDefault();
   else popup = "";
 });
+html("#labels", icon("layers") + "<b>地块信息</b>");
+html("#radar", icon("map") + "小地图" + icon("down"));
 html("#help", icon("help") + "玩法");
+$("#city").addEventListener("chooseExit", (e) => action("direction", e.detail));
 $("#city").addEventListener("inspect", (e) => {
   if (player().roll && parcel(player().pos) === e.detail) dismissOffer();
   open("tile", e.detail);
 });
 document.addEventListener("keydown", (e) => {
-  if (!dlg.open && !receipt.open && e.code === "Space") {
+  if (
+    !dlg.open &&
+    !receipt.open &&
+    e.code === "Space" &&
+    !e.target.closest("button,input,select")
+  ) {
     e.preventDefault();
     camera("focus");
   }

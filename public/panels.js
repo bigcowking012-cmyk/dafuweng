@@ -167,6 +167,10 @@ export function factoryInfo(f, day) {
         " · 每份分红 " +
         f.dividend +
         "<br>" +
+        w.reason +
+        " · 派息 " +
+        w.percent +
+        "%<br>" +
         w.headline +
         "</p>"
       : "<p>等待首份周报</p>")

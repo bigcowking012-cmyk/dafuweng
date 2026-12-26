@@ -77,7 +77,8 @@ test("one roll per round, confirmed money is reserved and stale requests are ign
   arrive(g, 0);
   assert(!action(g, 0, "roll"));
   assert(!action(g, 0, "order", 100));
-  assert(action(g, 0, "order", 6));
+  assert(!action(g, 0, "order", 5));
+  assert(action(g, 0, "order", 4));
   assert(!action(g, 0, "transfer", -10000));
   assert(action(g, 0, "ready"));
   assert(!action(g, 0, "order", 0));

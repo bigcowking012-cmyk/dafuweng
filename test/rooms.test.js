@@ -59,7 +59,7 @@ test(
       for (const c of clients) {
         if (round === 1) c.send("direction", { round, n: roads[4].path[1] });
         c.send("roll", { round, n: round === 1 ? 5 : undefined });
-        if (round === 1) c.send("order", { round, n: 4, k: 0 });
+        if (round === 1) c.send("order", { round, n: 2, k: 0 });
       }
       await until(() =>
         clients.every((c) => c.data.g?.players.every((p) => p.roll > 0)),
@@ -69,7 +69,7 @@ test(
         old.ws.terminate();
         await until(() => !host.data.seats[4].online);
         const back = await connect(4, host.data.code, old.data.key);
-        assert.equal(back.data.g.players[4].orders[0], 4);
+        assert.equal(back.data.g.players[4].orders[0], 2);
         assert.equal(host.data.g.players[4].orders, undefined);
       }
       for (
@@ -106,7 +106,7 @@ test(
         }));
       for (const c of clients) assert.deepEqual(state(c), state(host));
       const original = host.data.g.firms.find((f) => f.id === 0);
-      if (original) assert.equal(original.issued, 20);
+      if (original) assert.equal(original.issued, 12);
       else assert(host.data.g.players.every((p) => !p.hold[0]));
       if (round === 300) {
         host.send("extend", { round });

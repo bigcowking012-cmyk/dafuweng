@@ -126,9 +126,9 @@ const shore = [
   [-0.92, -2.85],
   [-1.65, -4.54],
   [-1.28, -6.42],
-  [0.58, -7.1],
-  [2.28, -7.1],
-  ...Array.from({ length: 5 }, (_, j) => [3.25 + 1.05 * j, -7.1]),
+  [0.46, -7.1],
+  [2, -7.1],
+  ...Array.from({ length: 5 }, (_, j) => [3 + j, -7.1]),
 ];
 const west = [
   [-1.15, -0.24],
@@ -276,6 +276,12 @@ for (const [name, office] of [
   tiles.find((t) => t.name === name).office = office;
 // Preserve existing parcel IDs. Extra road positions reference the same parcel,
 // so neither the economy nor an auction can count a large site twice.
+// Append new spaces after the original lots so existing parcel IDs stay stable.
+for (const road of [roads[0], roads[2]]) {
+  const mid = road.path.length / 2;
+  const left = tiles[road.path[mid - 1]];
+  road.path.splice(mid, 0, add(18, left.y, left.d, null, 0, "park"));
+}
 export const boardSize = tiles.length;
 export const parcel = (pos) => tiles[pos].parcel;
 for (const road of roads) {
@@ -391,7 +397,7 @@ export const fee = (t) =>
     : t.sealed
       ? 0
       : Math.round(
-          (t.boom ? 1.5 : 1) * t.price * 0.18 * [1, 1.5, 2, 3, 4, 5][t.lv],
+          (t.boom ? 1.5 : 1) * t.price * 0.24 * [1, 1.5, 2, 3, 4, 5][t.lv],
         );
 export function rent(t, g) {
   if (t.owner === -1) return 0;
@@ -414,7 +420,7 @@ export function upgrade(t) {
   return t.owner >= 0 && !t.sealed && t.lv < (t.big ? 3 : 5);
 }
 export const cost = (t) =>
-  t.big ? [1400, 1400, 2800][t.lv] : 600 + t.lv * 200;
+  t.big ? [2100, 2100, 4200][t.lv] : 900 + t.lv * 300;
 export const canImprove = (g, t) =>
   upgrade(t) && t.changed !== g.round && !g.auctions[t.parcel];
 export function improve(g, t) {

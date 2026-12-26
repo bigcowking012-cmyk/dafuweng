@@ -352,16 +352,68 @@ function wheel(x, y) {
   circle(x, y, 6, red);
   circle(x, y, 3, white);
 }
+// Beach club on the inland edge, outside the playable road strip.
+function promenade(x, y, hue) {
+  circle(x, y, 45, "#8fc563", 13);
+  circle(x, y - 1, 41, "#f3c679", 12);
+  circle(x, y - 2, 38, "#ffe7a1", 10);
+  palm(x - 34, y);
+  tree(x + 33, y + 1);
+  for (const [dx, dy] of [
+    [-17, 1],
+    [12, -5],
+    [24, 7],
+  ]) {
+    const a = x + dx,
+      b = y + dy;
+    circle(a + 3, b, 9, "#cc9860", 3);
+    rect(a, b - 16, 2, 16, brown);
+    for (let i = 0; i < 8; i++) {
+      rect(a - 4 - i, b - 18 + i, 8 + 2 * i, 1, ink);
+      rect(a - 3 - i, b - 18 + i, 6 + 2 * i, 1, hue);
+      rect(
+        a - 1 - Math.floor(i / 3),
+        b - 18 + i,
+        3 + Math.floor(i / 3) * 2,
+        1,
+        white,
+      );
+    }
+    for (let i = -2; i <= 2; i++)
+      circle(a + i * 4, b - 11, 2, i % 2 ? white : hue);
+    rect(a - 7, b + 2, 7, 4, white);
+    rect(a - 6, b + 2, 2, 4, hue);
+  }
+}
 // Pixel coastline plus independent neighbourhoods around the central bay.
 export function islands(c, world, roads, tiles) {
   const scale = 40,
     pad = 6;
   use(c, (world.width + 2 * pad) * scale, (world.height + 2 * pad) * scale);
-  rect(0, 0, c.width, c.height, "#2ab4cf");
+  // Shallow bands and glints are cached with the coastline, never redrawn per pawn.
+  for (let y = 0; y < c.height; y += 4) {
+    for (let x = 0; x < c.width; x += 4) {
+      const wave =
+        Math.sin((x + y) / 130) + Math.cos(y / 54) + Math.sin(x / 96 - y / 128);
+      rect(
+        x,
+        y,
+        4,
+        4,
+        ["#1da0c4", "#1da9ca", "#23b2cc", "#27bace", "#33c6d1", "#47cfd1"][
+          Math.min(5, Math.floor(3 + wave))
+        ],
+      );
+    }
+  }
   for (let i = 0; i < 12000; i++) {
     const x = rng(c.width),
       y = rng(c.height);
     rect(x, y, 2 + rng(10), 1, i % 3 ? "#86e4e2" : "#1aa3c2");
+    if (i % 48 === 0) {
+      rect(x - 2, y, 5, 1, white);
+      rect(x, y - 3, 1, 7, white);
+    }
     if (i % 8 === 0) rect(x + 6, y - 1, 4, 1, "#d7fff6");
   }
   ctx.translate(pad * scale, pad * scale);
@@ -496,6 +548,18 @@ export function islands(c, world, roads, tiles) {
       if (kind === "coast" && i % 3 === 0) palm(x, y);
       else tree(x, y, i % 3 === 0 ? 2 : 1);
     }
+    if (rx > 160) {
+      promenade(0, -ry * 0.61, kind === "old" || kind === "coast" ? red : blue);
+      for (const dir of [-1, 1]) {
+        for (let j = 0; j < 5; j++) {
+          const x = dir * (57 + j * 13),
+            y = -ry * 0.55 + 3 * j + rng(9);
+          circle(x, y, 8, "#7ab654", 3);
+          if (j === 2) palm(x, y);
+          else tree(x, y, j === 1 ? 2 : 1);
+        }
+      }
+    }
     if (kind === "coast" || kind === "old") wheel(rx * 0.25, -36);
     if (kind === "tech" || kind === "coast" || kind === "city") {
       ctx.save();
@@ -530,7 +594,7 @@ export function islands(c, world, roads, tiles) {
     island(x, y, 1.34, 0.81, "palm");
   for (const [x, y] of [
     [6.6, 5.9],
-    [13, 12],
+    [13.6, 11.85],
     [18, 14],
     [24, 16],
     [7, 23.7],

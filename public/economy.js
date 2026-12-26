@@ -93,10 +93,21 @@ export const reserve = (g, p) =>
     (v, [k, f]) => v + Math.max(0, p.orders[k] || 0) * f.price,
     0,
   );
+export function factoryQuota(g, p) {
+  const limit = p.remaining ? 2 : 4;
+  const used = g.firms.reduce(
+    (sum, f) => sum + Math.abs(p.orders[f.id] || 0),
+    0,
+  );
+  return { limit, used, free: limit - used };
+}
 export function order(g, p, k, n) {
   const pair = assets(g).find(([key]) => key === k);
   if (
     !pair ||
+    !Number.isSafeInteger(n) ||
+    (typeof k === "number" &&
+      Math.abs(n) - Math.abs(p.orders[k] || 0) > factoryQuota(g, p).free) ||
     p.visit !== (typeof k === "string" ? "stock" : "market") ||
     n < -(p.hold[k] || 0) ||
     n > 20 - held(g, k)

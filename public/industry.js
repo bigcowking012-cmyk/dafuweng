@@ -14,7 +14,12 @@ export const tuning = {
   priceScale: 4,
   week: 7,
   period: 28,
-  bankRate: 0.005,
+  bankRate: 0.003,
+  payouts: [
+    [0.2, 40, "预留备货款"],
+    [0.8, 70, "常规派息"],
+    [1, 100, "特别派息"],
+  ],
   purchaseDays: 7,
   shortageDays: 14,
   tradeDays: 14,
@@ -188,8 +193,15 @@ export function weekEnd(f, day, log) {
   const avg = mean(f.week);
   const before = f.stage;
   if (tuning.enabled.distress) assess(f, day, avg);
-  f.dividend = f.stage ? 0 : Math.max(0, Math.floor(avg / 20));
+  const eligible = !f.stage && avg > 0;
+  const draw = eligible ? Math.random() : 0;
+  const [, percent, reason] = eligible
+    ? tuning.payouts.find(([upper]) => draw < upper)
+    : [0, 0, f.stage ? "经营危机，暂停分红" : "本周未盈利"];
+  f.dividend = Math.floor((Math.max(0, avg) * percent) / 2000);
   f.weekly = {
+    percent,
+    reason,
     day,
     average: Math.round(avg),
     days: f.week.length,

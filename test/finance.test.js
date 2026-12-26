@@ -25,12 +25,12 @@ test("interest uses end balances, carries fractions and compounds only after pos
   g.round = 7;
   p.bank = 14000;
   interest(g, p);
-  assert.equal(p.bank, 14010);
-  p.daysBalance = 14010 * 6;
+  assert.equal(p.bank, 14006);
+  p.daysBalance = 14006 * 6;
   g.round = 14;
   interest(g, p);
-  assert.equal(p.bank, 14080);
-  assert(Math.abs(p.fraction - 0.05) < 1e-7);
+  assert.equal(p.bank, 14048);
+  assert(Math.abs(p.fraction - 0.018) < 1e-7);
   g.limit = g.round = 20;
   for (const q of g.players) q.roll = 1;
   settle(g);
@@ -59,7 +59,7 @@ test("price anchor is distinct from operating unit, weekly dividend precedes tra
   a.orders[0] = -1;
   b.orders[0] = 1;
   close(g);
-  assert.equal(f.dividend, Math.floor((2400 + f.profit) / 140));
+  assert.equal(f.dividend, Math.floor((2400 + f.profit) / 200));
   assert.equal(a.bank, 12000 + 3 * f.dividend + 1824);
   assert.equal(b.bank, 12000 - 1920);
   assert.equal(f.week.length, 0);
@@ -139,4 +139,59 @@ test("warning, stepwise recovery and final closure cancel pending trades, preser
   assert(replacement.id >= 5);
   assert.equal(p.hold[replacement.id], undefined);
   assert.equal(p.hold[1], 2);
+});
+
+test("one shared visit budget, reductions free capacity and stock orders are independent", () => {
+  const g = make(),
+    [p, q] = g.players;
+  for (const player of [p, q]) {
+    player.visit = "market";
+    player.hold[1] = 4;
+  }
+  p.remaining = 2;
+  q.remaining = 0;
+  assert(order(g, p, 0, 1));
+  assert(order(g, p, 1, -1));
+  assert(!order(g, p, 2, 1));
+  assert(!order(g, p, 1, -2));
+  assert(order(g, p, 1, 0));
+  assert(order(g, p, 0, 2));
+  assert(order(g, q, 1, -3));
+  assert(order(g, q, 0, 1));
+  assert(!order(g, q, 0, 2));
+  assert(order(g, q, 0, 0));
+  assert(order(g, q, 1, -4));
+  p.visit = "stock";
+  p.bank = 100000;
+  assert(order(g, p, "s0", 5));
+});
+test("one payout draw per profitable factory, unchanged quote and no draw during losses", (t) => {
+  let draw = 0,
+    count = 0,
+    price;
+  const g = make();
+  t.mock.method(Math, "random", () => {
+    count++;
+    return draw;
+  });
+  for (const [r, amount] of [
+    [0, 8],
+    [0.2, 14],
+    [0.799, 14],
+    [0.8, 20],
+  ]) {
+    draw = r;
+    const f = structuredClone(g.firms[0]);
+    f.week = Array(7).fill(400);
+    const next = weekEnd(f, 7, []);
+    price ??= next;
+    assert.equal(next, price);
+    assert.equal(f.dividend, amount);
+    assert.equal(f.weekly.percent, amount * 5);
+  }
+  const f = g.firms[0];
+  f.week = [-100];
+  weekEnd(f, 7, []);
+  assert.equal(f.dividend, 0);
+  assert.equal(count, 4);
 });
