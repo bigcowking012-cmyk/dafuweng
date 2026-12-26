@@ -1,4 +1,14 @@
 import {
+  canImprove,
+  improve,
+  resolveRent,
+  policyPrices,
+  salePrice,
+} from "./city.js";
+import { cards, take, give, discount } from "./deck.js";
+import { move, useCard, resolveCards } from "./actions.js";
+import { interest } from "./industry.js";
+import {
   assets,
   order,
   goods,
@@ -23,7 +33,6 @@ import {
   record,
   businesses,
   cost,
-  upgrade,
 } from "./city.js";
 export const defaultDays = 300,
   extensionDays = 50;
@@ -42,7 +51,7 @@ export function balances(g, p) {
     0,
   );
   const pending = g.auctions[parcel(p.pos)]?.members.includes(p.id)
-    ? g.board[parcel(p.pos)].price
+    ? salePrice(g, g.board[parcel(p.pos)])
     : 0;
   return {
     现金: p.cash,
@@ -92,9 +101,15 @@ export function game(names, limit = defaultDays) {
     players,
     stocks: stocks(),
     boxes: [],
+    traps: {},
+    deferred: [],
+    imports: [],
+    vacant: {},
+    announcements: [],
     insurance: { premiums: 0, claims: 0 },
     board: tiles.slice(0, boardSize).map((t) => ({ ...t })),
     streets: streets.map((s) => ({ ...s })),
+    nextFirm: goods.length,
     firms: goods.map((_, k) => factory(k)),
     auctions: {},
     paymentId: 0,
@@ -113,6 +128,7 @@ export function game(names, limit = defaultDays) {
 }
 export function nextDay(g) {
   g.round++;
+  policyPrices(g);
   refill(g);
 }
 export function extend(g, round) {
@@ -125,24 +141,37 @@ export function extend(g, round) {
 export function locked(g, p) {
   const a = g.auctions[parcel(p.pos)];
   return a?.offers[p.id] != null
-    ? a.offers[p.id] - g.board[parcel(p.pos)].price
+    ? a.offers[p.id] - salePrice(g, g.board[parcel(p.pos)])
     : 0;
 }
 function commitSale(g, i, a) {
   const t = g.board[i],
-    best = Math.max(...a.members.map((id) => a.offers[id] ?? t.price));
-  const tied = a.members.filter((id) => (a.offers[id] ?? t.price) === best);
+    best = Math.max(...a.members.map((id) => a.offers[id] ?? a.price));
+  const tied = a.members.filter((id) => (a.offers[id] ?? a.price) === best);
   const winner = g.players[tied[random(tied.length)]];
   t.owner = winner.id;
   t.lv = 0;
+  t.acquired = g.round;
+  t.changed = g.round;
+  for (const id of a.subsidies) {
+    const q = g.players[id];
+    if (q === winner) {
+      const back = Math.min(best, Math.max(1000, Math.floor(best / 2)));
+      q.cash += back;
+      record(g, q, "购地补贴 +" + back);
+    } else {
+      give(q, cards.buy_coupon);
+      record(g, q, "落标退回购地补贴卡");
+    }
+  }
   t.kind = t.big ? a.kinds[winner.id] : -1;
   winner.managed = true;
-  winner.cash -= best - t.price;
+  winner.cash -= best - a.price;
   for (const id of a.members)
     if (id !== winner.id) {
       const loser = g.players[id];
-      loser.cash += t.price;
-      record(g, loser, "落标 · 退回 " + t.price);
+      loser.cash += a.price;
+      record(g, loser, "落标 · 退回 " + a.price);
     }
   record(
     g,
@@ -161,12 +190,20 @@ function commitSale(g, i, a) {
         winner: winner.name,
         won: winner.id === id,
         price: best,
-        base: t.price,
+        base: a.price,
       });
     }
   delete g.auctions[i];
 }
 export function expire(g, now = Date.now()) {
+  for (const p of g.players) {
+    if (p.rentDue?.end <= now) resolveRent(g, p, false);
+    if (p.navEnd <= now && p.visit === "navigate") {
+      delete p.navEnd;
+      p.nav = false;
+      advance(g, p, now);
+    }
+  }
   const done = g.players.every((p) => p.ready && !p.remaining);
   for (const [i, a] of Object.entries(g.auctions)) {
     if (a.phase === "join" && (done || now >= a.end)) {
@@ -179,7 +216,8 @@ export function expire(g, now = Date.now()) {
       for (const id of a.members) {
         const p = g.players[id];
         if (p.auto)
-          a.offers[id] = g.board[i].price + Math.min(random(6) * 100, p.cash);
+          a.offers[id] =
+            a.price + Math.min(random(6) * 100, Math.max(0, p.cash));
       }
     }
     if (
@@ -213,12 +251,17 @@ export function upgradeOpen(g, p) {
     !p.ready &&
     !p.managed &&
     t.owner === p.id &&
-    upgrade(t)
+    t.acquired !== g.round &&
+    !(t.big && !t.lv && p.moveId === "stay") &&
+    canImprove(g, t)
   );
 }
 export function act(g, p, a, now = Date.now()) {
   if (!p || g.over || a.round !== g.round) return false;
   const { op, n, k } = a;
+  const coupon = n === 1 && (op === "buy" || op === "build");
+  const cardId = op === "buy" ? "buy_coupon" : "building_coupon";
+  if (coupon && (p.active || !p.cards[cards[cardId]])) return false;
   const t = g.board[parcel(p.pos)],
     sale = g.auctions[parcel(p.pos)];
   if (op === "bid") {
@@ -229,16 +272,41 @@ export function act(g, p, a, now = Date.now()) {
       !sale.members.includes(p.id) ||
       sale.offers[p.id] != null ||
       !Number.isSafeInteger(n) ||
-      n < t.price ||
-      n > t.price + p.cash
+      n < salePrice(g, t) ||
+      n > salePrice(g, t) + p.cash
     )
       return false;
     sale.offers[p.id] = n;
     return true;
   }
   if (p.ready) return false;
-  if (op === "resume" && p.remaining && n === p.pos) {
+  if (p.rentDue)
+    return (
+      op === "rent" &&
+      now < p.rentDue.end &&
+      (n === 1 || n === 0) &&
+      resolveRent(g, p, n === 1)
+    );
+  if (op === "card") return useCard(g, p, n, k);
+  if (p.visit === "navigate") {
+    if (
+      op !== "navigate" ||
+      now >= p.navEnd ||
+      !exits(p).includes(n) ||
+      k !== p.pos
+    )
+      return false;
+    p.direction = n;
+    p.nav = false;
+    delete p.navEnd;
     advance(g, p, now);
+    return true;
+  }
+  if (op === "resume" && p.remaining && n === p.pos) {
+    if (p.nav && exits(p).length > 1) {
+      p.visit = "navigate";
+      p.navEnd = now + 10000;
+    } else advance(g, p, now);
     return true;
   }
   if (op === "insure") return insure(g, p);
@@ -248,47 +316,50 @@ export function act(g, p, a, now = Date.now()) {
     if (op === "buy" && !purchaseOpen(g, p, now)) return false;
     if (op === "build" && (!upgradeOpen(g, p) || k != null)) return false;
     insure(g, p);
-    if (op !== "ready" && p.cash < (op === "buy" ? t.price : cost(t)))
+    if (
+      op !== "ready" &&
+      p.cash <
+        (op === "buy" ? salePrice(g, t) : coupon ? discount(cost(t)) : cost(t))
+    )
       return true;
   }
   if (op === "direction" && exits(p).length > 1 && exits(p).includes(n)) {
     p.direction = n;
     return true;
   }
-  if (op === "roll" && !p.roll) {
-    if (
-      n != null &&
-      (!Number.isInteger(n) || n < 1 || n > 7 || !p.cards[n === 7 ? 1 : 0])
-    )
-      return false;
-    if (n != null) p.cards[n === 7 ? 1 : 0]--;
-    p.controlled = n != null && n !== 7;
-    p.dice = n === 7 ? [1 + random(6), 1 + random(6)] : [n ?? 1 + random(6)];
-    p.boost = n == null ? p.bonus : 0;
-    p.roll = p.dice.reduce((sum, x) => sum + x, p.boost);
-    if (n == null) p.bonus = 0;
-    p.rolledAt = now;
-    p.remaining = p.roll;
-    advance(g, p, now);
-  } else if (op === "ready" && p.roll) {
+  if (op === "roll")
+    return move(g, p, n, typeof k === "string" ? k : null, now);
+  if (op === "ready" && p.roll) {
     p.ready = true;
     p.visit = null;
-  } else if (op === "buy" && purchaseOpen(g, p, now) && p.cash >= t.price) {
+  } else if (
+    op === "buy" &&
+    purchaseOpen(g, p, now) &&
+    p.cash >= salePrice(g, t)
+  ) {
     if (t.big && (!Number.isInteger(k) || !businesses[k])) return false;
     const auction = (g.auctions[parcel(p.pos)] ??= {
       phase: "join",
+      price: t.price,
+      subsidies: [],
       end: now + joinSeconds * 1000,
       members: [],
       offers: {},
       kinds: {},
     });
+    if (coupon) {
+      take(p, cardId);
+      p.active = true;
+      record(g, p, "预留购地补贴卡");
+      auction.subsidies.push(p.id);
+    }
     auction.members.push(p.id);
     auction.kinds[p.id] = k;
-    p.cash -= t.price;
+    p.cash -= salePrice(g, t);
     p.managed = true;
-    record(g, p, "认购 " + t.name + " · 已扣 " + t.price);
+    record(g, p, "认购 " + t.name + " · 已扣 " + salePrice(g, t));
   } else if (op === "build" && k == null && upgradeOpen(g, p)) {
-    const amount = cost(t);
+    const amount = coupon ? discount(cost(t)) : cost(t);
     if (p.cash < amount) return false;
     const news = t.big
       ? !t.lv
@@ -303,7 +374,12 @@ export function act(g, p, a, now = Date.now()) {
         : null
       : t.name + "装修新居，带动" + goods[g.streets[t.street].type] + "消费";
     if (news) g.live.unshift(news);
-    t.lv++;
+    if (coupon) {
+      take(p, cardId);
+      p.active = true;
+      record(g, p, "使用建设券");
+    }
+    improve(g, t);
     p.cash -= amount;
     p.managed = true;
     record(g, p, t.name + " 升至 " + t.lv + " 级 −" + amount);
@@ -323,7 +399,10 @@ export function act(g, p, a, now = Date.now()) {
 }
 export function autoFinish(g, p, now = Date.now()) {
   if (!p.roll) act(g, p, { op: "roll", round: g.round }, now);
+  if (p.visit === "navigate") p.nav = false;
   if (p.remaining) advance(g, p, now, true);
+  resolveRent(g, p, false);
+  delete p.navEnd;
   insure(g, p);
   p.visit = null;
 }
@@ -332,17 +411,22 @@ export function bot(g, p, now = Date.now()) {
   const play = (op, n, k) => act(g, p, { round: g.round, op, n, k }, now);
   const start = p.pos,
     route = [];
-  play("roll");
+  if (p.cards[cards.insurance] && p.cover < g.round)
+    play("card", cards.insurance);
+  if (p.cards[cards.double_dice] && p.turtle !== g.round) play("roll", 7);
+  else play("roll");
   do {
     route.push(...p.route);
     if (p.visit === "bank" && p.cash < 6000)
       play("transfer", -Math.min(3000, p.bank - reserve(g, p)));
-    if (p.visit === "market")
-      play("order", 1 + random(2), random(g.firms.length));
+    if (p.visit === "market" && g.firms.length)
+      play("order", 1 + random(2), g.firms[random(g.firms.length)].id);
     if (p.visit === "stock") play("order", 1, "s" + random(2));
     if (!p.remaining) break;
-    play("resume", p.pos);
+    if (p.visit === "navigate") play("navigate", exits(p)[0], p.pos);
+    else play("resume", p.pos);
   } while (true);
+  if (p.rentDue) play("rent", Number(p.rentDue.amount >= 500));
   p.route = route;
   p.segmentStart = start;
   const t = g.board[parcel(p.pos)];
@@ -355,16 +439,28 @@ export function view(g, id) {
   for (const [i, a] of Object.entries(g.auctions))
     auctions[i] = {
       phase: a.phase,
+      price: a.price,
       end: a.end,
       members: a.members,
       offers: a.offers[id] == null ? {} : { [id]: a.offers[id] },
     };
   return {
     ...g,
+    deferred: undefined,
     auctions,
     players: g.players.map((p, i) => {
       if (i === id) return p;
-      const { orders, basis, notes, direction, report, receipts, ...shown } = p;
+      const {
+        cards,
+        warnings,
+        orders,
+        basis,
+        notes,
+        direction,
+        report,
+        receipts,
+        ...shown
+      } = p;
       return shown;
     }),
   };
@@ -386,7 +482,7 @@ export function settle(g) {
     if (t.price) {
       const s = g.streets[t.street],
         base = streets[t.street];
-      t.price =
+      t.normal =
         Math.round(
           (t.base *
             (1 +
@@ -394,8 +490,14 @@ export function settle(g) {
               0.4 * (s.ec / base.ec - 1))) /
             10,
         ) * 10;
+      t.price = t.normal;
     }
+  policyPrices(g);
+  for (const p of ps) p.warnings = [];
   economy(g, log, notes);
+  for (const p of ps) p.orders = {};
+  resolveCards(g, log);
+  for (const p of ps) interest(g, p);
   for (const p of ps) {
     p.report = notes[p.id];
     p.delta = worth(g, p) - p.opening;
@@ -408,8 +510,6 @@ export function settle(g) {
     p.dice = [];
     p.controlled = false;
     p.boost = 0;
-    p.orders = {};
-
     p.ready = false;
   }
   g.log = [

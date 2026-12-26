@@ -1028,3 +1028,87 @@ hr {
 #dialog .trade b {
   text-align: center;
 }
+.item {
+  border: 2px solid #dfd5c1;
+  border-left: 6px solid var(--tier);
+  border-radius: 12px;
+  background: #fffcf3;
+  padding: 14px;
+  margin: 12px 0;
+}
+.tier0 {
+  --tier: #197768;
+}
+.tier1 {
+  --tier: #3657aa;
+}
+.tier2 {
+  --tier: #a54a23;
+}
+.item header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--tier);
+  position: static;
+  padding: 0;
+  width: auto;
+  height: auto;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+.item p,
+.bagline {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 8px 0;
+  color: #5b544a;
+}
+.item i {
+  font-style: normal;
+}
+.faces {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+summary {
+  cursor: pointer;
+  font-weight: bold;
+  padding: 10px;
+}
+#bulletin {
+  inset: 18% 0 auto;
+  margin: 0 auto;
+  width: min(400px, 90vw);
+  pointer-events: none;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  padding: 17px 22px;
+  text-align: center;
+  box-shadow: 0 6px var(--ink);
+  color: var(--ink);
+  line-height: 1.6;
+}
+#bulletin b {
+  display: block;
+  font-size: 21px;
+}
+.tone0 {
+  background: #ffdf84;
+}
+.tone1 {
+  background: #ffbcb1;
+}
+.tone2 {
+  background: #e1eceb;
+}
+.industry {
+  border-top: 1px dashed #63ab95;
+  padding-top: 6px;
+}
+#controls div {
+  flex-wrap: wrap;
+  gap: 5px;
+}

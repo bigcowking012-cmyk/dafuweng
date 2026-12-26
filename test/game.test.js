@@ -73,11 +73,11 @@ test("redeem with 5% fee, recycle first, no dilution or repeat expansion", () =>
 });
 test("one roll per round, confirmed money is reserved and stale requests are ignored", () => {
   const g = crowd();
-  assert(!action(g, 0, "order", 8));
+  assert(!action(g, 0, "order", 6));
   arrive(g, 0);
   assert(!action(g, 0, "roll"));
   assert(!action(g, 0, "order", 100));
-  assert(action(g, 0, "order", 8));
+  assert(action(g, 0, "order", 6));
   assert(!action(g, 0, "transfer", -10000));
   assert(action(g, 0, "ready"));
   assert(!action(g, 0, "order", 0));
@@ -90,8 +90,8 @@ test("300 rounds with 6 players including timeout, assets finite, no extra settl
     g.players.slice(1).forEach((p) => bot(g, p));
     expire(g, Date.now() + 30000);
     settle(g);
-    for (const [k, f] of g.firms.entries())
-      assert(held(g, k) <= f.issued && f.issued <= 20);
+    for (const f of g.firms)
+      assert(held(g, f.id) <= f.issued && f.issued <= 20);
     for (const p of g.players) assert(Number.isFinite(worth(g, p)));
   }
   assert.equal(g.round, 300);

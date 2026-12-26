@@ -2,6 +2,7 @@ import { colors, islands, sprite } from "./art.js";
 import {
   tiles,
   parcel,
+  visibleOwner,
   roads,
   roadPoint,
   world,
@@ -61,12 +62,11 @@ function showDice(p) {
     );
   };
   const label =
-    p.dice.length === 2
-      ? p.dice.join(" + ") + " = " + p.roll
-      : (p.controlled ? "遥控骰 " : "") +
-        (p.boost ? p.dice[0] + " + " + p.boost + " = " : "") +
-        p.roll +
-        " 点";
+    (p.controlled ? "遥控骰 " : "") +
+    p.dice.join(" + ") +
+    (p.boost ? (p.boost > 0 ? " + " : " − ") + Math.abs(p.boost) : "") +
+    (p.dice.length > 1 || p.boost ? " = " + p.roll : "") +
+    " 点";
   dice.innerHTML =
     '<div class="cups">' +
     p.dice.map(cube).join("") +
@@ -173,8 +173,9 @@ function drawLot(c, t, size, sale, lit) {
   const wide = t.big,
     x = t.plot.w * 50,
     y = t.plot.h * 50;
-  const own = t.owner >= 0;
-  const trim = own ? colors[t.owner] : wide ? "#ffa830" : tints[t.d];
+  const owner = visibleOwner(g, t),
+    own = owner >= 0;
+  const trim = own ? colors[owner] : wide ? "#ffa830" : tints[t.d];
   const vacant = t.lv === 0;
   c.save();
   c.scale(size / 100, size / 100);
@@ -217,7 +218,7 @@ function drawLot(c, t, size, sale, lit) {
     box(c, -d / 2 - 3, cy - d / 2 - 3, d + 6, d + 6, 9, trim, ink, 3);
     box(c, -d / 2, cy - d / 2, d, d, 7, trim, "white", 2);
     c.drawImage(
-      art("pet" + t.owner),
+      art("pet" + owner),
       -d * 0.46,
       cy - d * 0.46,
       d * 0.92,
@@ -248,7 +249,7 @@ function drawLot(c, t, size, sale, lit) {
       w * 0.73,
     );
     box(c, -x + 1, -y + 1, 28, 28, 8, trim, ink, 2);
-    c.drawImage(art("pet" + t.owner), -x + 3, -y + 3, 24, 24);
+    c.drawImage(art("pet" + owner), -x + 3, -y + 3, 24, 24);
     if (detail) {
       box(c, x - 24, -y + 1, 23, 21, 5, ink);
       text(c, t.lv, x - 13, -y + 12, 15, "white");
@@ -256,11 +257,19 @@ function drawLot(c, t, size, sale, lit) {
   }
   if (detail) {
     const label = wide && !vacant ? businesses[t.kind][0] : t.name;
-    const line = own
-      ? wide && vacant
-        ? "地皮 · 免收"
-        : (wide ? "费" : "租") + rent(t, g)
-      : "¥" + t.price;
+    const line = sale
+      ? sale.phase === "join"
+        ? "竞购中"
+        : "暗标中"
+      : t.sealed
+        ? "查封"
+        : t.boom
+          ? "租金 +50%"
+          : own
+            ? wide && vacant
+              ? "地皮 · 免收"
+              : (wide ? "费" : "租") + rent(t, g)
+            : "¥" + t.price;
     const band = wide ? 48 : 36;
     box(c, -x + 3, y - band - 5, x * 2 - 6, band, 4, "#fff9e3");
     text(
@@ -417,7 +426,11 @@ function draw() {
     c.stroke();
     c.lineWidth = 0.13 * unit;
     c.strokeStyle =
-      t.owner >= 0 ? colors[t.owner] : t.big ? "#e69726" : tints[t.d];
+      visibleOwner(g, t) >= 0
+        ? colors[visibleOwner(g, t)]
+        : t.big
+          ? "#e69726"
+          : tints[t.d];
     c.stroke();
   }
   track(c, X, Y, unit);
@@ -453,7 +466,7 @@ function draw() {
     start: "#ffc952",
     park: "#cef19c",
     plaza: "#bcf1f3",
-    gift: "#ffd692",
+    fate: "#ffe2fc",
 
     bank: "#b2e6f7",
   };
@@ -482,7 +495,11 @@ function draw() {
       here = !inMotion() && me.pos === i;
     const lit = hover === point.parcel || here || me.direction === i;
     const trim =
-      t.owner >= 0 ? colors[t.owner] : t.big ? "#e69726" : tints[t.d];
+      visibleOwner(g, t) >= 0
+        ? colors[visibleOwner(g, t)]
+        : t.big
+          ? "#e69726"
+          : tints[t.d];
     c.save();
     c.translate(x, y);
     c.scale(unit / 100, unit / 100);
@@ -512,8 +529,8 @@ function draw() {
           c,
           t.office
             ? "银行"
-            : t.base === "gift"
-              ? "奖池"
+            : t.base === "fate"
+              ? "命运"
               : t.base === "park"
                 ? "公园"
                 : t.name,
@@ -533,6 +550,20 @@ function draw() {
       const y = t.plot.y > point.y ? -16 : 16;
       box(c, -41, y - 19, 82, 38, 12, mark, "#fffbdf", 3);
       text(c, label, 0, y, 21, "white");
+    }
+    if (g.traps[i]) {
+      box(
+        c,
+        10,
+        -45,
+        44,
+        36,
+        8,
+        g.traps[i] === "mine" ? "#c73e35" : "#ed982c",
+        ink,
+        3,
+      );
+      text(c, g.traps[i] === "mine" ? "雷" : "挡", 32, -27, 23, "white");
     }
     if (g.boxes.includes(i)) {
       c.save();
@@ -595,7 +626,12 @@ function draw() {
   if (highlight?.price && !overview && !drag && map.clientWidth > 580) {
     const a = highlight,
       st = g.streets[a.street];
-    const owner = a.owner >= 0 ? g.players[a.owner].name : "待售";
+    const owner =
+      a.owner >= 0
+        ? g.players[a.owner].name
+        : g.auctions[a.parcel]
+          ? g.players[visibleOwner(g, a)].name + " · 竞购中"
+          : "待售";
     const title = a.name + " · " + owner + "  ¥" + a.price;
     const sub = a.big
       ? a.kind < 0
@@ -638,7 +674,11 @@ function draw() {
   for (const t of g.board) {
     const size = t.big ? 5 : Math.max(2, mw / width);
     m.fillStyle =
-      t.owner >= 0 ? colors[t.owner] : t.big ? "#ffb426" : "#fff1cc";
+      visibleOwner(g, t) >= 0
+        ? colors[visibleOwner(g, t)]
+        : t.big
+          ? "#ffb426"
+          : "#fff1cc";
     m.fillRect(
       mx(t.plot?.x ?? t.x) - size / 2,
       my(t.plot?.y ?? t.y) - size / 2,

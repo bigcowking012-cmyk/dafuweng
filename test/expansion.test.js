@@ -52,7 +52,7 @@ test("leisure road is reversible, with alternating rests and a single two-fronta
   for (const start of [1, 9])
     assert.deepEqual(
       path.slice(start, start + 6).map((i) => tiles[i].base),
-      ["blank", "park", "blank", "gift", "blank", "park"],
+      ["blank", "park", "blank", "fate", "blank", "park"],
     );
   assert.equal(parcel(path[7]), parcel(path[8]));
   assert(tiles[parcel(path[8])].big);
@@ -134,7 +134,7 @@ test("exchange pauses only the visitor, cannot bill residential rent until landi
   assert(!send(g, 0, "buy"));
   assert(!send(g, 0, "order", 1, "s0"));
   assert(send(g, 0, "order", 2, 0));
-  assert.equal(reserve(g, p), 960);
+  assert.equal(reserve(g, p), 3840);
   assert(send(g, 1, "roll", 1));
   assert(send(g, 0, "resume", path[2]));
   assert(!send(g, 0, "resume", path[2]));
@@ -144,7 +144,7 @@ test("exchange pauses only the visitor, cannot bill residential rent until landi
   assert(!send(g, 0, "order", 0, 0));
   assert(purchaseOpen(g, p));
   settle(g);
-  assert.equal(p.bank, 11040);
+  assert.equal(p.bank, 8160);
   assert.equal(capacity(g.firms[0]), 98);
 });
 test("bank at a junction: transfers while passing, loan only when stopped and debt counted once", () => {
@@ -231,7 +231,7 @@ test("same economy snapshot produces identical capacity with or without trading"
   for (let day = 1; day <= 18; day++) {
     for (const state of [g, h]) {
       approach(state, "market");
-      if (state === g) send(state, 0, "order", day % 2 ? 10 : -10, 0);
+      if (state === g) send(state, 0, "order", day % 2 ? 4 : -4, 0);
       settle(state);
     }
     assert.deepEqual(g.firms.map(capacity), h.firms.map(capacity));

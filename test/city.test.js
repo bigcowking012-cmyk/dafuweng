@@ -346,7 +346,7 @@ test("both frontages share one sale, receipt, inactive vacant site, upgrade and 
   assert.equal(a.cash, before);
   assert(!send(g, 0, "build", 0, 1));
   assert(send(g, 0, "build"));
-  assert.equal(a.cash, before - 700);
+  assert.equal(a.cash, before - 1400);
   assert.equal(t.lv, 1);
   assert(!send(g, 0, "build"));
   for (const pos of [mall, b.pos]) {
@@ -403,9 +403,10 @@ test("payments are actual transfers, one event per landing after street aggregat
   assert.equal(g.payments.length, 1);
   assert.equal(g.payments[0].amount, full);
   g.board[b].owner = owner.id;
+  g.board[b].lv = 5;
   other.cards[2] = 1;
   send(g, other.id, "roll", 1);
-  const reduced = Math.floor((full + Math.round(fee(g.board[b]) / 2)) / 2);
+  const reduced = full + Math.round(fee(g.board[b]) / 2) - 500;
   assert.deepEqual(
     g.payments.map(({ id, payer, owner, amount }) => [
       id,

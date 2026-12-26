@@ -1,3 +1,17 @@
+import {
+  capacity,
+  clamp,
+  ratio as demandRatio,
+  tuning,
+  construction,
+  commerce,
+  inputs,
+  growth,
+  weekEnd,
+  stages,
+  liquidate,
+} from "./industry.js";
+export { capacity };
 import { random } from "./city.js";
 
 export const goods = ["食品", "家具", "服装", "农产", "木材"];
@@ -24,18 +38,26 @@ const profiles = [
     ["松涛林场", "机械采伐队刚刚进驻西山。", "稳健"],
   ],
 ];
-export const capacity = (f) => Math.round(f.scale);
-const clamp = (x, min, max) => Math.max(min, Math.min(x, max));
 export function factory(type, n = 1, existing = []) {
   const list = profiles[type].filter(
     ([name]) => !existing.some((f) => f.name === name),
   );
   const [name, bio, trait] = list[random(list.length)];
   const size = n === 1 ? 1 : 0.45;
-  const base = Math.round([480, 580, 520, 390, 410][type] * size);
+  const unit = Math.round([480, 580, 520, 390, 410][type] * size);
+  const base = unit * tuning.priceScale;
   const initial = Math.round([98, 85, 100, 105, 78][type] * size);
   return {
     type,
+    id: type,
+    unit,
+    baseline: initial,
+    pressure: [],
+    week: [],
+    returns: [],
+    stage: 0,
+    losses: 0,
+    dividend: 0,
     name,
     bio,
     trait,
@@ -61,7 +83,7 @@ export const stocks = () =>
     news: "挂牌上市",
   }));
 export const assets = (g) => [
-  ...g.firms.map((f, i) => [i, f]),
+  ...g.firms.map((f) => [f.id, f]),
   ...g.stocks.map((f, i) => ["s" + i, f]),
 ];
 export const held = (g, k) =>
@@ -95,6 +117,8 @@ export function market(g) {
   }
   for (const t of g.board)
     if (t.price) {
+      if (t.big && !t.lv) continue;
+      if (tuning.enabled.construction) construction(g, t, demand);
       const product =
         t.big && t.lv > 0
           ? [0, 2, 1, 1, 0, 0, 2, 1, 0, 2][t.kind]
@@ -107,7 +131,14 @@ export function market(g) {
     if (f.type === 1) demand[4] += q * 0.74;
     if (f.type === 0 || f.type === 2) demand[3] += q * 0.48;
   }
-  return supply.map((s, i) => ({ s, d: Math.round(demand[i]) }));
+  return supply.map((s, i) => {
+    const e = g.imports[i];
+    const active = e && g.round <= e.until && g.round >= e.start;
+    return {
+      s: s + (active ? e.s : 0),
+      d: Math.round(demand[i]) + (active ? e.d : 0),
+    };
+  });
 }
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -152,88 +183,134 @@ export function trade(g, k, notes) {
         f.name + " 成交 " + bought[p.id] + "/" + p.orders[k] + " 份",
       );
 }
-// Use one snapshot for all producers. The next capacity never depends on subscriptions.
-function operate(g, f, { s, d }, log) {
-  const ratio = clamp(d / s, 0, 1.65);
-  const size = capacity(f) / f.initial;
-  const swing = f.trait === "网红" ? 0.025 : 0.013;
+function businessEvent(g, f) {
+  if (!tuning.enabled.events) return { news: "", impact: 0 };
   let news = "",
     impact = 0;
   if (f.story) {
     const hit = random(2);
     news = f.story + (hit ? "卖断了货，临时加单！" : "遇冷，首批只好打折。");
-    impact = hit ? 0.018 : -0.018;
+    impact = hit ? tuning.launchImpact : -tuning.launchImpact;
     f.story = "";
-  } else if (random(18) === 0) {
+  } else if (random(tuning.launchOdds) === 0) {
     f.story = ["海盐点心", "折叠书桌", "船票印花衫", "新品种草莓", "再生板材"][
       f.type
     ];
     news = "发布新品「" + f.story + "」，首批试销开始。";
   }
+  if (g.round % tuning.week === 1) {
+    if (f.incident && Math.random() < tuning.recovery) {
+      f.incident = false;
+      news += " 重组成功，生产线恢复。";
+    } else if (!f.incident && Math.random() < tuning.accidentRate) {
+      f.incident = true;
+      news += " 设备故障，维修成本上升。";
+    }
+  }
+  return { news, impact: impact - (f.incident ? tuning.repairCost : 0) };
+}
+// Use one snapshot for all producers. The next capacity never depends on subscriptions.
+function operate(g, f, m, log) {
+  const ratio = demandRatio(m[f.type]);
+  const size = capacity(f) / f.initial;
+  const swing = f.trait === "网红" ? tuning.swing.viral : tuning.swing.normal;
+  let { news, impact } = businessEvent(g, f);
+  if (news) f.headline = news;
+  f.inputCost = tuning.enabled.materials ? inputs(f, m) : 0;
   const rate =
-    0.034 + (ratio - 1) * 0.036 + (Math.random() * 2 - 1) * swing + impact;
-  f.profit = Math.round(20 * f.base * Math.pow(size, 0.65) * rate);
-  f.history.push(
-    ratio > 1.08 && rate > 0.029 ? 1 : ratio < 0.89 && rate < 0.029 ? -1 : 0,
-  );
-  if (f.history.length > 3) f.history.shift();
-  const score = f.history.reduce((a, b) => a + b, 0);
-  const old = capacity(f);
-  const step =
-    f.history.length === 3 && Math.abs(score) >= 2
-      ? Math.sign(score) * 0.03
-      : 0;
-  f.scale = clamp(f.scale * (1 + step), f.initial * 0.4, f.initial * 3);
-  f.trend = capacity(f) - old;
+    tuning.baseRate +
+    (ratio - 1) * (ratio < 1 ? tuning.surplusSlope : tuning.deficitSlope) +
+    (Math.random() * 2 - 1) * swing +
+    impact -
+    f.inputCost;
+  f.profit = Math.round(20 * f.unit * Math.pow(size, 0.65) * rate);
+  f.week.push(f.profit);
+  f.returns.push(f.profit / (20 * f.unit * size));
+  if (f.returns.length > tuning.week * 3) f.returns.shift();
+  growth(f, ratio, rate);
   if (f.trend) news += (f.trend > 0 ? " 扩产至 " : " 减产至 ") + capacity(f);
   f.news =
     news.trim() ||
-    (rate <= 0
-      ? "亏损，暂停分红"
-      : ratio > 1.08
-        ? "订单旺盛"
-        : ratio < 0.89
-          ? "库存积压"
-          : "产销平稳");
+    (f.incident
+      ? "设备检修中"
+      : rate <= 0
+        ? "当日亏损"
+        : ratio > 1.08
+          ? "订单旺盛"
+          : ratio < 0.89
+            ? "库存积压"
+            : "产销平稳");
   if (news) log.unshift(f.name + " · " + f.news);
-  return Math.max(0, Math.floor(f.profit / 20));
+}
+function newEntrants(g, m, log) {
+  for (const [i, { s, d }] of m.entries()) {
+    const peers = g.firms.filter((f) => f.type === i);
+    if (!peers.length) {
+      if (g.round - g.vacant[i] < tuning.period || !d) continue;
+    } else if (
+      g.round % 3 ||
+      peers.length > 1 ||
+      d <= s * 1.16 ||
+      peers[0].scale < peers[0].initial * 1.06 ||
+      peers[0].trend <= 0 ||
+      !random(2)
+    )
+      continue;
+    const f = factory(i, peers.length + 1, g.firms);
+    f.id = g.nextFirm++;
+    g.firms.push(f);
+    delete g.vacant[i];
+    log.unshift(goods[i] + "出现商机，" + f.name + "宣布投产。");
+    break;
+  }
 }
 export function economy(g, log, notes) {
   const m = market(g);
-  for (const [k, f] of g.firms.entries()) {
-    const per = operate(g, f, m[f.type], log);
-    for (const p of g.players)
-      if (p.hold[k] && per) {
-        const div = per * p.hold[k];
-        p.bank += div;
-        notes[p.id].push(f.name + " 分红 +" + div);
-      }
-    trade(g, k, notes);
-    const target =
-      f.base *
-      Math.pow(capacity(f) / f.initial, 0.65) *
-      clamp(0.75 + (per / f.price) * 6, 0.65, 1.4);
-    f.price = Math.max(1, Math.round(0.75 * f.price + 0.25 * target));
-  }
-  if (g.round % 3 === 0) {
-    const type = m.findIndex(
-      ({ s, d }, i) =>
-        d > s * 1.16 &&
-        g.firms.filter((f) => f.type === i).length === 1 &&
-        g.firms[i].scale >= g.firms[i].initial * 1.06 &&
-        g.firms[i].trend > 0,
-    );
-    if (type >= 0 && random(2)) {
-      const f = factory(type, 2, g.firms);
-      g.firms.push(f);
-      log.unshift(goods[type] + "持续短缺，" + f.name + "宣布投产。");
+  if (tuning.enabled.commerce) commerce(g, m, goods, log);
+  for (const f of g.firms) {
+    const k = f.id;
+    operate(g, f, m, log);
+    const weekly = g.round % tuning.week === 0;
+    const next = weekly ? weekEnd(f, g.round, log) : f.price;
+    if (f.stage === 4) {
+      liquidate(g, f, next, log, notes);
+      continue;
     }
+    if (weekly) {
+      for (const p of g.players)
+        if (p.hold[k]) {
+          if (f.stage)
+            (p.warnings ??= []).push(
+              f.name + " · " + stages[f.stage] + "，暂停分红",
+            );
+          const div = f.dividend * p.hold[k];
+          p.bank += div;
+          notes[p.id].push(
+            f.name +
+              " · " +
+              stages[f.stage] +
+              " · 周分红 +" +
+              div +
+              " · 新价 " +
+              next,
+          );
+        }
+    }
+    trade(g, k, notes);
+    f.price = next;
   }
+  newEntrants(g, m, log);
   for (const [i, f] of g.stocks.entries()) {
     trade(g, "s" + i, notes);
     const event = random(10) === 0;
+    const correction = clamp(f.correction || 0, -10, 10);
+    f.correction = f.pending || 0;
+    f.pending = 0;
     const pct =
-      random(f.risk * 2 + 1) - f.risk + (event ? (random(2) ? 5 : -5) : 0);
+      correction +
+      random(f.risk * 2 + 1) -
+      f.risk +
+      (event ? (random(2) ? 5 : -5) : 0);
     const old = f.price;
     f.price = clamp(Math.round((old * (100 + pct)) / 100), 100, 5000);
     f.change = f.price - old;
@@ -246,6 +323,10 @@ export function economy(g, log, notes) {
           ? "新商圈带来开户潮"
           : "市场担忧贷款逾期"
       : "随市场波动";
-    if (event) log.unshift(f.name + " · " + f.news + "，报 " + f.price);
+    if (correction)
+      f.news +=
+        " · 卡片修正 " + (correction > 0 ? "+" : "") + correction + " 个百分点";
+    if (event || correction)
+      log.unshift(f.name + " · " + f.news + "，报 " + f.price);
   }
 }

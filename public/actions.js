@@ -1,0 +1,297 @@
+import { cards, deck, movement, choose, take } from "./deck.js";
+import {
+  neighbors,
+  tiles,
+  record,
+  damage,
+  improve,
+  canImprove,
+  businesses,
+  policyPrices,
+  random,
+} from "./city.js";
+import { openBox, insureFree } from "./encounters.js";
+import { reserve } from "./economy.js";
+import { advance } from "./visits.js";
+
+export function targets(g, p, id) {
+  const owned = (t) => t.owner === p.id;
+  switch (id) {
+    case "worker":
+      return g.board
+        .filter((t) => owned(t) && !t.big && canImprove(g, t))
+        .map((t) => t.parcel);
+    case "remodel":
+      return g.board
+        .filter((t) => owned(t) && t.big && t.lv && t.changed !== g.round)
+        .map((t) => t.parcel);
+    case "pickup":
+      return g.boxes.filter((i) => i === p.pos || neighbors[p.pos].includes(i));
+    case "boom":
+      return [
+        ...new Set(
+          g.board.filter((t) => owned(t) && !t.big).map((t) => t.street),
+        ),
+      ];
+    case "price_drop":
+      return g.streets.flatMap((s, i) => (s.big ? [] : [i]));
+    case "red_stock":
+    case "black_stock":
+      return g.stocks.map((_, i) => i);
+    case "demolition":
+      return g.board
+        .filter((t) => !t.big && t.lv && t.owner >= 0 && !owned(t))
+        .map((t) => t.parcel);
+    case "rent_control": {
+      const streets = new Set(
+        g.board
+          .filter((t) => !t.big && t.owner >= 0 && !owned(t))
+          .map((t) => t.street),
+      );
+      const count = (i) =>
+        g.board.filter((t) => t.street === i && owned(t)).length;
+      const min = Math.min(...Array.from(streets, count));
+      return [...streets].filter((i) => count(i) === min);
+    }
+  }
+}
+export function available(g, p, c) {
+  if (!c || !p.cards[c.index] || p.ready || p.rentDue || g.over) return false;
+  const id = c.id;
+  if (movement.includes(id)) {
+    if (id === "sweeper" && p.remaining && !p.moveId && !p.sweep) return true;
+    if (
+      p.roll ||
+      (p.turtle === g.round &&
+        !["sweeper", "turn", "navigation"].includes(id)) ||
+      (p.nav && id === "navigation")
+    )
+      return false;
+    return id !== "turn" || p.from != null;
+  }
+  if (p.active || p.remaining || c.timing === "自动" || id === "free_pass")
+    return false;
+  if (["mine", "roadblock"].includes(id))
+    return Object.keys(g.traps).length < 4 && !g.traps[p.pos];
+  if (id === "emergency_withdrawal") return p.bank > reserve(g, p);
+  return targets(g, p, id)?.length !== 0;
+}
+export function useCard(g, p, n, k) {
+  const c = Number.isInteger(n) && deck[n];
+  if (!available(g, p, c)) return false;
+  if (c.id === "sweeper" && p.remaining) {
+    take(p, c.id);
+    p.sweep = true;
+    p.moveId = c.id;
+    record(g, p, "机器娃娃 · 清扫剩余路程");
+    return true;
+  }
+  if (movement.includes(c.id)) return false;
+  if (k != null && !Number.isSafeInteger(k)) return false;
+  const id = c.id,
+    day = g.round,
+    options = targets(g, p, id);
+  let target = k,
+    detail = "";
+  if (["demolition", "rent_control"].includes(id)) target = choose(options);
+  if (id === "remodel") target = Math.floor(k / 10);
+  if (options && !options.includes(target)) return false;
+  const t = g.board[target],
+    s = g.streets[target];
+  switch (id) {
+    case "worker":
+      improve(g, t);
+      detail = t.name + " 升至 " + t.lv + " 级";
+      break;
+    case "remodel": {
+      const kind = k % 10;
+      if (!Number.isSafeInteger(k) || kind === t.kind || !businesses[kind])
+        return false;
+      t.kind = kind;
+      t.changed = day;
+      detail = t.name + " 改为" + businesses[kind][0];
+      break;
+    }
+    case "insurance":
+      detail = insureFree(g, p);
+      break;
+    case "pickup":
+      openBox(g, p, target);
+      detail = tiles[target].name;
+      break;
+    case "mine":
+    case "roadblock":
+      g.traps[p.pos] = id;
+      detail = tiles[p.pos].name;
+      break;
+    case "turtle":
+      for (const q of g.players) if (q !== p) q.slowDay = day + 1;
+      detail = "其他玩家明天走 1 步";
+      break;
+    case "emergency_withdrawal":
+      if (!Number.isSafeInteger(k) || k < 1 || k > p.bank - reserve(g, p))
+        return false;
+      p.bank -= k;
+      p.cash += k;
+      detail = "提取 " + k;
+      break;
+    case "demolition":
+      detail = damage(g, t);
+      break;
+    case "boom":
+    case "rent_control":
+      g.deferred.push({ id, target, user: p.id });
+      detail = s.name + " · 第 " + (day + 1) + "～" + (day + 7) + " 天";
+      break;
+    case "shuffle":
+      g.deferred.push({
+        id,
+        user: p.id,
+        target: choose(g.players.filter((q) => q !== p)).id,
+      });
+      detail = "日末随机换位";
+      break;
+    case "equal_wealth":
+      g.deferred.push({ id });
+      detail = "日末均分";
+      break;
+    case "red_stock":
+    case "black_stock":
+      g.stocks[k].pending =
+        (g.stocks[k].pending || 0) + (id === "red_stock" ? 10 : -10);
+      detail = g.stocks[k].name + " · 明日收盘";
+      break;
+    case "price_drop":
+      s.sale = day + 2;
+      policyPrices(g);
+      detail = s.name + " 地价减半至第 " + s.sale + " 天";
+      break;
+    default:
+      return false;
+  }
+  take(p, id);
+  p.active = true;
+  record(g, p, c.name + " · " + detail);
+  return true;
+}
+
+export function move(g, p, n, id, now) {
+  if (p.roll) return false;
+  const fixed = p.turtle === g.round;
+  if (id == null && n != null) id = n === 7 ? "double_dice" : "remote_dice";
+  if (
+    id != null &&
+    (!movement.includes(id) || !available(g, p, deck[cards[id]]))
+  )
+    return false;
+  if (id === "remote_dice" && (!Number.isInteger(n) || n < 1 || n > 6))
+    return false;
+  if (id === "parity_dice" && ![0, 1].includes(n)) return false;
+  if (id) {
+    take(p, id);
+    record(g, p, "使用" + deck[cards[id]].name);
+  }
+  p.rolledAt = now;
+  p.moveId = id || "";
+  if (id === "teleport" || id === "stay") {
+    p.roll = 1;
+    if (id === "teleport") {
+      p.pos = choose(tiles.map((_, i) => i).filter((i) => i !== p.pos));
+      p.from = choose(neighbors[p.pos]);
+      p.direction = choose(neighbors[p.pos].filter((i) => i !== p.from));
+      p.managed = true;
+      p.teleported = true;
+      p.landedAt = now;
+      record(g, p, "传送至" + tiles[p.pos].name + " · 不触发落脚");
+    } else {
+      advance(g, p, now);
+      p.visit = tiles[p.pos].office || null;
+    }
+    return true;
+  }
+  if (id === "turn") {
+    p.direction = p.from;
+    p.from = null;
+  }
+  p.nav ||= id === "navigation";
+  p.sweep = id === "sweeper";
+  p.controlled = id === "remote_dice";
+  const die = () => 1 + random(6);
+  p.dice = p.controlled
+    ? [n]
+    : id === "double_dice"
+      ? [die(), die()]
+      : id === "parity_dice"
+        ? [2 * random(3) + (n ? 1 : 2)]
+        : [die()];
+  const ordinary =
+    !p.controlled && p.dice.length === 1 && id !== "parity_dice" && !fixed;
+  const raw = p.dice.reduce((a, b) => a + b);
+  p.roll = fixed
+    ? 1
+    : Math.max(
+        1,
+        raw +
+          (ordinary ? p.bonus : 0) +
+          (id === "acceleration" ? 2 : 0) -
+          (p.slow || 0),
+      );
+  p.boost = p.roll - raw;
+  if (ordinary) p.bonus = 0;
+  p.slow = 0;
+  p.remaining = p.roll;
+  advance(g, p, now);
+  return true;
+}
+
+export function equalWealth(ps) {
+  const weights = ps.map((p) => Math.max(0, p.cash + p.bank));
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (!total) return "全员无可分配资金";
+  const pool = Math.min(ps.length * 2000, total);
+  const amounts = weights.map((w) => Math.floor((pool * w) / total));
+  const order = ps
+    .map((p) => p.id)
+    .sort(
+      (a, b) =>
+        ((pool * weights[b]) % total) - ((pool * weights[a]) % total) || a - b,
+    );
+  for (const i of order.slice(0, pool - amounts.reduce((a, b) => a + b, 0)))
+    amounts[i]++;
+  return ps
+    .map((p, i) => {
+      const pay = amounts[i],
+        credit = Math.floor(pool / ps.length) + (i < pool % ps.length ? 1 : 0);
+      const cash = Math.min(pay, Math.max(0, p.cash));
+      p.cash += credit - cash;
+      p.bank -= pay - cash;
+      const msg = "缴 " + pay + " · 分 " + credit + " · 净 " + (credit - pay);
+      p.notes.push("均富 · " + msg);
+      return p.name + " " + msg;
+    })
+    .join(" ｜ ");
+}
+export function resolveCards(g, log) {
+  g.announcements = [];
+  for (const { id, target, user } of g.deferred) {
+    if (id === "equal_wealth") {
+      const msg = "均富 · " + equalWealth(g.players);
+      g.announcements.push(msg);
+      log.unshift(msg);
+    } else if (id === "shuffle") {
+      const a = g.players[user],
+        b = g.players[target];
+      for (const k of ["pos", "from", "direction"]) [a[k], b[k]] = [b[k], a[k]];
+      log.unshift(a.name + " 与 " + b.name + " 交换位置");
+    } else if (id === "boom") {
+      (g.streets[target].raise ??= {})[user] = g.round + 7;
+    } else if (id === "rent_control") g.streets[target].closed = g.round + 7;
+  }
+  g.deferred = [];
+  for (const p of g.players) {
+    p.turtle = p.slowDay;
+    p.slowDay = null;
+    p.active = p.sweep = p.teleported = false;
+    p.moveId = "";
+  }
+}

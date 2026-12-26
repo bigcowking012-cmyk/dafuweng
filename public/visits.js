@@ -1,4 +1,6 @@
-import { tiles, random, walk, land, record, powers } from "./city.js";
+import { hurt, openBox, fate } from "./encounters.js";
+export { hurt };
+import { tiles, random, walk, land, record, exits } from "./city.js";
 export const rules = {
   boxes: 4,
   refill: 2,
@@ -31,9 +33,26 @@ export function advance(g, p, now, skip = false) {
   while (p.remaining) {
     p.route.push(...walk(p, 1));
     p.remaining--;
+    const trap = g.traps[p.pos];
+    if (trap) {
+      delete g.traps[p.pos];
+      if (p.sweep)
+        record(g, p, "机器娃娃清除" + (trap === "mine" ? "地雷" : "路障"));
+      else if (trap === "roadblock") {
+        p.remaining = 0;
+        record(g, p, "路障拦停");
+      } else if (!hurt(g, p, "mine", "mine/" + g.round + "/" + p.pos).blocked)
+        p.remaining = 0;
+    }
     const office = tiles[p.pos].office;
+    if (skip && p.nav && exits(p).length > 1) p.nav = false;
     if (office && (!p.remaining || (!skip && office !== "insurance"))) {
       p.visit = office;
+      break;
+    }
+    if (!skip && p.nav && p.remaining && exits(p).length > 1) {
+      p.visit = "navigate";
+      p.navEnd = now + 10000;
       break;
     }
   }
@@ -45,15 +64,9 @@ export function advance(g, p, now, skip = false) {
   }
   if (p.remaining) return;
   p.landedAt = now;
-  const box = g.boxes.indexOf(p.pos);
-  if (box >= 0) {
-    g.boxes.splice(box, 1);
-    const k = random(3);
-    p.cards[k]++;
-    p.reward = { day: g.round, kind: k };
-    record(g, p, "打开礼盒 · " + powers[k] + " +1");
-  }
-  land(g, p);
+  openBox(g, p, p.pos);
+  if (tiles[p.pos].base === "fate") fate(g, p);
+  else land(g, p);
 }
 export function insure(g, p) {
   if (p.visit !== "insurance") return false;
@@ -71,29 +84,6 @@ export function insure(g, p) {
     "保险骰 " + die + " 点 · 保费 −" + premium + " · 保至第 " + p.cover + " 天",
   );
   return true;
-}
-const accidents = {
-  fall: ["意外摔伤", 300],
-  bomb: ["炸弹致伤", 600],
-  crash: ["交通事故", 800],
-};
-// Call only after defenses resolve. Each victim is paid once per incident.
-export function hurt(g, p, type, id) {
-  const accident = accidents[type];
-  if (!accident || p.injuries.includes(id)) return;
-  p.injuries.push(id);
-  const [name, amount] = accident;
-  p.cash -= amount;
-  const covered = p.cover >= g.round;
-  if (covered) {
-    p.cash += amount;
-    g.insurance.claims += amount;
-  }
-  record(
-    g,
-    p,
-    name + " −" + amount + (covered ? " · 保险赔付 +" + amount : ""),
-  );
 }
 export function borrow(g, p) {
   if (p.visit !== "bank" || p.remaining || p.loan) return false;

@@ -105,7 +105,9 @@ test(
           hold,
         }));
       for (const c of clients) assert.deepEqual(state(c), state(host));
-      assert.equal(host.data.g.firms[0].issued, 20);
+      const original = host.data.g.firms.find((f) => f.id === 0);
+      if (original) assert.equal(original.issued, 20);
+      else assert(host.data.g.players.every((p) => !p.hold[0]));
       if (round === 300) {
         host.send("extend", { round });
         await until(() =>

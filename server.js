@@ -23,6 +23,11 @@ const server = http.createServer(async (req, res) => {
       "app.js",
       "art.js",
       "game.js",
+      "actions.js",
+      "deck.js",
+      "encounters.js",
+      "industry.js",
+      "panels.js",
       "economy.js",
       "visits.js",
       "style.css",
@@ -82,6 +87,8 @@ function schedule(r) {
   clearTimeout(r.timer);
   if (!r.g || r.g.over || r.host < 0) return;
   const times = Object.values(r.g.auctions).map((a) => a.end);
+  for (const p of r.g.players)
+    if (p.rentDue || p.navEnd) times.push(p.rentDue?.end ?? p.navEnd);
   if (r.until) times.push(r.until);
   if (r.grace) times.push(r.grace);
   if (times.length)
