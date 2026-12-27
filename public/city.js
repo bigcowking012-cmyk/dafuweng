@@ -439,22 +439,23 @@ export const fee = (t) =>
       : Math.round(
           (t.boom ? 1.5 : 1) * t.price * 0.24 * [1, 1.5, 2, 3, 4, 5][t.lv],
         );
+// One rounding rule for both the charge and its per-property attribution.
+export function contributors(t, g, owner = t.owner) {
+  const parts = [[t.parcel, fee(t)]];
+  if (t.big || owner < 0) return parts;
+  let half = 0;
+  for (const a of g.board) {
+    if (a.parcel === t.parcel || a.street !== t.street || a.owner !== owner)
+      continue;
+    const before = Math.round(half);
+    half += fee(a) / 2;
+    parts.push([a.parcel, Math.round(half) - before]);
+  }
+  return parts;
+}
 export function rent(t, g) {
   if (t.owner === -1) return 0;
-  if (t.big) return fee(t);
-  return (
-    fee(t) +
-    Math.round(
-      g.board.reduce(
-        (v, a) =>
-          v +
-          (a !== t && a.street === t.street && a.owner === t.owner
-            ? fee(a)
-            : 0),
-        0,
-      ) / 2,
-    )
-  );
+  return contributors(t, g).reduce((total, [, v]) => total + v, 0);
 }
 export function upgrade(t) {
   return t.owner >= 0 && !t.sealed && !t.queued && t.lv < 5;
@@ -495,7 +496,19 @@ export function record(g, p, text) {
   g.live.unshift(p.name + " · " + text);
 }
 const feeNames = ["住宿费", "购物款", "施工费", "研发费", "游乐园门票", "餐费"];
-function payOwner(g, p, t, amount, label) {
+function payOwner(g, p, t, amount, label, parts = [[t.parcel, amount]]) {
+  const total = parts.reduce((v, [, share]) => v + share, 0);
+  let running = 0;
+  for (const [site, share] of parts) {
+    const prev = Math.round((running * amount) / total);
+    running += share;
+    const value = Math.round((running * amount) / total) - prev;
+    if (!value) continue;
+    const h = (g.board[site].history ??= {});
+    h.receipts = (h.receipts || 0) + 1;
+    h.income = (h.income || 0) + value;
+    h.last = g.round;
+  }
   const owner = g.players[t.owner];
   p.cash -= amount;
   owner.cash += amount;
@@ -568,6 +581,7 @@ function visit(g, p, t) {
   if (k === 0) {
     if (self) return;
     p.hotelDay = g.round + 1;
+    p.hotelSite = t.parcel;
     result = "第 " + p.hotelDay + " 天住宿，不能移动";
   } else if (k === 1 || k === 3) {
     const tier = k === 1 ? rarity(common, rare) : rarity(40, labRare);
@@ -619,7 +633,7 @@ export function land(g, p) {
     if (t.owner === p.id) return;
     const amount = rent(t, g);
     if (!amount) return record(g, p, "查封期间免租");
-    p.rentDue = { amount, end: p.landedAt + 8500 };
+    p.rentDue = { amount, parts: contributors(t, g), end: p.landedAt + 8500 };
     if (!p.cards[cards.free_pass]) resolveRent(g, p, false);
   } else if (t.base === "park") {
     p.cash += 450;
@@ -635,7 +649,7 @@ export function resolveRent(g, p, use) {
   else {
     const reduced = take(p, "half_rent");
     const amount = reduced ? discount(due.amount) : due.amount;
-    if (amount) payOwner(g, p, t, amount, "过路费");
+    if (amount) payOwner(g, p, t, amount, "过路费", due.parts);
     record(
       g,
       p,

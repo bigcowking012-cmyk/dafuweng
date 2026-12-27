@@ -44,10 +44,11 @@
       <section id="board">
         <div id="viewport">
           <canvas id="city" aria-label="晴港市可拖动地图"></canvas>
+          <div id="mapCard" hidden role="tooltip"></div>
           <section id="publicSale" hidden></section>
           <div id="dice" role="status" hidden></div>
           <section id="offer" aria-label="购地提示" hidden></section>
-          <button id="labels" aria-pressed="true"></button>
+          <button id="labels" aria-pressed="false"></button>
           <button id="radar" aria-expanded="true" aria-controls="mini"></button>
           <canvas id="mini" aria-label="小地图"></canvas>
           <div id="camera">
@@ -65,6 +66,8 @@
         <div id="news" class="panel"></div>
       </aside>
     </main>
+    <div id="noticeDay" role="status" hidden></div>
+    <dialog id="intro" aria-label="竞拍开场公告"></dialog>
     <dialog id="dialog"></dialog>
     <dialog id="receipt" aria-label="竞买结果"></dialog>
     <div role="tooltip" id="peek" hidden></div>

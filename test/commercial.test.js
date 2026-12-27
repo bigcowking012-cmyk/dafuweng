@@ -38,7 +38,7 @@ const setup = (kind = 0, lv = 1) => {
     t = g.board[road[5]];
   Object.assign(t, { kind, lv, owner: 0 });
   for (const p of g.players) p.pos = t.parcel;
-  const send = (p, op, n, k = g.sale?.id, time = 0) =>
+  const send = (p, op, n, k = g.sale?.id, time = g.sale ? 5000 : 0) =>
     act(g, p, { op, n, k, round: g.round }, time);
   return { g, a, b, c, t, send };
 };
@@ -193,29 +193,33 @@ test("public transfer: ascending price, reservations, refusal, 3 calls, reconnec
   }
   settle(g, 0);
   const id = g.sale.id;
+  assert(!send(b, "raisePublic", base, id, 4999));
+  expire(g, 5000);
+  assert.equal(g.sale.calls, 0);
+  assert.equal(g.sale.next, 10000);
   assert(!send(a, "raisePublic", base));
   assert(!send(b, "raisePublic", base - 1));
-  assert(!send(b, "raisePublic", 15001));
+  assert(!send(b, "raisePublic", 20001));
   assert(send(b, "raisePublic", base));
   assert.equal(locked(g, b), base);
   assert(!send(b, "drop"));
   assert(!send(b, "raisePublic", base + 100));
-  expire(g, 5000);
-  assert.equal(g.sale.calls, 1);
   expire(g, 10000);
+  assert.equal(g.sale.calls, 1);
+  expire(g, 15000);
   assert.equal(g.sale.calls, 2);
-  assert(!send(c, "raisePublic", base + 99, id, 10900));
+  assert(!send(c, "raisePublic", base + 99, id, 15900));
   assert.equal(g.sale.calls, 2);
-  assert(send(c, "raisePublic", base + 500, id, 14999));
+  assert(send(c, "raisePublic", base + 500, id, 19999));
   assert.equal(g.sale.calls, 0);
   assert.equal(locked(g, b), 0);
-  assert(send(b, "drop", 0, id, 15000));
-  assert(!send(b, "raisePublic", base + 1000, id, 15001));
+  assert(send(b, "drop", 0, id, 20000));
+  assert(!send(b, "raisePublic", base + 1000, id, 20001));
   assert.equal(view(g, 1).sale.high, base + 500);
-  expire(g, 29998);
+  expire(g, 34998);
   assert.equal(g.sale.calls, 2);
-  expire(g, 29999);
-  expire(g, 30000);
+  expire(g, 34999);
+  expire(g, 35000);
   assert.equal(t.owner, 2);
   assert.equal(t.lv, 4);
   assert.equal(t.kind, 1);
@@ -241,11 +245,13 @@ test("whole-city batch pays all first, keeps unsold levels and resells system pr
   assert.equal(g.sale.owner, 0);
   land(g, b);
   assert(!g.payments.length);
-  tickSale(g, 15000);
+  tickSale(g, 20000);
   assert.equal(g.sale.owner, 1);
   assert.equal(a.cash, 15000 + price);
-  assert(send(b, "raisePublic", refund, g.sale.id, 15010));
-  tickSale(g, 30010);
+  assert(g.sale.preparing);
+  tickSale(g, 25000);
+  assert(send(b, "raisePublic", refund, g.sale.id, 25010));
+  tickSale(g, 40010);
   assert.equal(b.cash, 15000);
   assert.equal(house.owner, 1);
   b.pos = road[6];
@@ -270,13 +276,15 @@ test("auction card excludes self, refuses invalid target, bot bids, forced sale 
   assert(b.active);
   assert.equal(b.cards[cards.auction_card], 0);
   beginSale(g, 0);
-  tickSale(g, 15000);
+  tickSale(g, 20000);
   assert.equal(t.owner, a.id);
   assert.equal(a.cash, 15000);
   enqueue(g, "city_expropriation", a);
   beginSale(g, 20000);
   c.auto = true;
   tickSale(g, 25000);
+  assert.equal(g.sale.leader, null);
+  tickSale(g, 30000);
   assert.equal(g.sale.leader, c.id);
 });
 test("crossing former travel threshold does not pay a bonus", () => {

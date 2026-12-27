@@ -1,4 +1,5 @@
 import {
+  previewMs,
   valueOfLot,
   bidPublic,
   beginSale,
@@ -16,7 +17,7 @@ import {
 } from "./city.js";
 import { cards, take, give, discount } from "./deck.js";
 import { move, useCard, resolveCards } from "./actions.js";
-import { interest } from "./industry.js";
+import { interest, tuning } from "./industry.js";
 import {
   assets,
   order,
@@ -167,6 +168,7 @@ function commitSale(g, i, a) {
   const tied = a.members.filter((id) => (a.offers[id] ?? a.price) === best);
   const winner = g.players[tied[random(tied.length)]];
   t.owner = winner.id;
+  t.history = { price: best };
   delete t.ask;
   t.acquired = g.round;
   t.changed = g.round;
@@ -229,8 +231,12 @@ export function expire(g, now = Date.now()) {
         commitSale(g, i, a);
         continue;
       }
+      a.phase = "prepare";
+      a.end = Math.min(now, a.end) + previewMs;
+    }
+    if (a.phase === "prepare" && now >= a.end) {
       a.phase = "bid";
-      a.end = Math.min(now, a.end) + bidSeconds * 1000;
+      a.end += bidSeconds * 1000;
       for (const id of a.members) {
         const p = g.players[id];
         if (p.auto)
@@ -423,6 +429,8 @@ export function act(g, p, a, now = Date.now()) {
     }
     improve(g, t);
     p.cash -= amount;
+    const history = (t.history ??= {});
+    history.spent = (history.spent || 0) + amount;
     p.deal = { seq: (p.deal?.seq ?? 0) + 1, site: t.parcel, op, amount };
     p.managed = true;
     record(g, p, t.name + " 升至 " + t.lv + " 级 −" + amount);
@@ -514,6 +522,7 @@ export function view(g, id) {
         basis,
         notes,
         direction,
+        weeklyIncome,
         report,
         receipts,
         ...shown
@@ -521,6 +530,82 @@ export function view(g, id) {
       return shown;
     }),
   };
+}
+export const aid = { weeks: 12, cash: 1000 };
+function publishWeek(g, log) {
+  if (g.paper?.day === g.round) return;
+  const day = g.round,
+    week = day / tuning.week,
+    subsidy = week <= aid.weeks ? aid.cash : 0;
+  if (subsidy)
+    log.unshift(
+      "城市扶持补贴 · 每人现金 +" +
+        subsidy +
+        " · 第 " +
+        week +
+        "/" +
+        aid.weeks +
+        " 周",
+    );
+  for (const p of g.players) {
+    p.cash += subsidy;
+    if (subsidy) p.notes.push("城市扶持补贴 · 现金 +" + subsidy);
+    p.weeklyIncome = {
+      day,
+      subsidy,
+      interest: p.interest,
+      dividend: p.dividendPaid,
+      detail: p.notes.filter((s) => s.includes("周分红")),
+    };
+  }
+  const homes = g.board.filter((t) => t.price && !t.big);
+  const average = Math.round(
+    homes.reduce((v, t) => v + t.price, 0) / homes.length,
+  );
+  const featured = g.firms
+    .filter((f) => f.weekly?.day === day)
+    .sort(
+      (a, b) =>
+        b.stage - a.stage ||
+        Math.abs(b.weekly.average) - Math.abs(a.weekly.average),
+    )[0];
+  const stock = [...g.stocks].sort(
+    (a, b) => Math.abs(b.change) - Math.abs(a.change),
+  )[0];
+  const change = average - (g.paper?.average ?? average);
+  const stories = [
+    "住宅均价 " +
+      average +
+      " 元" +
+      (week > 1
+        ? " · 较上周 " + (change > 0 ? "+" : "") + change + " 元"
+        : "") +
+      " · 已建住宅 " +
+      homes.filter((t) => t.lv).length +
+      " 栋",
+  ];
+  if (featured)
+    stories.push(
+      featured.name +
+        " · " +
+        featured.weekly.headline +
+        " · " +
+        featured.weekly.reason,
+    );
+  if (stock)
+    stories.push(
+      stock.name +
+        " · " +
+        stock.news +
+        " · 今日 " +
+        (stock.change > 0 ? "+" : "") +
+        stock.change +
+        " 元，报 " +
+        stock.price,
+    );
+  const urgent = log.find((x) => x.includes("破产") || x.includes("清算"));
+  if (urgent) stories.unshift(urgent);
+  g.paper = { day, week, stories, average };
 }
 export function settle(g, now = Date.now()) {
   if (g.sale || g.over || Object.keys(g.auctions).length) return;
@@ -532,6 +617,7 @@ export function settle(g, now = Date.now()) {
     return;
   }
   closeDay(g);
+  const weekClose = g.round % tuning.week === 0;
   const log = [...g.live],
     notes = ps.map((p) => p.notes);
   g.live = [];
@@ -560,6 +646,8 @@ export function settle(g, now = Date.now()) {
   for (const p of ps) p.orders = {};
   resolveCards(g, log);
   for (const p of ps) interest(g, p);
+  if (weekClose) publishWeek(g, log);
+
   for (const p of ps) {
     p.report = notes[p.id];
     p.delta = worth(g, p) - p.opening;

@@ -170,10 +170,10 @@ test("double-frontage marker is provisional, bid coupon refunds loser and final 
     assert.equal(visibleOwner(g, big), p.id);
     assert.equal(big.owner, -1);
   }
-  expire(g, 10101);
-  assert(send(g, p, "bid", big.price, null, 10102));
-  assert(send(g, q, "bid", big.price + 400, null, 10102));
-  expire(g, 10103);
+  expire(g, 15101);
+  assert(send(g, p, "bid", big.price, null, 15102));
+  assert(send(g, q, "bid", big.price + 400, null, 15102));
+  expire(g, 15103);
   assert.equal(visibleOwner(g, big), q.id);
   assert.equal(p.cash, 15000);
   assert.equal(p.cards[cards.buy_coupon], 1);

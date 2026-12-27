@@ -5,6 +5,7 @@ export const rules = {
   boxes: 4,
   refill: 2,
   premium: 20,
+  insuranceDays: 5,
   loan: 3000,
   repayment: 3150,
   term: 10,
@@ -65,7 +66,7 @@ export function advance(g, p, now, skip = false) {
 export function insure(g, p) {
   if (p.visit !== "insurance") return false;
   const die = 1 + random(6),
-    days = die * 5,
+    days = die * rules.insuranceDays,
     premium = days * rules.premium;
   p.cover = Math.max(g.round - 1, p.cover) + days;
   p.cash -= premium;

@@ -18,6 +18,7 @@ export const esc = (x) =>
 export const fmt = (x) => x.toLocaleString("en-US");
 export const money = (x) => "¥ " + fmt(x);
 const paths = {
+  bed: "M3 5v15m0-4h18v4M3 13h18v3M8 13V9h10a3 3 0 0 1 3 3v1M4 9h2v2H4z",
   pin: "M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
   chart: "M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5",
   bag: "M4 8h16l1 13H3L4 8Zm4 2V7a4 4 0 1 1 8 0v3m-8 4h8",
@@ -137,15 +138,17 @@ export function dashboard(g, p, code, seats) {
           const state =
             code && !seats[q.id]?.online
               ? "离线"
-              : q.ready
-                ? "已结束"
-                : q.roll
-                  ? q.moveId === "stay"
-                    ? "停留"
-                    : q.teleported
-                      ? "传送"
-                      : q.roll + " 点"
-                  : "";
+              : q.hotelDay === g.round
+                ? "住宿"
+                : q.ready
+                  ? "已结束"
+                  : q.roll
+                    ? q.moveId === "stay"
+                      ? "停留"
+                      : q.teleported
+                        ? "传送"
+                        : q.roll + " 点"
+                    : "";
           return `<div class="rank ${q === p ? "self" : ""}" style="--color:${colors[q.role]};--score:${Math.max(0, score / lead) * 100}%">
  <button class="follow" data-summary="${q.id}" data-cmd="focus:${q.id}" aria-label="定位${esc(q.name)}"><em>${i === 0 ? icon("crown") : i + 1}</em>${avatar(q.role)}<span>${esc(q.name)}${q === p ? " <small>我</small>" : ""}</span></button>
  <small>${state}</small><button class="net" data-summary="${q.id}" data-cmd="portfolio:${q.id}" aria-label="${esc(q.name)}的资产明细">${fmt(score)}</button></div>`;
@@ -156,7 +159,7 @@ export function dashboard(g, p, code, seats) {
   const scroll = $("#news .feed")?.scrollTop || 0;
   html(
     "#news",
-    `<div class="line"><b>${icon("news")}海湾快讯</b>${btn("全部 ›", "news", "link")}</div><div class="feed">${report(g, p, false)}</div>`,
+    `<div class="line"><b>${icon("news")}${g.paper ? "海湾周报" : "海湾快讯"}</b>${btn("全部 ›", "news", "link")}</div><div class="feed">${report(g, p, false)}</div>`,
   );
   $("#news .feed").scrollTop = scroll;
   const hints = {

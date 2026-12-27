@@ -1,3 +1,5 @@
+import { opening, newspaper, dayChange, paperReady } from "./notices.js";
+import { inspect, upgradeQuote } from "./inspection.js";
 import { preferences, enabled } from "./motion.js";
 import { feedback, readBag, getBag } from "./feedback.js";
 import { roles } from "./roles.js";
@@ -292,7 +294,7 @@ function join(id, key) {
       seenCall = "";
     }
     if (first || popup === "lobby" || m.g.round !== g.round) {
-      close();
+      if (first || popup !== "tile") close();
       if (first) resetMap = true;
     }
     g = m.g;
@@ -372,10 +374,7 @@ function offer() {
   const amount = building ? cost(t) : salePrice(g, t),
     short = p.cash < (building ? buildCost(p, t) : amount);
   const initial = building && t.big && !t.lv;
-  const next =
-    building && !initial
-      ? fee({ ...t, lv: t.lv + 1 }) + rent(t, g) - fee(t)
-      : 0;
+  const next = building && !initial ? upgradeQuote(g, t) : 0;
   const title =
     building && t.big && !initial
       ? t.name + " · " + businesses[t.kind][0]
@@ -545,6 +544,8 @@ function controls(p, t) {
   else if (a?.phase === "bid" && inside && a.offers[me] == null)
     main = btn("提交暗标", "auction", "gold");
   else if (p.ready) {
+    label = "今日行动结束";
+    hint = finished + " / " + g.players.length + " 人已结束";
     main =
       code &&
       !seconds &&
@@ -553,7 +554,12 @@ function controls(p, t) {
       !Object.keys(g.auctions).length
         ? btn("跳过离线玩家", "skip", "gold")
         : btn(
-            "等待结算 · " + finished + "/" + g.players.length,
+            (!code || finished === g.players.length
+              ? "结算中 · "
+              : "等待其他玩家 · ") +
+              finished +
+              "/" +
+              g.players.length,
             "busy",
             "",
             true,
@@ -590,10 +596,6 @@ function controls(p, t) {
         "gold roll",
       );
     } else {
-      if (hotel) {
-        label = "酒店住宿 · 今日停留";
-        hint = "可使用非移动道具，明天恢复移动";
-      }
       if (p.visit)
         extras += btn(
           p.visit === "insurance" ? "投保" : offices[p.visit],
@@ -640,7 +642,11 @@ function controls(p, t) {
   else if (!p.roll && p.slow) hint = "交通管制 · 下次移动 −2 步";
   if (inside || (a && a.phase === "join"))
     hint =
-      (a.phase === "join" ? "竞争报名" : "暗标") +
+      (a.phase === "join"
+        ? "竞争报名"
+        : a.phase === "prepare"
+          ? "竞价准备"
+          : "暗标") +
       " · " +
       a.members.length +
       '人 · <b data-time="' +
@@ -654,6 +660,10 @@ function controls(p, t) {
   if (p.remaining) hint = "办理或跳过后继续移动";
   if (p.reward?.day === g.round)
     hint = "礼盒 · " + powers[p.reward.kind] + " +1　" + hint;
+  if (hotel && !p.ready) {
+    label = "酒店住宿 · 今日休息";
+    hint = "可用非移动道具 · 第 " + (g.round + 1) + " 天恢复行动";
+  }
   if (g.endRequested) hint = "本轮结束后公布最终排名";
   if (remind)
     hint =
@@ -666,7 +676,7 @@ function controls(p, t) {
   html(
     "#controls",
     "<section><b>" +
-      icon("pin") +
+      (hotel ? icon("bed") : icon("pin")) +
       label +
       "</b><small>" +
       hint +
@@ -719,102 +729,42 @@ function auctionPanel() {
 function tilePanel() {
   const t = g.board[sel],
     p = player(),
-    s = g.streets[t.street];
-  const here =
-    parcel(p.pos) === sel && p.roll && !p.ready && !p.managed && !g.over;
-  const a = g.auctions[sel];
-
-  const tip = {
-    start: "起点也是路口，可选择出发方向。",
-    blank: "休闲步道 · 自由通行。",
-    fork: "正好停留可选下次出发方向，途中经过随机选路。",
-    bank: "经过可存取款，停下还可贷款。",
-    plaza: "大型用地前的公共广场，可自由通行。",
-    park: "休假补贴 450",
-    fate: "准确停下抽取个人命运。常见 70% · 稀有 25% · 罕见 5%。",
-  };
-  if (!salePrice(g, t)) {
-    panel(
-      t.office ? offices[t.office] : t.name,
-      "<p>" + tip[t.office || t.base] + "</p>",
-    );
-    return;
-  }
-  const building = t.big ? businesses[t.kind] : null;
-  let desc =
-    '<div class="detail">' +
-    districts[t.d] +
-    " · " +
-    s.trait +
-    " · " +
-    (t.big ? "独立大地块" : "人口 " + fmt(s.pop)) +
-    " · 经济 " +
-    s.ec +
-    "<p>地价 " +
-    money(salePrice(g, t)) +
-    "　" +
-    (t.owner < 0 ? "待售" : "业主 " + esc(g.players[t.owner].name)) +
-    "</p>";
-  if (t.ask) desc += "<p>系统暂持，接手保留等级及业态。暂不收取费用。</p>";
-  if (t.owner >= 0 || t.ask)
-    desc += t.big
-      ? t.lv === 0
-        ? "<h3>待建地皮 · 尚未选择建筑" +
-          "</h3>两格共用产权，首次升级后生效。当前不收过路费。"
-        : "<h3>" +
-          building[0] +
-          " Lv." +
-          t.lv +
-          "</h3>" +
-          building[2] +
-          " 落点费 " +
-          money(fee(t)) +
-          "<p>" +
-          service(t.kind, t.lv).info +
-          "</p>"
-      : levels[t.lv] +
-        " · 本地 " +
-        fee(t) +
-        " + 同街 " +
-        (rent(t, g) - fee(t)) +
-        " = 租金 " +
-        rent(t, g);
-  if (!t.big && t.owner < 0)
-    desc += "<p>本格基础租金 " + money(fee(t)) + "</p>";
-  if (t.lv < 5)
-    desc +=
-      "<p>" +
-      (t.big && !t.lv ? "首次开业" : "下一级建设") +
-      " " +
-      money(cost(t)) +
-      " · 优惠前</p>";
-  if (t.office)
-    desc +=
-      "<p>" +
-      offices[t.office] +
-      " · " +
-      (t.office === "insurance" ? "停下强制投保" : "经过或停下交易") +
-      "</p>";
-  if (t.sealed)
-    desc += "<p>查封至第 " + s.closed + " 天 · 不收租、不能升级</p>";
-  if (t.boom) desc += "<p>涨价至第 " + s.raise[t.owner] + " 天 · 租金 +50%</p>";
-  if (s.sale >= g.round) desc += "<p>地价减半至第 " + s.sale + " 天</p>";
-  desc += "</div>";
+    a = g.auctions[sel];
+  const active =
+    parcel(p.pos) === sel &&
+    !p.remaining &&
+    !p.rentDue &&
+    !p.ready &&
+    !g.over &&
+    !inMotion();
+  const expanded =
+    dlg.dataset.page === "tile"
+      ? Array.from(
+          dlg.querySelectorAll("details[open]"),
+          (el) => el.dataset.fold,
+        )
+      : [];
+  const top = dlg.scrollTop;
+  let body = inspect(g, t, p);
   if (a)
-    desc +=
-      "<p>" +
-      (a.phase === "join" ? "报名" : "竞价") +
-      "中 · 首买 " +
-      esc(g.players[a.members[0]].name) +
+    body +=
+      '<p class="conditions">' +
+      { join: "报名", prepare: "竞价准备", bid: "暗标" }[a.phase] +
       " · " +
       a.members.length +
       ' 人 · <b data-time="' +
       a.end +
       '"></b></p>';
-  if (t.big && !t.lv) desc += "<p>首次建设时选择业态，两格共用产权。</p>";
-  if (t.queued) desc += "<p>已列入公共拍卖，暂停改建与升级。</p>";
-  if (here) desc += choices(p);
-  panel(t.name, desc);
+  if (active && (purchaseOpen(g, p, serverTime()) || upgradeOpen(g, p)))
+    body += '<div class="deedActions">' + choices(p) + "</div>";
+  panel(
+    icon(t.price ? "book" : "pin") + (t.price ? "地产档案" : "地点详情"),
+    body,
+  );
+  for (const el of dlg.querySelectorAll("details"))
+    el.open = expanded.includes(el.dataset.fold);
+  dlg.scrollTop = top;
+  clock();
 }
 // The server keeps settled purchase receipts through round changes. An
 // acknowledgement is local UI state and must never hold the room open.
@@ -877,10 +827,12 @@ function render() {
   updateMap(g, me, resetMap);
   resetMap = false;
   calendar(g, p);
+  dayChange(g, p, fresh, arrivalDelay());
   controls(p, t);
   visitPrompt();
   offer();
   const a = g.auctions[parcel(p.pos)];
+
   if (a?.phase === "bid" && a.members.includes(me) && a.offers[me] == null) {
     const key = g.round + "-" + p.pos + "-" + a.end;
     if (activeAuction !== key) {
@@ -910,6 +862,8 @@ function render() {
     );
   }
   salePanel();
+  opening(g, p);
+  clock();
   if (p.project != null && popup !== "project") open("project");
   else if (popup === "project" && p.project == null) close();
   else if (popup === "project") buildingPanel(p, true);
@@ -918,7 +872,7 @@ function render() {
     receipt.close();
     return;
   }
-  if (g.over) open("result");
+  if (g.over && !["paper", "news"].includes(popup)) open("result");
   else if (
     popup === "market" ||
     popup === "stock" ||
@@ -939,6 +893,7 @@ function salePanel() {
     s = g.sale;
   document.body.classList.toggle("selling", !!s);
   el.hidden = !s;
+  el.classList.toggle("preparing", !!s?.preparing);
   const r = g.saleResult;
   if (r && r.id !== seenResult) {
     seenResult = r.id;
@@ -962,6 +917,17 @@ function salePanel() {
     t = g.board[s.site],
     can = eligible(s, me),
     leading = s.leader === me;
+  if (s.preparing) {
+    el.innerHTML =
+      "<small>公开拍卖 · " +
+      sources[s.source] +
+      "</small><h3>" +
+      t.name +
+      '</h3>即将开拍 · <b data-time="' +
+      s.next +
+      '"></b>';
+    return;
+  }
   const call = s.id + "/" + s.high + "/" + s.calls;
   if (call !== seenCall) {
     if (s.calls) play("hammer");
@@ -1039,7 +1005,21 @@ function clock() {
           " s"
         : "不限时";
 }
-setInterval(clock, 250);
+setInterval(() => {
+  clock();
+  if (
+    !g ||
+    !player() ||
+    (code && !ws) ||
+    inMotion() ||
+    player().project != null ||
+    player().rentDue ||
+    player().visit ||
+    Object.keys(g.auctions).length
+  )
+    return;
+  if ((!dlg.open || popup === "result") && paperReady(g)) open("paper");
+}, 250);
 function close() {
   popup = "";
   dlg.close();
@@ -1401,7 +1381,9 @@ function refresh() {
   if (popup === "insurance") {
     panel(
       "海湾保险 · 强制投保",
-      "<p>掷一枚保险骰，每点保障 5 天，每天 " +
+      "<p>掷一枚保险骰，每点保障 " +
+        rules.insuranceDays +
+        " 天，每天 " +
         rules.premium +
         " 元。已有保单自动续期。遭遇人身伤害时按事件赔付。</p>" +
         "<div class='detail'>" +
@@ -1515,8 +1497,15 @@ function refresh() {
     );
   }
   if (popup === "portfolio") panel("资产明细", portfolio(g, g.players[sel]));
+  if (popup === "paper") panel("海湾周报", newspaper(g, p, false));
   if (popup === "news")
-    panel("海湾快讯", '<div class="feed">' + report(g, p, true) + "</div>");
+    panel(
+      g.paper ? "海湾周报 · 快讯" : "海湾快讯",
+      newspaper(g, p, true) +
+        '<div class="feed">' +
+        report(g, p, true) +
+        "</div>",
+    );
   if (popup === "help")
     panel(
       "玩法指南",
@@ -1524,7 +1513,7 @@ function refresh() {
         (!code && g.round === 1 && !p.roll
           ? btn("选择角色", "mode", "full")
           : "") +
-        "<h3>每天一回合 · 按净资产排名</h3><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角在地块信息、精简地图与资产地图间切换。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
+        "<h3>每天一回合 · 按净资产排名</h3><p>每周结算后展示海湾周报，开局前 12 周每人每周获得 1,000 元现金补贴。竞拍有 5 秒准备期，之后正式计时。</p><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换精简、租金与资产地图。按住 Tab 临时看租金，点地产查看档案和街道。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
         joinSeconds +
         " 秒内有对手报名则暗标 " +
         bidSeconds +
@@ -1585,6 +1574,7 @@ function refresh() {
           .map(([k, v]) => k + " " + money(v))
           .join("　") +
         "</div>" +
+        (g.paper ? btn("查看海湾周报", "news", "full") : "") +
         actions +
         (code ? btn("退出房间", "leave", "full") : ""),
       true,
@@ -1711,6 +1701,16 @@ function click(e) {
     n = Number(arg);
   hidePeek();
   if (cmd === "busy" || el.disabled) return;
+  if (cmd === "introAck") {
+    $("#intro").close();
+    return;
+  }
+  if (cmd === "browse" && popup === "tile") {
+    sel = n;
+    tilePanel();
+    dlg.scrollTop = 0;
+    return;
+  }
   if (cmd === "mode") {
     open("characters");
     return;
@@ -1844,8 +1844,10 @@ function click(e) {
     else action(cmd === "dice" ? "roll" : cmd, n);
   } else if (cmd === "cash") action("transfer", n);
   else if (cmd === "stock" || cmd === "market") open(cmd, n || 0);
-  else if (cmd === "close") close();
-  else if (cmd === "friends")
+  else if (cmd === "close") {
+    if (g.over && ["paper", "news"].includes(popup)) open("result");
+    else close();
+  } else if (cmd === "friends")
     open(location.protocol === "file:" ? "offline" : code ? "info" : "friends");
   else if (cmd === "create" || cmd === "join") {
     name = $("#nick").value.trim();
@@ -1866,12 +1868,28 @@ function click(e) {
   else open(cmd, arg == null ? null : n);
 }
 document.addEventListener("click", click);
+dlg.addEventListener("click", (e) => {
+  if (popup !== "tile" || e.target !== dlg) return;
+  const rect = dlg.getBoundingClientRect();
+  if (
+    e.clientX < rect.left ||
+    e.clientX > rect.right ||
+    e.clientY < rect.top ||
+    e.clientY > rect.bottom
+  )
+    close();
+});
 dlg.addEventListener("cancel", (e) => {
+  if (g.over && ["paper", "news"].includes(popup)) {
+    e.preventDefault();
+    open("result");
+    return;
+  }
   if (["lobby", "result", "navigate", "rent", "project"].includes(popup))
     e.preventDefault();
   else popup = "";
 });
-html("#labels", icon("layers") + "<b>地块信息</b>");
+html("#labels", icon("layers") + "<b>精简地图</b>");
 html("#radar", icon("map") + "小地图" + icon("down"));
 html("#help", icon("help") + "玩法");
 $("#city").addEventListener("chooseExit", (e) => action("direction", e.detail));
@@ -1881,6 +1899,7 @@ $("#city").addEventListener("inspect", (e) => {
 document.addEventListener("keydown", (e) => {
   if (
     !dlg.open &&
+    !$("#intro").open &&
     !receipt.open &&
     e.code === "Space" &&
     !e.target.closest("button,input,select")

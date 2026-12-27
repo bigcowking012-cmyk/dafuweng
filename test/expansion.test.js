@@ -105,14 +105,23 @@ test("all ready closes registration early, retains 20s for bids and ends immedia
     send(g, 1, "ready");
     expire(g, 300);
     if (competitors === 2) {
-      assert.equal(g.auctions[i].end, 20300);
+      assert.equal(g.auctions[i].phase, "prepare");
+      assert.equal(g.auctions[i].end, 5300);
+      assert(!act(g, g.players[0], { op: "bid", round: 1, n: 2000 }, 5299));
+      expire(g, 5300);
+      assert.equal(g.auctions[i].end, 25300);
       const bid = (id) =>
-        act(g, g.players[id], { op: "bid", round: 1, n: 2000 - id * 100 }, 500);
+        act(
+          g,
+          g.players[id],
+          { op: "bid", round: 1, n: 2000 - id * 100 },
+          5500,
+        );
       assert(bid(0));
-      expire(g, 700);
+      expire(g, 5700);
       assert.equal(g.auctions[i].phase, "bid");
       assert(bid(1));
-      expire(g, 800);
+      expire(g, 5800);
     }
     assert.equal(g.board[i].owner, 0);
     assert(!g.auctions[i]);

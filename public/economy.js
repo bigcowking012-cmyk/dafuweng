@@ -93,8 +93,9 @@ export const reserve = (g, p) =>
     (v, [k, f]) => v + Math.max(0, p.orders[k] || 0) * f.price,
     0,
   );
+export const factoryLimit = (passing) => (passing ? 2 : 4);
 export function factoryQuota(g, p) {
-  const limit = p.remaining ? 2 : 4;
+  const limit = factoryLimit(!!p.remaining);
   const used = g.firms.reduce(
     (sum, f) => sum + Math.abs(p.orders[f.id] || 0),
     0,

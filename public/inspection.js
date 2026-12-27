@@ -1,0 +1,374 @@
+import {
+  districts,
+  signpost,
+  neighbors,
+  exits,
+  arrow,
+  levels,
+  offices,
+  service,
+  businesses,
+  cost,
+  fee,
+  rent,
+  salePrice,
+  contributors,
+  canImprove,
+  parcel,
+} from "./city.js";
+import { factoryLimit } from "./economy.js";
+import { rules } from "./visits.js";
+import { valueOfLot } from "./auction.js";
+import { tuning } from "./industry.js";
+import { cards, discount } from "./deck.js";
+import { roles } from "./roles.js";
+import { fmt, money, esc, icon } from "./hud.js";
+
+const image = (k) => `<canvas aria-hidden="true" data-art="${k}"></canvas>`;
+const art = (t, lv = t.lv) =>
+  image(lv ? (t.big ? String(t.kind + 2) : "villa" + t.d + lv) : "lot");
+const name = (t, lv = t.lv) =>
+  lv
+    ? t.big
+      ? businesses[t.kind][0]
+      : levels[lv]
+    : t.big
+      ? "大型地皮"
+      : "住宅用地";
+const line = (label, v, cls = "") =>
+  `<div class="fact ${cls}"><span>${label}</span><b>${v}</b></div>`;
+const stat = (label, v) =>
+  `<div><small>${label}</small><strong>${v}</strong></div>`;
+const fold = (id, title, body) =>
+  `<details data-fold="${id}"><summary>${title}</summary>${body}</details>`;
+export function upgradeQuote(g, t, current = rent(t, g)) {
+  return t.lv >= 5 || (t.big && !t.lv)
+    ? null
+    : fee({ ...t, lv: t.lv + 1 }) + current - fee(t);
+}
+function facilities(g, t, p) {
+  const left = tuning.week - ((g.round - 1) % tuning.week) - 1;
+  const entries = [];
+  if (t.office) {
+    const info = {
+      bank: `途经可存取款，停下可贷款。周息 ${tuning.bankRate * 100}%。贷款 ${money(rules.loan)}，${rules.term} 天后还 ${money(rules.repayment)}。`,
+      insurance: `停下强制投保，每点保 ${rules.insuranceDays} 天，每天 ${rules.premium} 元。${p.cover >= g.round ? "已保至第 " + p.cover + " 天" : "当前未投保"}。`,
+      market: `途经可交易 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份，每份 5%。${left ? left + " 天后" : "今天"}结算分红。`,
+      stock: `经过或停下可用存款交易，每份 5%，日末结算，卖出扣 5%。${g.stocks.map((s) => s.name + " " + money(s.price)).join(" · ")}`,
+    }[t.office];
+    entries.push([offices[t.office], info]);
+  }
+  if (!t.price && (!t.office || t.base === "fork")) {
+    const text = {
+      start: "出发前可选择方向，经过时随机选路。",
+      fork: "停在路口可选择下次出发方向，经过随机选路。",
+      park: "停留领取休假补贴 ¥ 450。",
+      blank: "自由通行，没有过路费。",
+      plaza: "公共广场，落脚免费。",
+      fate: "停下触发个人命运。常见 70% · 稀有 25% · 罕见 5%。",
+    }[t.base];
+    if (text) entries.push([t.office ? t.name : "", text]);
+  }
+  if (["start", "fork"].includes(t.base)) {
+    const roads = p.pos === t.parcel ? exits(p) : neighbors[t.parcel];
+    entries.push([
+      p.pos === t.parcel ? "可选方向" : "相连道路",
+      roads
+        .map(
+          (i) =>
+            arrow(t.parcel, i) +
+            " " +
+            signpost(t.parcel, i).split(" · ").slice(0, 2).join(" · "),
+        )
+        .join("<br>"),
+    ]);
+  }
+  const boxes = g.boxes.filter((i) => parcel(i) === t.parcel);
+  if (boxes.length)
+    entries.push(["礼盒", "准确停在有礼盒的道路格可领取道具，经过不触发。"]);
+  return entries
+    .map(([k, v]) => `<div class="facility"><b>${k}</b> ${v}</div>`)
+    .join("");
+}
+function profile(g, t, p) {
+  const st = g.streets[t.street],
+    a = g.auctions[t.parcel],
+    owned = t.owner >= 0,
+    own = t.owner === p.id,
+    owner = g.players[t.owner],
+    held = g.board.filter((q) => q.street === t.street),
+    mine = held.filter((q) => q.owner === (owner?.id ?? p.id)).length;
+  const title = owner
+    ? `<span class="ownerSeal" style="--seal:${roles[owner.role].color}">${image("hero" + owner.role)}${esc(owner.name)}${own ? " · 我的地产" : ""}</span>`
+    : a
+      ? "竞购中 · " + a.members.length + " 人"
+      : t.ask
+        ? "系统暂持"
+        : "待售";
+  const status = [
+    a &&
+      { join: "报名中", prepare: "准备暗标", bid: "暗标中" }[a.phase] +
+        " · 确权前免租",
+    t.queued && "已列入拍卖，暂停改建和升级",
+    t.sealed && "查封至第 " + st.closed + " 天，免租且不可升级",
+    t.boom && "租金 +50% 至第 " + st.raise[t.owner] + " 天",
+    st.sale >= g.round && "地价减半至第 " + st.sale + " 天",
+    t.ask && "接手保留建筑等级及业态，暂不收费",
+    own && t.changed === g.round && "今日已购建",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const price = salePrice(g, t),
+    basis = owned
+      ? t
+      : { ...t, owner: p.id, boom: st.raise?.[p.id] >= g.round };
+  const parts = contributors(basis, g),
+    projected = parts.reduce((n, [, x]) => n + x, 0);
+  const total = owned ? projected : 0,
+    next = upgradeQuote(g, basis, projected);
+  const bill = t.big ? "服务费" : "租金";
+  let due = total,
+    note = "";
+  if (owned && !own && total) {
+    if (
+      t.big &&
+      t.kind === 2 &&
+      !g.board.some((q) => q.owner === p.id && canImprove(g, q))
+    ) {
+      due = 0;
+      note = "无可升级地产，免施工费";
+    } else if (t.big && p.cards[cards.consumption_coupon]) {
+      due = Math.floor(total / 2);
+      note = "含消费券半价";
+    } else if (!t.big && p.cards[cards.half_rent]) {
+      due = discount(total);
+      note = "已计入减租券";
+    }
+    if (!t.big && p.cards[cards.free_pass])
+      note += (note ? " · " : "") + "可选免租卡";
+  }
+  return {
+    basis,
+    parts,
+    st,
+    held,
+    mine,
+    title,
+    status,
+    total,
+    price,
+    next,
+    projected,
+    bill,
+    due,
+    note,
+    owned,
+    own,
+  };
+}
+export function quickCard(g, t, p) {
+  const extra = facilities(g, t, p);
+  if (!t.price)
+    return (
+      `<header><b>${t.office ? offices[t.office] : t.name}</b><span>${districts[t.d]}</span></header>` +
+      extra
+    );
+  const {
+    basis,
+    st,
+    held,
+    mine,
+    title,
+    status,
+    total,
+    price,
+    next,
+    projected,
+    bill,
+    due,
+    note,
+    owned,
+    own,
+  } = profile(g, t, p);
+  let rows = owned
+    ? line(own ? "当前" + bill : "踩中需付", money(due), own ? "gain" : "risk")
+    : line("购买价格", money(price), "key");
+  if (note) rows += "<small>" + note + "</small>";
+  if (t.big)
+    rows += t.lv
+      ? line("服务标价", money(fee(basis))) +
+        "<div>" +
+        businesses[t.kind][2] +
+        " " +
+        service(t.kind, t.lv).info +
+        "</div>"
+      : "<div>临街两格共用产权，首次建设前免费。</div>";
+  else if (owned && !own)
+    rows +=
+      line("本地租金", money(fee(basis))) +
+      line("同街加收", money(total - fee(t)));
+  else if (!owned)
+    rows +=
+      line("基础租金", money(fee(basis))) +
+      line("购入后合并租金", money(projected), "gain") +
+      line("人口 / 经济指数", fmt(st.pop) + " / " + st.ec);
+  if (owned) rows += line("地价", money(price));
+  if (own && t.lv < 5) {
+    rows += line(t.big && !t.lv ? "首次建设" : "升级费用", money(cost(t)));
+    if (next != null)
+      rows += line(
+        "升级后" + bill,
+        money(next) + "  (+" + fmt(next - (owned ? total : projected)) + ")",
+        "gain",
+      );
+  }
+  if (!t.big)
+    rows += line(
+      (owned ? "业主" : "本人") + "同街持有",
+      mine + " / " + held.length + " · " + st.trait,
+    );
+  return `<header><b>${t.name}</b><span>${name(t)}${t.lv ? " · Lv." + t.lv : ""}</span></header>
+ <div class="fact">${title}<span>${districts[t.d]}</span></div><div class="facts">${rows}</div>
+ ${status ? "<em>" + status + "</em>" : ""}${extra}`;
+}
+function streetInfo({ st, held }, g, t) {
+  const avg = Math.round(
+    held.reduce((v, q) => v + salePrice(g, q), 0) / held.length,
+  );
+  const counts = new Map();
+  const sites = held
+    .map((q) => {
+      const owner = g.players[q.owner],
+        color = owner ? roles[owner.role].color : "#97aba4",
+        label = owner
+          ? esc(owner.name)
+          : g.auctions[q.parcel]
+            ? "竞购中"
+            : q.ask
+              ? "系统暂持"
+              : "待售";
+      counts.set(label, (counts.get(label) || 0) + 1);
+      return `<button data-cmd="browse:${q.parcel}" style="--seal:${color}" aria-pressed="${q === t}">${art(q)}<b>${q.number} 号 · Lv.${q.lv}</b><small>${label}</small></button>`;
+    })
+    .join("");
+  return fold(
+    "street",
+    st.name + " · 街道概况",
+    `<div class="parcels">${sites}</div>` +
+      line("街道人口 / 经济指数", fmt(st.pop) + " / " + st.ec) +
+      line("特性 / 平均地价", st.trait + " · " + money(avg)) +
+      line(
+        "产权分布",
+        [...counts]
+          .map(([key, n]) => key + " " + n + "/" + held.length)
+          .join("　"),
+      ),
+  );
+}
+function commerce(t) {
+  if (!t.lv)
+    return `<h3>首次建设时选择业态</h3><div class="uses">${businesses.map(([k, prices, desc], i) => `<div>${image(String(i + 2))}<b>${k} · ${money(prices[0])}</b><small>${desc}</small></div>`).join("")}</div>`;
+  const s = service(t.kind, t.lv);
+  const tiers =
+    t.kind === 3
+      ? [
+          ["稀有道具", s.labRare],
+          ["珍稀道具", 60 - s.labRare],
+          ["研发失败", 40],
+        ]
+      : t.kind === 1
+        ? [
+            ["常见道具", s.common],
+            ["稀有道具", s.rare],
+            ["珍稀道具", 100 - s.common - s.rare],
+          ]
+        : [];
+  return (
+    `<h3>落脚服务</h3><p>${businesses[t.kind][2]} ${t.kind === 2 ? "没有可升级地产时免单。" : ""}</p>` +
+    (tiers.length
+      ? tiers
+          .map(
+            ([k, v]) =>
+              `<div class="chance">${k}<meter min="0" max="100" value="${v}"></meter>${v}%</div>`,
+          )
+          .join("") + line("业主单次成本", money(s.cost))
+      : line("服务效果", s.info))
+  );
+}
+export function inspect(g, t, p) {
+  const extra = facilities(g, t, p);
+  if (!t.price)
+    return `<div class="fileBody"><h3>${icon(t.office === "bank" ? "bank" : "pin")} ${districts[t.d]} · ${t.name}</h3>${extra}</div>`;
+  const data = profile(g, t, p);
+  const {
+    st,
+    title,
+    status,
+    total,
+    price,
+    next,
+    projected,
+    bill,
+    due,
+    note,
+    owned,
+    own,
+  } = data;
+  const h = t.history;
+  const history =
+    owned && h?.price != null
+      ? fold(
+          "history",
+          "地产经营记录 · 本次持有",
+          line(
+            "成交日 / 价格",
+            "第 " + t.acquired + " 天 · " + money(h.price),
+          ) +
+            line("累计建设支出", money(h.spent || 0)) +
+            line(
+              t.big ? "累计服务费（未扣成本）" : "累计收租",
+              money(h.income || 0),
+            ) +
+            line(
+              "收费次数 / 最近一次",
+              (h.receipts || 0) +
+                " 次 · " +
+                (h.last ? "第 " + h.last + " 天" : "暂无"),
+            ),
+        )
+      : "";
+  const priceLabel = owned ? "当前地价" : t.ask ? "系统售价" : "购买价格";
+  const rentTitle = owned
+    ? own
+      ? "当前" + bill
+      : "踩中需付"
+    : t.big
+      ? "购入后服务费"
+      : "购入后租金";
+  const { parts, basis } = data;
+  const rows = t.big
+    ? commerce(t)
+    : `<h3>${owned ? "租金明细" : "购入后租金预估"}</h3>` +
+      line("本地租金", money(fee(basis))) +
+      line(
+        "同街加收 · 其余同主半租",
+        money((owned ? total : projected) - fee(basis)),
+      ) +
+      (parts.length > 1
+        ? `<small>${parts
+            .slice(1)
+            .map(([i, x]) => g.board[i].number + " 号 +" + fmt(x))
+            .join("　")}</small>`
+        : "");
+  const construction =
+    t.lv < 5
+      ? `<h3>${t.big && !t.lv ? "首次建设" : "升级预览"}</h3><div class="buildView">
+ ${art(t)}<b>→</b>${next != null ? art(t, t.lv + 1) : ""}<div>${line(next != null ? name(t, t.lv + 1) + " · 建设费" : "首次建设费", money(cost(t)))}${own && !p.active && p.cards[cards.building_coupon] ? line("可选建设券", money(discount(cost(t))), "gain") : ""}
+ ${next != null ? line("升级后" + bill, money(next) + "  (+" + fmt(next - (owned ? total : projected)) + ")", "gain") : line("再次停留时选择建筑", "两格共用产权")}</div></div>`
+      : "<h3>已达最高等级</h3>";
+  return `<div class="fileBody"><div class="deed"><div class="lotPicture">${art(t)}</div><div><small>${districts[t.d]}　/　${t.big ? "独立大型地产" : st.name + " · " + st.trait}</small><h2>${t.name}</h2><b>${name(t)} · Lv.${t.lv}</b> <span class="stars">${"★".repeat(t.lv)}<i>${"★".repeat(5 - t.lv)}</i></span><div>${title}</div></div></div>
+ <div class="figures">${stat(priceLabel, money(price))}${stat(rentTitle, money(owned ? due : projected))}${stat("地产估值", money(valueOfLot(t)))}</div>
+ ${status || note ? `<p class="conditions">${[status, note].filter(Boolean).join(" · ")}</p>` : ""}
+ ${extra}${rows}${owned ? line("标准" + bill, money(total)) : ""}${construction}
+ ${t.big ? "" : streetInfo(data, g, t)}${history}</div>`;
+}

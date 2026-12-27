@@ -1,6 +1,7 @@
 // Public sales of developed properties run between the ordinary sealed bids and day close.
 import { choose } from "./deck.js";
 export const valueOfLot = (t) => t.price + t.lv * (t.big ? 700 : 350);
+export const previewMs = 5000;
 export const callMs = 5000;
 export const sources = {
   city_expropriation: "城市征收",
@@ -29,11 +30,13 @@ export function enqueue(g, source, p) {
   const seized =
     source === "city_expropriation" || source === "citywide_expropriation";
   g.queue.push(
-    targets.map((t) => {
+    targets.map((t, index) => {
       t.queued = true;
       const value = valueOfLot(t);
       return {
         id: ++g.lotId,
+        ordinal: index + 1,
+        total: targets.length,
         source,
         site: t.parcel,
         owner: t.owner,
@@ -58,6 +61,7 @@ export function bidPublic(g, p, { op, n, k }, now) {
   const s = g.sale;
   if (
     !s ||
+    s.preparing ||
     s.id !== k ||
     now >= s.next + (2 - s.calls) * callMs ||
     !eligible(s, p.id) ||
@@ -89,6 +93,7 @@ export function beginSale(g, now) {
         owner = g.players[s.owner];
       owner.cash += s.base;
       t.owner = -1;
+      delete t.history;
       t.boom = false;
       t.ask = s.base;
       s.paid = true;
@@ -103,12 +108,18 @@ export function beginSale(g, now) {
     high: 0,
     calls: 0,
     passed: [],
-    next: now + callMs,
+    preparing: true,
+    next: now + previewMs,
   };
 }
 export function tickSale(g, now) {
   const s = g.sale;
   if (!s || now < s.next) return;
+  if (s.preparing) {
+    s.preparing = false;
+    s.next += callMs;
+    if (now < s.next) return;
+  }
   // Each bot has a fixed ceiling. It cannot outbid itself or bid on its own forced sale.
   for (const p of g.players) {
     if (!p.auto || !eligible(s, p.id) || p.id === s.leader) continue;
@@ -132,6 +143,7 @@ export function tickSale(g, now) {
     buyer.cash -= s.high;
     if (!s.seized) seller.cash += s.high;
     t.owner = buyer.id;
+    t.history = { price: s.high };
     delete t.ask;
     t.acquired = t.changed = g.round;
   }

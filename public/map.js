@@ -1,3 +1,4 @@
+import { quickCard } from "./inspection.js";
 import { fx as motion, enabled, quiet } from "./motion.js";
 import { coins, note } from "./feedback.js";
 import { loadAtlas, scenery } from "./atlas.js";
@@ -10,7 +11,7 @@ import {
   effect,
 } from "./neighborhood.js";
 import { play } from "./sound.js";
-import { colors, islands, sprite } from "./art.js";
+import { draw as drawArt, colors, islands, sprite } from "./art.js";
 import {
   tiles,
   parcel,
@@ -286,7 +287,8 @@ let g,
   drag,
   unit,
   zoom = 1.03,
-  infoMode = 0,
+  infoMode = 1,
+  savedMode = null,
   pointedExit = null,
   hover = -1,
   anim = [],
@@ -798,6 +800,37 @@ function draw(ambient = false) {
       const fx = changes.get(i),
         age = fx && ts >= fx.at ? ((ts - fx.at) * motion.speed) / 1000 : 2;
       drawLot(c, t, unit, g.auctions[i], lit, fx?.build || !t.lv ? age : 2);
+      if (!overview && infoMode === 1 && unit > 48) {
+        const tag = t.queued
+          ? "拍"
+          : g.auctions[i]
+            ? "⌛"
+            : t.sealed
+              ? "封"
+              : t.boom
+                ? "↑"
+                : g.streets[t.street].sale >= g.round
+                  ? "折"
+                  : t.lv === 5
+                    ? "♛"
+                    : "";
+        if (tag) {
+          const x = (t.plot.w * 0.5 - 0.085) * unit,
+            y = -(t.plot.h * 0.5 - 0.1) * unit,
+            r = Math.min(15, Math.max(9, unit * 0.117));
+          ellipse(
+            c,
+            x,
+            y,
+            r,
+            r,
+            tag === "♛" ? "#ffd04d" : "#ac3d29",
+            "#fff6cf",
+            2,
+          );
+          text(c, tag, x, y, r * 1.23, tag === "♛" ? "#603616" : "#fff");
+        }
+      }
       if (fx && !overview) {
         c.scale(unit / 100, unit / 100);
         effect(c, age, fx.build, t.big, fx.special, fx.gain);
@@ -1105,63 +1138,16 @@ function draw(ambient = false) {
     box(c, tx - 130, ty, 260, 56, 11, "#12394ef7", "#ffda75", 1.5);
     text(c, signpost(me.pos, pointedExit), tx, ty + 16, 13, "white");
     text(c, "点击箭头选定方向", tx, ty + 38, 13, "#ffda75");
-  } else if (highlight?.price && !overview && !drag && map.clientWidth > 580) {
-    const a = highlight,
-      st = g.streets[a.street];
-    const owner =
-      a.owner >= 0
-        ? g.players[a.owner].name
-        : g.auctions[a.parcel]
-          ? g.players[visibleOwner(g, a)].name + " · 竞购中"
-          : "待售";
-    const title = a.name + " · " + owner + "  ¥" + salePrice(g, a);
-    const sub = a.big
-      ? a.kind < 0
-        ? "独立大型地 · 临街两格"
-        : a.lv === 0
-          ? "地皮 · 规划" + businesses[a.kind][0] + " · 暂不收费"
-          : businesses[a.kind][0] + " · 落脚费 " + fee(a)
-      : a.owner < 0
-        ? "基础租金 " + fee(a) + " · 人口 " + st.pop + " · 经济 " + st.ec
-        : "本地 " +
-          fee(a) +
-          " + 同街 " +
-          (rent(a, g) - fee(a)) +
-          " = " +
-          rent(a, g);
-    const tx = Math.min(w - 145, Math.max(145, X(a.plot.x))),
-      ty =
-        Y(a.plot.y) > h / 2
-          ? Y(a.plot.y) - unit * (a.big ? 0.97 : 0.6) - 86
-          : Y(a.plot.y) + unit * (a.big ? 0.97 : 0.6);
-    box(c, tx - 144, ty, 288, 82, 12, "#10334cf7", "#fff3cc", 2);
-    text(c, title, tx, ty + 17, 14, "#fffbe3");
-    text(c, sub, tx, ty + 41, 14, "#ffcf60");
-    text(
-      c,
-      (a.office ? offices[a.office] : districts[a.d]) + " · " + st.trait,
-      tx,
-      ty + 63,
-      13,
-      "#abe9df",
-    );
-  } else if (highlight && !highlight.price && !overview && !drag) {
-    const a = highlight;
-    const hint = a.office
-      ? "途经存取款 · 停留可贷款"
-      : {
-          park: "停留奖励 ¥450",
-          plaza: "公共广场",
-          fate: "停留触发命运事件",
-          blank: "沿海湾步道前进",
-        }[a.base] || "停留可选方向 · 途经随机";
-    const tx = Math.min(w - 111, Math.max(111, X(a.x)));
-    const ty =
-      Y(a.y) < h / 2 ? Y(a.y) + unit * 0.55 : Y(a.y) - unit * 0.55 - 60;
-    box(c, tx - 109, ty, 218, 58, 12, "#10334cf7", "#ffefc8", 1.5);
-    text(c, a.office ? offices[a.office] : a.name, tx, ty + 16, 14, "white");
-    text(c, hint, tx, ty + 39, 13, "#ffda71");
   }
+  if (!ambient)
+    showPreview(
+      !drag && !overview && pointedExit == null && highlight,
+      me,
+      X,
+      Y,
+      w,
+      h,
+    );
   drawPayments(c, points, X, Y, ts);
   const overviewButton = document.querySelector('[data-cmd="overview"]');
   if (overviewButton.getAttribute("aria-pressed") !== String(overview)) {
@@ -1300,6 +1286,10 @@ export function updateMap(newGame, me, reset) {
   id = me;
   if (reset) {
     actorPoints.length = 0;
+    savedMode = null;
+    infoMode = 1;
+    document.querySelector("#labels b").textContent = "精简地图";
+    document.querySelector("#labels").setAttribute("aria-pressed", "false");
     drag = null;
     hover = -1;
     focusId = id;
@@ -1363,15 +1353,8 @@ export function updateMap(newGame, me, reset) {
 export function camera(cmd, n) {
   if (g.sale) return;
   if (cmd === "labels") {
-    // Standard → scenery → ownership → standard.
-    infoMode = (infoMode + 1) % 3;
-    const button = document.querySelector("#labels");
-    button.setAttribute("aria-pressed", String(infoMode !== 1));
-    button.querySelector("b").textContent = [
-      "地块信息",
-      "精简地图",
-      "资产地图",
-    ][infoMode];
+    savedMode = null;
+    setLayer([2, 0, 1][infoMode]);
   }
   if (cmd === "radar") {
     mini.hidden = !mini.hidden;
@@ -1446,11 +1429,102 @@ function hit(e) {
     }
   return index;
 }
+
+function setLayer(mode) {
+  infoMode = mode;
+  const b = document.querySelector("#labels");
+  b.setAttribute("aria-pressed", String(mode !== 1));
+  b.querySelector("b").textContent = ["租金地图", "精简地图", "资产地图"][mode];
+  draw();
+}
+function releaseLayer() {
+  if (savedMode === null) return;
+  const mode = savedMode;
+  savedMode = null;
+  setLayer(mode);
+}
+document.addEventListener("keydown", (e) => {
+  if (
+    e.key !== "Tab" ||
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.shiftKey ||
+    e.target.closest("input,select,textarea,dialog,[popover]") ||
+    document.querySelector("dialog[open]") ||
+    g?.sale
+  )
+    return;
+  e.preventDefault();
+  if (!e.repeat && savedMode === null) {
+    savedMode = infoMode;
+    setLayer(0);
+  }
+});
+document.addEventListener("keyup", (e) => {
+  if (e.key === "Tab") releaseLayer();
+});
+window.addEventListener("blur", releaseLayer);
+
+const card = document.querySelector("#mapCard");
+let waitingFor = null,
+  showAfter = 0,
+  delay,
+  markup = "";
+function showPreview(t, p, X, Y, w, h) {
+  if (!t || inMotion() || document.querySelector("dialog[open]")) {
+    card.hidden = true;
+    waitingFor = null;
+    clearTimeout(delay);
+    return;
+  }
+  if (t.parcel !== waitingFor) {
+    waitingFor = t.parcel;
+    showAfter = performance.now() + 180;
+    card.hidden = true;
+  }
+  if (performance.now() < showAfter) {
+    clearTimeout(delay);
+    delay = setTimeout(
+      () => draw(),
+      Math.ceil(showAfter - performance.now()) + 1,
+    );
+    return;
+  }
+  const content = quickCard(g, t, p) + "<footer>左键查看完整详情　›</footer>";
+  if (content !== markup) {
+    markup = content;
+    card.innerHTML = content;
+    card.querySelectorAll("canvas").forEach(drawArt);
+  }
+  card.hidden = false;
+  const a = t.plot || t,
+    x = X(a.x),
+    y = Y(a.y),
+    dx = (a.w || 0.8) * unit * 0.5 + 12,
+    dy = (a.h || 0.8) * unit * 0.5 + 12;
+  const cw = card.offsetWidth,
+    ch = card.offsetHeight;
+  let left = x + dx,
+    top = y - ch / 2;
+  if (left + cw > w - 8) {
+    if (x - dx - cw >= 8) left = x - dx - cw;
+    else {
+      left = x - cw / 2;
+      top = y < h / 2 ? y + dy : y - dy - ch;
+    }
+  }
+  card.style.left = Math.max(8, Math.min(w - cw - 8, left)) + "px";
+  card.style.top = Math.max(8, Math.min(h - ch - 8, top)) + "px";
+}
 map.onwheel = (e) => {
   e.preventDefault();
   camera("zoom", e.deltaY < 0 ? 0.1 : -0.1);
 };
 map.onpointerdown = (e) => {
+  if (e.button !== 0) return;
+  card.hidden = true;
+  waitingFor = null;
   if (g.sale) return;
   map.setPointerCapture(e.pointerId);
   drag = { x: e.clientX, y: e.clientY, c: center };
@@ -1488,6 +1562,7 @@ map.onpointerleave = () => {
 };
 map.onpointercancel = () => (drag = null);
 map.onpointerup = (e) => {
+  if (e.button !== 0 || !drag) return;
   if (g.sale) return;
   const i = hit(e);
   const exit = arrowHit(e);
