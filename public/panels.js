@@ -1,3 +1,4 @@
+import { fateArt, drawReaction } from "./event-art.js";
 import { pictogram, rarityNames } from "./icons.js";
 import { deck, movement, shopPrices } from "./deck.js";
 import { available, targets } from "./actions.js";
@@ -157,7 +158,8 @@ export function announce(g, p, esc) {
   const el = document.querySelector("#bulletin");
   el.className = f ? "tone" + f.tone : "tone0";
   el.innerHTML = f
-    ? "<small>命运 · " +
+    ? fateArt(f) +
+      "<small>命运 · " +
       ["常见", "稀有", "罕见"][f.tier] +
       " · " +
       ["幸运", "厄运", "普通"][f.tone] +
@@ -169,6 +171,7 @@ export function announce(g, p, esc) {
       (p.warnings?.length ? "企业周报与结算" : "全城均富公告") +
       "</b>" +
       messages.map(esc).join("<br>");
+  if (f) drawReaction(el.querySelector("canvas"), p.role, f.tone);
   el.showPopover();
   clearTimeout(timer);
   timer = setTimeout(() => el.hidePopover(), f ? 3200 : 6000);

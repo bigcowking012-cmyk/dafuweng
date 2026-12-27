@@ -1,3 +1,4 @@
+import { panorama } from "./event-art.js";
 import { landmarkId } from "./landmarks.js";
 import { turnSound } from "./sound.js";
 import { $, html, esc, money, btn, icon } from "./hud.js";
@@ -101,9 +102,9 @@ export function opening(g, p) {
     : `暗标限时 ${bidSeconds} 秒，每人秘密报价一次。高价成交，同价抽签。超时按底价，未中标全额退回预付底价。`;
   html(
     "#intro",
-    `<div class="paperKicker">${pub ? "公开拍卖" : "秘密报价"}　·　开场公告</div><h2>${title}</h2><p>${summary}</p>
+    `${panorama(pub ? "auction" : "sealed")}<div class="paperKicker">${pub ? "公开拍卖" : "秘密报价"}　·　开场公告<span class="auctionClock">开拍倒计时 <b data-time="${pub ? s.next : a.end}"></b></span></div><h2>${title}</h2>${summary ? "<p>" + summary + "</p>" : ""}
  <div class="deed"><div class="lotPicture"><canvas data-art="${art}"></canvas></div><div><small>${districts[t.d]} · ${t.lv ? (t.big ? businesses[t.kind][0] : levels[t.lv]) + " Lv." + t.lv : "地皮"}</small><h3>${t.name}</h3>底价 <b>${money(pub ? s.base : a.price)}</b></div></div>
- <p>${text}</p><strong>${label}</strong><p>即将开始${pub ? "公开加价拍卖" : "暗标竞价"} · <b data-time="${pub ? s.next : a.end}"></b></p>${btn("知道了", "introAck", "ok full")}`,
+ <p>${text}</p><strong>${label}</strong>${btn("知道了", "introAck", "ok full")}`,
   );
   if (!intro.open) intro.showModal();
   protect(intro);
@@ -112,11 +113,11 @@ export function newspaper(g, p, full) {
   const w = g.paper,
     r = p.weeklyIncome;
   if (!w || w.day !== r?.day) return "";
-  return `<div class="paper"><div class="paperKicker">晴港市　/　第 ${w.week} 周　·　第 ${w.day - tuning.week + 1}～${w.day} 天</div>
+  return `<div class="paper">${panorama("weekly")}<div class="paperKicker">晴港市　/　第 ${w.week} 周　·　第 ${w.day - tuning.week + 1}～${w.day} 天</div>
  ${r.subsidy ? `<div class="aid"><b>城市扶持补贴　+${money(r.subsidy)}</b><span>现金已到账 · 第 ${w.week}/${aid.weeks} 周${w.week === aid.weeks ? " · 扶持期结束" : ""}</span></div>` : ""}
  <h3>本周关注</h3>${w.stories.map((s) => "<p>" + esc(s) + "</p>").join("")}
  <div class="figures"><div>工厂分红 · 存款<strong>+${money(r.dividend)}</strong></div><div>银行利息 · 存款<strong>+${money(r.interest)}</strong></div></div>
- ${full && w.featured != null && !g.over ? btn("查看周报企业", "firm:" + w.featured, "full") : ""}${full ? r.detail.map((s) => "<p>" + esc(s) + "</p>").join("") : btn("查看周报与快讯", "news", "full") + btn("知道了", "close", "ok full")}</div>`;
+ ${full && w.featured != null && !g.over ? btn("查看周报企业", "firm:" + w.featured, "full") : ""}${full ? r.detail.map((s) => "<p>" + esc(s) + "</p>").join("") : '<div class="paperActions">' + btn("查看周报与快讯", "news", "full") + btn("知道了", "close", "ok full") + "</div>"}</div>`;
 }
 function schedule(fn, delay) {
   timers.push(setTimeout(fn, delay));

@@ -27,6 +27,9 @@ const bundle = execFileSync(
   ["public/app.js", "--bundle", "--minify"],
   { encoding: "utf8" },
 );
+const atlas = embed(["events"], "webp", "image/webp").events;
+const css = read("style.css");
+assert(css.includes("events.webp"), "Update notification atlas path");
 const style = '<link rel="stylesheet" href="style.css" />';
 const script = '<script type="module" src="app.js"></script>';
 const html = read("index.html");
@@ -37,7 +40,10 @@ assert(
 writeFileSync(
   process.argv[2] || "solo.html",
   html
-    .replace(style, () => "<style>" + read("style.css") + "</style>")
+    .replace(
+      style,
+      () => "<style>" + css.replaceAll("events.webp", atlas) + "</style>",
+    )
     .replace(
       script,
       () =>

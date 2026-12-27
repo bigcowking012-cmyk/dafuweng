@@ -1,3 +1,4 @@
+import { panorama, bay } from "./event-art.js";
 import { landmarkId } from "./landmarks.js";
 import { foldPaper } from "./feedback.js";
 import {
@@ -154,10 +155,13 @@ function solo(limit = defaultDays) {
   resetMap = true;
   seenNotice = seenResult = 0;
   seenCall = "";
+  // Rotate the three local opponents through the full cast without changing seat count.
   const lineup = [
     soloRole,
-    ...[2, 3, 1, 4, 5, 0].filter((i) => i !== soloRole),
-  ].slice(0, 4);
+    ...[1, 2, 3].map(
+      (i) => (soloRole + Math.floor((i * roles.length) / 4)) % roles.length,
+    ),
+  ];
   g = game(
     lineup.map((i) => roles[i].name),
     limit,
@@ -833,7 +837,8 @@ function showReceipts() {
   receipt.dataset.key = next.key;
   html(
     "#receipt",
-    "<h2>" +
+    panorama(next.won ? "won" : "refund") +
+      "<h2>" +
       (next.won ? "中标 · 购买成功" : "竞买结束 · 未中标") +
       "</h2><p>" +
       esc(next.winner) +
@@ -1240,37 +1245,18 @@ function buildingPanel(p, free) {
 }
 function picker(current, inRoom) {
   const r = roles[current];
-  return (
-    '<div class="wardrobe"><div class="star" style="--tone:' +
-    r.color +
-    '"><canvas data-art="actor' +
-    current +
-    '"></canvas><b>' +
-    r.name +
-    "</b><small>" +
-    r.job +
-    '</small></div><div class="roleGrid">' +
-    roles
-      .map((role, i) => {
-        const taken = inRoom && seats.some((q, j) => j !== me && q.role === i);
-        return btn(
-          '<canvas data-art="hero' +
-            i +
-            '"></canvas>' +
-            role.name +
-            "<small>" +
-            (taken ? "已选用" : i === current ? "已选择" : "") +
-            "</small>",
-          "role:" + i,
-          i === current ? "picked" : "",
-          taken,
-        );
-      })
-      .join("") +
-    '</div></div><p class="quote">「' +
-    r.line +
-    "」</p>"
-  );
+  const choices = roles
+    .map((role, i) => {
+      const taken = inRoom && seats.some((q, j) => j !== me && q.role === i);
+      return `<button class="${i === current ? "picked" : ""}" data-cmd="role:${i}" style="--tone:${role.color}" aria-pressed="${i === current}" ${taken ? "disabled" : ""}>
+    <canvas data-art="hero${i}"></canvas><b>${role.name}</b>${taken ? "<small>已选用</small>" : i === current ? icon("check") : ""}</button>`;
+    })
+    .join("");
+  return `<div class="wardrobe">
+    <div class="star" style="--tone:${r.color}">${bay()}<canvas data-art="actor${current}"></canvas>
+    <div><b>${r.name}</b><small>${r.job}</small></div></div>
+    <div class="roleGrid">${choices}</div>
+   </div><p class="quote">「${r.line}」</p>`;
 }
 function refresh() {
   let p = player(),
@@ -1482,23 +1468,29 @@ function refresh() {
         : "<p>等待房主选择</p>";
     panel(
       "第 " + g.round + " 天 · " + (g.final ? "最终排名" : "阶段排名"),
-      '<div class="champion">' +
+      '<div class="results"><div>' +
+        panorama("podium") +
+        '<div class="champion">' +
         icon("crown") +
         '<canvas data-art="actor' +
         winner.role +
         '"></canvas><b>' +
         esc(winner.name) +
         " · 净资产第一</b></div>" +
+        '</div><div class="podiumRanks">' +
         $("#ranks .list").innerHTML +
+        "</div></div>" +
         '<div class="detail"><b>我的资产</b><br>' +
         Object.entries(balances(g, p))
           .filter(([, v]) => v !== 0)
           .map(([k, v]) => k + " " + money(v))
           .join("　") +
         "</div>" +
+        '<div class="resultChoices">' +
         (g.paper ? btn("查看海湾周报", "news", "full") : "") +
         actions +
-        (code ? btn("退出房间", "leave", "full") : ""),
+        (code ? btn("退出房间", "leave", "full") : "") +
+        "</div>",
       true,
     );
   }
@@ -1548,24 +1540,14 @@ function refresh() {
         seats.length +
         " / 6 人</p>" +
         (popup === "lobby" ? picker(seats[me].role, true) : "") +
+        '<div class="crew">' +
         seats
           .map(
             (s, i) =>
-              "<p>" +
-              esc(s.name) +
-              " · " +
-              roles[s.role].name +
-              "　" +
-              (s.online
-                ? i === host
-                  ? "房主"
-                  : s.ready
-                    ? "已准备"
-                    : "在线"
-                : "离线") +
-              "</p>",
+              `<div title="${roles[s.role].name}"><canvas data-art="hero${s.role}"></canvas><b>${esc(s.name)}</b><small>${!s.online ? "离线" : i === host ? "房主" : s.ready ? "已准备" : "在线"}</small></div>`,
           )
           .join("") +
+        "</div>" +
         btn("复制邀请链接", "copy", "full") +
         (popup === "info" && host === me && !g.limit
           ? btn("本轮结束后结算", "finish", "full", g.endRequested)

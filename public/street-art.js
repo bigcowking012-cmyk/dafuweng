@@ -1,0 +1,191 @@
+// Transparent 96-unit drawings. Map sprites are cached at 2×, including boats.
+const ink = "#142f4a",
+  ivory = "#fffae7",
+  gold = "#ffbf28",
+  red = "#ff5943",
+  aqua = "#72f3ff";
+const drawings = {
+  start: flag,
+  park,
+  plaza: fountain,
+  fate: chance,
+  roadblock,
+  mine,
+  boat0: (p) => sloop(p, red, "#c92e50"),
+  boat1: (p) => sloop(p, "#1ccaaa", "#0c85a5"),
+  boat2: (p) => sloop(p, "#ffba19", "#f1642e"),
+};
+export function drawStreet(canvas, key) {
+  if (!Object.hasOwn(drawings, key)) return false;
+  canvas.width = canvas.height = 192;
+  const c = canvas.getContext("2d");
+  c.scale(2, 2);
+  c.lineWidth = 4;
+  c.lineJoin = "round";
+  c.lineCap = "round";
+  function paint(shape, fill, edge = ink, width = 4) {
+    if (fill) {
+      c.fillStyle = fill;
+      c.fill(shape);
+    }
+    if (edge) {
+      c.lineWidth = width;
+      c.strokeStyle = edge;
+      c.stroke(shape);
+    }
+  }
+  function path(d, ...style) {
+    paint(new Path2D(d), ...style);
+  }
+  function dot(x, y, r, ...style) {
+    const shape = new Path2D();
+    shape.arc(x, y, r, 0, 2 * Math.PI);
+    paint(shape, ...style);
+  }
+  function box(x, y, w, h, r, ...style) {
+    const shape = new Path2D();
+    shape.roundRect(x, y, w, h, r);
+    paint(shape, ...style);
+  }
+  drawings[key]({ path, dot, box, c });
+  return true;
+}
+
+function flag({ path, box, dot }) {
+  path("M19 73H45L55 83Q59 89 48 89H13Q6 89 12 81Z", "#245473");
+  box(17, 73, 30, 8, 4, gold);
+  path("M29 74V10", null, ink, 10);
+  path("M28 72V12", null, ivory, 4);
+  path(
+    "M32 14Q45 3 61 13Q74 21 89 11L83 34L89 55Q73 65 56 56Q44 49 32 58Z",
+    red,
+  );
+  path(
+    "M34 44Q46 35 61 44Q72 51 84 44L87 54Q72 62 57 54Q44 47 34 55Z",
+    "#cd2446",
+    null,
+  );
+  path("M37 18Q45 12 52 15", null, "#ffab74", 4);
+  path(
+    "M61 19L65 29L76 30L67 37L69 47L60 42L50 47L52 37L44 30L55 29Z",
+    ivory,
+    null,
+  );
+  dot(29, 10, 6, gold);
+  dot(27, 8, 2, ivory, null);
+}
+function park({ path, box, dot }) {
+  path(
+    "M8 80Q13 69 26 73L51 70Q60 63 71 70Q87 69 91 84L83 87H13Q6 86 8 80Z",
+    "#78ce4a",
+  );
+  box(27, 43, 12, 36, 4, "#db8d44");
+  path(
+    "M32 60Q16 70 8 57Q0 43 12 34Q9 14 28 14Q47-2 57 20Q72 24 66 41Q75 61 51 62Q41 66 32 60Z",
+    "#189368",
+  );
+  path(
+    "M31 50Q13 60 9 42L16 35Q13 17 30 17Q46 3 55 23Q66 25 63 39Q58 48 49 46Q38 55 31 50Z",
+    "#81d839",
+    null,
+  );
+  path("M20 30Q22 22 31 22L36 18", null, "#e2ff81", 6);
+  dot(43, 35, 5, "#ffe373", null);
+  for (const x of [51, 78]) path("M" + x + " 67v14", null, ink, 6);
+  box(43, 51, 43, 14, 4, "#ff9335");
+  box(41, 67, 48, 9, 4, "#ffc041");
+  path("M48 55H80", null, "#ffdc84", 3);
+  dot(17, 78, 4, ivory, null);
+  dot(23, 74, 3, gold, null);
+}
+function fountain({ path, dot }) {
+  path("M7 64Q41 43 89 64L86 77C77 94 18 94 10 77Z", "#79b1dc");
+  path("M7 64C9 46 87 46 89 64C89 85 7 85 7 64Z", aqua);
+  path("M15 65C19 54 77 54 81 65C77 75 20 75 15 65Z", "#259ade", null);
+  path("M37 47L32 65Q48 74 64 65L59 47Z", "#bed8ec");
+  path("M43 51L40 64", null, ivory, 5);
+  path("M23 36Q48 26 73 36Q70 54 48 54Q26 54 23 36Z", ivory);
+  path("M26 37Q48 31 70 37Q66 43 48 43Q30 43 26 37Z", "#28b7e9", null);
+  for (const [d, w] of [
+    ["M48 35V9", 8],
+    ["M40 33Q25 7 13 30M56 33Q71 7 83 30", 6],
+    ["M36 39Q24 45 24 61M60 39Q72 45 72 61", 5],
+  ]) {
+    path(d, null, ink, w + 5);
+    path(d, null, aqua, w);
+  }
+  dot(48, 12, 7, ivory, ink, 3);
+  dot(48, 13, 4, aqua, null);
+  for (const x of [12, 84]) dot(x, 40, 4, aqua, ink, 3);
+}
+function chance({ c, path, box, dot }) {
+  c.translate(48, 48);
+  c.rotate(-0.24);
+  box(-30, -38, 55, 72, 8, "#ff753e");
+  c.rotate(0.38);
+  box(-25, -36, 55, 72, 8, "#ffe569");
+  box(-20, -31, 45, 61, 5, "#713bc5", "#bf6425", 2);
+  path("M-19-6V-25Q-19-30-14-30H19Q23-30 24-27L-19 10Z", "#ac6af2", null);
+  path("M-9-11C-9-26 19-24 14-9C12-3 2-4 2 5", null, ink, 14);
+  path("M-9-11C-9-26 19-24 14-9C12-3 2-4 2 5", null, ivory, 8);
+  dot(2, 18, 6, ivory, ink, 3);
+  c.rotate(-0.14);
+  path("M37-41L40-34L47-31L40-28L37-21L34-28L27-31L34-34Z", gold, ink, 2);
+}
+function roadblock({ path, box, dot }) {
+  for (const x of [21, 75]) {
+    box(x - 5, 26, 10, 58, 4, "#abc4d6");
+    box(x - 13, 78, 26, 8, 3, "#7891a9");
+    box(x - 8, 10, 16, 22, 8, "#ff6335");
+    dot(x - 2, 17, 3, "#ffe891", null);
+  }
+  box(5, 29, 86, 36, 5, ivory);
+  for (const x of [8, 34, 60]) {
+    path("M" + x + " 62l13 -30h14l-13 30Z", red, null);
+  }
+  path("M9 59H87", null, "#98433a61", 6);
+  for (const x of [15, 81]) dot(x, 46, 3, ink, null);
+}
+function mine({ path, dot, box }) {
+  path("M53 35Q49 10 74 17", null, ink, 9);
+  path("M53 35Q49 10 74 17", null, gold, 4);
+  path(
+    "M76 4L79 12L89 9L85 18L92 24L82 25L80 34L73 27L65 31L67 22L60 16L70 14Z",
+    gold,
+    ink,
+    3,
+  );
+  dot(76, 19, 5, ivory, null);
+  box(33, 23, 27, 19, 5, "#eb6850");
+  dot(44, 59, 31, "#233352");
+  path(
+    "M17 55Q22 30 46 31Q60 31 68 46Q40 39 31 74Q17 69 17 55Z",
+    "#546e96",
+    null,
+  );
+  path("M23 50Q26 43 34 40", null, "#bfdbf5", 5);
+  path("M46 45L61 71H31Z", gold, ink, 3);
+  path("M46 54V60", null, ink, 4);
+  dot(46, 66, 2, ink, null);
+}
+function sloop({ path, dot, box }, cloth, shade) {
+  path("M12 88H82", null, "#a4ebf6", 3);
+  path("M47 73V6", null, ink, 4);
+  path("M46 5L23 10L46 15Z", cloth, ink, 2);
+  path("M51 14Q78 37 84 60L51 63Q59 39 51 14Z", ivory, ink, 3);
+  path("M56 37Q66 42 76 45L80 53Q67 51 56 46Z", cloth, null);
+  path("M43 18Q15 34 10 62L43 62Q36 38 43 18Z", cloth, ink, 3);
+  path("M40 22Q27 38 25 61L42 61Q35 37 40 22Z", shade, null);
+  path("M15 51Q25 48 39 49L40 55Q24 54 13 58Z", ivory, null);
+  box(31, 61, 29, 12, 4, "#e6f7fd", ink, 3);
+  box(48, 64, 7, 6, 2, "#1961a2", null);
+  path("M7 66Q49 73 90 65Q82 85 68 86L24 85Q13 82 7 66Z", "#24538d", ink, 3);
+  path("M10 68Q49 75 87 67L82 74Q41 80 13 74Z", gold, null);
+  for (const x of [28, 39, 50]) dot(x, 80, 2, ivory, null);
+  path(
+    "M8 83Q13 80 17 85Q22 89 27 86M68 86Q74 88 78 84Q82 81 88 84",
+    null,
+    "#d9fcff",
+    3,
+  );
+}

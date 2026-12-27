@@ -1763,62 +1763,178 @@ canvas[data-art^="villa"],
 #city {
   image-rendering: auto;
 }
+/* The harbor portrait and ten choices share a fixed two-row layout. */
+#dialog:is([data-page="characters"], [data-page="lobby"]) {
+  width: min(872px, 94vw);
+  background: #fff7e4;
+}
 .wardrobe {
   display: grid;
-  grid-template-columns: 30% 1fr;
-  gap: 12px;
+  grid-template-columns: 28% 1fr;
+  gap: 19px;
+  padding-top: 6px;
+}
+.star,
+.fateArt {
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  background: linear-gradient(#5dd0ff, #fbecc5 76%);
+}
+svg.stageBay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: none;
+  z-index: -1;
 }
 .star {
   display: flex;
-  align-items: center;
   flex-direction: column;
-  justify-content: center;
-  background: linear-gradient(0deg, #fff4cc, var(--tone));
-  border: 2px solid #173956;
-  border-radius: 17px;
-  padding: 5px;
+  justify-content: end;
+  align-items: center;
+  border: 2px solid #1b425b;
+  border-radius: 18px;
+  box-shadow: 0 4px #153a50;
+}
+.star .stageBay {
+  width: 193%;
+  left: -52%;
 }
 .star canvas {
+  height: clamp(156px, 22vh, 218px);
+  width: auto;
+  image-rendering: auto;
+  margin-bottom: -4px;
+  filter: drop-shadow(0 5px 0 #153a5040);
+}
+.star div {
+  background: #163954;
+  color: #fff7e0;
   width: 100%;
-  max-width: 142px;
+  text-align: center;
+  border-top: 5px solid var(--tone);
+  padding: 6px 0 10px;
+}
+.star b {
+  font-size: 22px;
+  letter-spacing: 1px;
 }
 .star small {
-  font-size: 12px;
-  text-align: center;
+  display: block;
+  font-size: 14px;
+  color: #c2f5fc;
 }
 .roleGrid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 9px;
 }
 .roleGrid button {
-  display: flex;
+  position: relative;
   flex-direction: column;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tone) 30%, #fff) 67%,
+    #fffdf6 67%
+  );
+  border-color: #2a475d;
+  box-shadow: 0 3px #24415b;
+  isolation: isolate;
   min-width: 0;
-  font-size: 14px;
-  padding: 4px;
-  gap: 2px;
-}
-.roleGrid button.picked {
-  background: #ffdc76;
-}
-.roleGrid small {
-  font-size: 11px;
-  min-height: 15px;
+  font-size: 16px;
+  gap: 3px;
+  padding: 4px 0;
 }
 .roleGrid canvas {
-  width: 47px;
-  height: 47px;
+  width: clamp(61px, 9.6vh, 92px);
+  height: auto;
+  image-rendering: auto;
+  max-width: 90%;
+}
+.roleGrid .picked {
+  background: linear-gradient(#ffc644, #ffed9b 67%, #193d5b 67%);
+  color: white;
+  outline: 3px solid #ffad24;
+  outline-offset: 1px;
+}
+.roleGrid button svg {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 3px;
+  width: 22px;
+  height: 22px;
+  color: #173a4b;
+  background: #fff2a6;
+  border: 2px solid;
+  border-radius: 50%;
+  stroke-width: 4;
+}
+.roleGrid button small {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  font-size: 12px;
+  border-radius: 6px 0 0 6px;
+  background: #123550;
+  color: white;
+  padding: 1px 5px;
 }
 .quote {
-  color: #14565a;
+  font-size: 17px;
+  color: #155262;
   text-align: center;
+  font-weight: 750;
+  margin: 14px 0 1px;
 }
 #dialog[data-page="lobby"] p {
-  margin: 6px 0;
+  margin: 5px 0 8px;
 }
-#dialog[data-page="lobby"] .star canvas {
-  width: 90%;
+#dialog[data-page="lobby"] .quote {
+  margin-top: 12px;
+}
+.crew {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(247px, 100%), 1fr));
+  gap: 5px;
+}
+.crew > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #f8eacb;
+  padding: 4px 9px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.crew small {
+  margin-left: auto;
+  color: #265858;
+}
+.crew canvas {
+  width: 32px;
+  image-rendering: auto;
+}
+@media (max-height: 780px) {
+  #dialog[data-page="lobby"] .star canvas {
+    height: 126px;
+  }
+  #dialog[data-page="lobby"] .star div {
+    padding: 2px 0 5px;
+  }
+  #dialog[data-page="lobby"] .roleGrid canvas {
+    width: 51px;
+  }
+  #dialog[data-page="lobby"] .roleGrid button {
+    font-size: 14px;
+  }
+  #dialog[data-page="lobby"] .full {
+    min-height: 34px;
+    margin-top: 7px;
+    padding: 5px;
+  }
 }
 
 /* Shared action cues. Use painted rings so buttons never move their neighbours. */
@@ -2534,10 +2650,7 @@ body:has(dialog[open]) #mapCard {
   justify-content: center;
   margin-top: 13px;
 }
-#intro,
-#dialog[data-page="paper"] {
-  width: min(490px, 95vw);
-}
+
 #intro {
   border: 2px solid #123b53;
   border-radius: 19px;
@@ -2545,21 +2658,6 @@ body:has(dialog[open]) #mapCard {
     0 4px #dbb789,
     0 7px #173e54;
   background: var(--paper);
-}
-#intro h2 {
-  font-size: 25px;
-  margin: 9px 0;
-}
-#intro .lotPicture {
-  width: 120px;
-  height: 99px;
-}
-#intro .lotPicture canvas {
-  width: 102px;
-  height: 88px;
-}
-#intro .deed {
-  padding: 0;
 }
 #intro strong {
   color: #9f501c;
@@ -3921,7 +4019,8 @@ dialog[data-guarded] button {
   cursor: default;
 }
 dialog[data-guarded] button.ok {
-  background-image: linear-gradient(#ffffff66, #ffffff66);
+  background-color: #0b736b;
+  background-image: linear-gradient(#10354a66, #10354a66);
   background-repeat: no-repeat;
   animation: readTime 1.5s linear forwards;
 }
@@ -4104,13 +4203,13 @@ html.guides .bidFloat {
 }
 /* Goods and inventory */
 #dialog:is([data-page="items"], [data-page="shop"]) {
-  width: min(740px, 89vw);
+  width: min(820px, 89vw);
 }
 .itemGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 12px;
-  max-height: 49vh;
+  max-height: 55vh;
   overflow: auto;
   padding: 10px 7px 16px;
 }
@@ -4229,4 +4328,293 @@ html.guides .bidFloat {
   height: 56px;
   align-self: center;
   object-fit: contain;
+}
+/* Crop one illustrated cell, allowing for seam bleed at fractional device scales. */
+.panorama {
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  aspect-ratio: 2.3;
+  max-height: 32vh;
+  isolation: isolate;
+  background: #1c6375;
+  box-shadow: 0 2px 0 #103149;
+  pointer-events: none;
+}
+.panorama:before {
+  content: "";
+  display: block;
+  position: absolute;
+  width: 102%;
+  aspect-ratio: 2.25;
+  left: -1%;
+  top: 50%;
+  translate: 0 -50%;
+  background: url("events.webp") var(--col) var(--row) / 200% 300% no-repeat;
+}
+#intro,
+#receipt,
+#dialog:is([data-page="paper"], [data-page="result"]) {
+  width: min(610px, 92vw);
+  background: #fff9e9;
+}
+#intro,
+#receipt {
+  padding: 16px 19px 21px;
+}
+#intro .paperKicker {
+  margin: 12px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#intro h2,
+#receipt h2 {
+  margin: 10px 0 6px;
+  line-height: 1.2;
+  font-size: 24px;
+}
+#intro p,
+#receipt p {
+  margin: 6px 0;
+  line-height: 1.5;
+}
+#intro .deed {
+  margin: 8px 0;
+  padding: 7px 13px;
+  border: 1px solid #a7cebf;
+  background: #e0f3e8;
+  border-radius: 13px;
+  gap: 14px;
+}
+#intro .lotPicture,
+#intro .lotPicture canvas {
+  height: 70px;
+  width: 88px;
+  object-fit: contain;
+}
+#intro .deed b,
+#receipt b {
+  color: #9c4515;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+#intro .deed h3 {
+  margin: 1px 0;
+}
+#intro .auctionClock {
+  font-size: 15px;
+  letter-spacing: 0;
+  color: #923d11;
+  background: #ffeaab;
+  border-radius: 8px;
+  padding: 3px 9px;
+}
+#intro .auctionClock b {
+  display: inline-block;
+  min-width: 2.2em;
+  text-align: center;
+}
+#intro .full {
+  margin-top: 8px;
+}
+#receipt .detail {
+  margin-bottom: 4px;
+}
+.paper .panorama {
+  margin: 0 0 12px;
+  max-height: 28vh;
+}
+/* Keep the delivery gull's head in frame even when the header is short. */
+.paper .panorama:before {
+  top: -2%;
+  translate: 0 0;
+}
+#dialog[data-page="news"] .panorama {
+  max-height: 185px;
+}
+
+.champion {
+  position: relative;
+  margin: -32px 16px 9px;
+  border: 2px solid #603a22;
+  box-shadow: 0 3px #6a330d38;
+}
+.champion canvas {
+  image-rendering: auto;
+}
+@media (max-height: 780px) {
+  #intro .panorama {
+    max-height: 34vh;
+  }
+  #intro p {
+    font-size: 14px;
+  }
+  #intro .paperKicker {
+    margin: 9px 0 0;
+    padding-bottom: 5px;
+  }
+  #intro .deed {
+    margin: 5px 0;
+    padding: 4px 9px;
+  }
+}
+#bulletin:has(.fateArt) {
+  width: min(440px, 80vw);
+  padding: 0 0 13px;
+  background: #fff6dc;
+  line-height: 1.45;
+  box-shadow:
+    0 5px #15384e,
+    0 13px 25px #15384e4f;
+  overflow: hidden;
+  text-wrap: balance;
+}
+.fateArt {
+  height: clamp(118px, 21vh, 174px);
+  border-bottom: 3px solid #21465e;
+  margin-bottom: 8px;
+}
+.tone1 .fateArt {
+  background: linear-gradient(#7d7eb7, #ffc795 80%);
+}
+.fateArt canvas {
+  height: 101%;
+  width: auto;
+  position: absolute;
+  left: 20%;
+  top: 5%;
+  image-rendering: auto;
+  filter: drop-shadow(0 5px 0 #23446b33);
+}
+.fateArt i {
+  position: absolute;
+  left: 54%;
+  height: 61%;
+  top: 14%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid #423758;
+  background: radial-gradient(#fffbd5 52%, #ffc14f 54% 64%, #fffbdc 65%);
+  box-shadow: 0 5px 0 #31405b62;
+  display: grid;
+  place-items: center;
+  transform: rotate(10deg);
+}
+.fateArt i svg {
+  width: 78%;
+  height: 78%;
+}
+.fateArt i svg:not(.pict) {
+  stroke: #203451;
+  stroke-width: 2.5;
+}
+#bulletin .fateArt ~ small {
+  background: #154c61;
+  color: #fff0bf;
+  border-radius: 8px;
+  padding: 2px 12px;
+  font-weight: 750;
+}
+#bulletin .fateArt ~ b {
+  margin-top: 4px;
+  font-size: 24px;
+}
+#dialog .itemSlot .pict {
+  width: 91%;
+  height: 91%;
+  margin-bottom: 5%;
+}
+#dialog .cardDetail .pict {
+  width: 108px;
+  height: 108px;
+}
+#dialog .shelfItem .pict {
+  height: 64px;
+  width: 64px;
+}
+#dialog .itemSlot {
+  background: radial-gradient(ellipse at 42% 35%, white 18%, var(--wash) 76%);
+  box-shadow:
+    0 3px var(--rim),
+    inset 0 0 0 2px #fff8;
+}
+#dialog .itemSlot b {
+  bottom: -2px;
+  right: -2px;
+  border: 1px solid #ffffeb;
+}
+
+#dialog[data-page="result"] {
+  width: min(904px, 94vw);
+}
+.results {
+  display: grid;
+  grid-template-columns: 1.22fr 1fr;
+  gap: 15px;
+  align-items: center;
+}
+#dialog[data-page="result"] .panorama {
+  max-height: none;
+}
+.champion {
+  font-size: 17px;
+  padding: 3px;
+  gap: 7px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.champion canvas {
+  width: 60px;
+  height: 68px;
+}
+.resultChoices {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 3px;
+}
+.resultChoices button {
+  flex: 1;
+  white-space: nowrap;
+  margin: 0;
+}
+.resultChoices button.gold {
+  flex: 1.6;
+}
+#dialog[data-page="paper"] .paper .aid {
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row;
+  padding-block: 7px;
+}
+#dialog[data-page="paper"] .paper p {
+  margin: 5px 0;
+  padding-bottom: 4px;
+}
+#dialog[data-page="paper"] .paper .figures {
+  margin-top: 9px;
+}
+.paperActions {
+  display: flex;
+  gap: 12px;
+}
+.paperActions button {
+  flex: 1;
+}
+@media (max-height: 780px) {
+  #dialog[data-page="paper"] .paper .panorama {
+    max-height: 27vh;
+  }
+  #dialog[data-page="paper"] .paper .aid {
+    margin-top: 6px;
+  }
+  #dialog[data-page="paper"] .paper h3 {
+    margin-top: 8px;
+  }
+  #dialog[data-page="paper"] .paper .figures {
+    padding: 6px;
+  }
 }

@@ -17,6 +17,7 @@ import {
 
 const types = {
   png: "image/png",
+  webp: "image/webp",
   mp3: "audio/mpeg",
   js: "text/javascript",
   css: "text/css",
@@ -30,6 +31,9 @@ const server = http.createServer(async (req, res) => {
       "index.html",
       "app.js",
       "icons.js",
+      "street-art.js",
+      "event-art.js",
+      "events.webp",
       "landmarks.js",
       "ledger.js",
       "finance-art.js",
@@ -72,6 +76,12 @@ const server = http.createServer(async (req, res) => {
     () => null,
   );
   if (!data) return res.writeHead(404).end();
+  // Fetch the sheet before the short auction preview starts, without blocking play.
+  if (file === "index.html")
+    res.setHeader(
+      "Link",
+      "<events.webp>; rel=preload; as=image; fetchpriority=low",
+    );
   res.writeHead(200, {
     "Content-Type": types[file.split(".")[1]] + "; charset=utf-8",
     "Cache-Control": "no-cache",

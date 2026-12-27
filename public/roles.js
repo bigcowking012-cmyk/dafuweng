@@ -41,6 +41,34 @@ export const roles = [
     shadow: "#c54220",
     line: "图纸带齐，开工！",
   },
+  {
+    name: "沈星帆",
+    job: "港湾船长",
+    color: "#28d4df",
+    shadow: "#077da6",
+    line: "潮水刚好，跟我出港！",
+  },
+  {
+    name: "胡椒叔",
+    job: "海鲜大厨",
+    color: "#f53935",
+    shadow: "#b32339",
+    line: "这锅鲜虾，趁热分给大伙儿！",
+  },
+  {
+    name: "夏泡泡",
+    job: "潜水研究员",
+    color: "#a9dc32",
+    shadow: "#529438",
+    line: "嘘，珊瑚丛里有新发现！",
+  },
+  {
+    name: "阿镜",
+    job: "海湾摄影师",
+    color: "#6378ff",
+    shadow: "#3845ac",
+    line: "别动，晚霞刚好落在你肩上！",
+  },
 ];
 export function freeRole(people, preferred) {
   const free = roles

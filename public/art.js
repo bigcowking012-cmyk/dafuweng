@@ -1,3 +1,4 @@
+import { drawStreet } from "./street-art.js";
 import { landmark } from "./landmarks.js";
 import { roles } from "./roles.js";
 import { portrait, cast } from "./actors.js";
@@ -139,15 +140,6 @@ function shop(index) {
   if (index % 2) flag(26, y - 10, 7);
 }
 function special(t) {
-  if (t === "start") {
-    flag(15, 4, 26);
-    rect(16, 5, 18, 11, red);
-    rect(16, 5, 4, 11, "#ff9971");
-    rect(10, 30, 12, 3, ink);
-    line(34, 31, 34, 21, ink, 3);
-    line(28, 27, 34, 21, ink, 3);
-    line(40, 27, 34, 21, ink, 3);
-  }
   if (t === "bank") {
     for (let i = 0; i < 10; i++) rect(23 - i * 2, 3 + i, 2 + 4 * i, 1, ink);
     circle(24, 10, 3, gold);
@@ -157,37 +149,6 @@ function special(t) {
     }
     rect(6, 29, 36, 4, ink);
     rect(5, 32, 38, 2, brown);
-  }
-  if (t === "plaza") {
-    circle(24, 27, 21, ink, 7);
-    circle(24, 26, 19, white, 6);
-    circle(24, 26, 16, "#4cbbdf", 4);
-    rect(21, 12, 6, 15, ink);
-    rect(22, 12, 4, 14, white);
-    circle(24, 14, 12, ink, 4);
-    circle(24, 13, 10, "#8feaff", 3);
-    for (const side of [-1, 1]) {
-      line(24, 10, 24 + side * 6, 4, blue, 2);
-      line(24 + side * 6, 4, 24 + side * 10, 6, blue, 2);
-    }
-  }
-  if (t === "park") {
-    tree(14, 32, 2);
-    tree(34, 32);
-    rect(3, 32, 40, 2, "#35a860");
-  }
-  if (t === "fate") {
-    rect(10, 2, 28, 32, ink);
-    rect(12, 4, 24, 28, "#7d45b5");
-    for (const [x, y, w, h] of [
-      [19, 7, 11, 4],
-      [16, 10, 5, 6],
-      [27, 10, 5, 7],
-      [23, 16, 7, 4],
-      [21, 19, 5, 4],
-      [21, 25, 5, 4],
-    ])
-      rect(x, y, w, h, "#fff4a8");
   }
   if (t === "gift") {
     rect(10, 13, 28, 20, ink);
@@ -250,6 +211,7 @@ function animal(i) {
 }
 export function draw(c) {
   const a = c.dataset.art;
+  if (drawStreet(c, a)) return;
   if (a.startsWith("tower-")) {
     const [, k, l] = a.split("-");
     use(c, 264, 174);

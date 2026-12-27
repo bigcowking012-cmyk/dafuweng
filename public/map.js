@@ -3,7 +3,7 @@ import { landmark } from "./landmarks.js";
 import { quickCard } from "./inspection.js";
 import { fx as motion, enabled, quiet } from "./motion.js";
 import { coins, note } from "./feedback.js";
-import { loadAtlas, scenery } from "./atlas.js";
+import { loadAtlas } from "./atlas.js";
 import {
   exitButton,
   label,
@@ -729,24 +729,24 @@ function draw(ambient = false) {
     (world.height + 2 * pad) * unit,
   );
   const time = enabled("water") ? ts / 1000 : 0;
-  for (const [x, y] of [
-    [12.3, 10.7],
+  for (const [boat, [x, y]] of [
+    [12.05, 10.8],
     [22.8, 17.3],
-    [28.8, 5.8],
-    [7, 23.7],
+    [29.6, 5.8],
+    [6.4, 23],
     [13.6, 11.85],
-    [24, 16],
-    [6.6, 5.9],
-    [28.9, 23.5],
+    [24.6, 15.4],
+    [6.4, 5.9],
+    [29.6, 22.8],
     [11, 30.3],
     [1, 4],
     [24, -1],
-    [33, 21],
+    [33, 19.4],
     [-2, 13],
     [38, 17],
     [11.6, -1.3],
     [23, 30.5],
-  ]) {
+  ].entries()) {
     const sx = X(x),
       sy = Y(y);
     if (sx < -unit || sy < -unit || sx > w + unit || sy > h + unit) continue;
@@ -769,7 +769,20 @@ function draw(ambient = false) {
       ellipse(c, gx, gy, r * 0.18, r, "#e8ffff");
     }
     ellipse(c, sx, sy, unit * 0.44, unit * 0.08, "#15658c77");
-    scenery(c, 8, sx, sy + Math.sin(time * 1.7 + x) * unit * 0.04, unit * 0.8);
+    const boatType = boat % 3;
+    const swell = time ? Math.sin(time * 1.7 + x) : 0;
+    c.save();
+    c.translate(sx, sy + swell * unit * 0.035);
+    c.rotate(swell * 0.055);
+    if (boatType === 1) c.scale(-1, 1);
+    c.drawImage(
+      art("boat" + boatType),
+      -0.43 * unit,
+      -0.76 * unit,
+      0.86 * unit,
+      0.86 * unit,
+    );
+    c.restore();
   }
   const me = g.players[id],
     highlight = g.sale ? null : g.board[hover];
@@ -948,6 +961,11 @@ function draw(ambient = false) {
       c.scale(unit / 100, unit / 100);
       if (lit && !overview && !here)
         ellipse(c, 0, 0, 18, 14, "#ffc8438c", "#fff3ac", 2);
+      const arrowHere = choices.includes(i),
+        giftHere = g.boxes.includes(i),
+        trap = g.traps[i];
+      const marker =
+        !t.office && ["park", "plaza", "fate", "start"].includes(t.base);
       if (t.price) {
         // Short matching tabs tie both road cells to their one roadside plot.
         const horizontal =
@@ -963,40 +981,41 @@ function draw(ambient = false) {
           3,
           lit ? "#ff6034" : trim,
         );
-      } else if (
-        !t.office &&
-        ["park", "plaza", "fate", "start"].includes(t.base)
-      ) {
-        c.drawImage(art(t.base), -22, -29, 44, 35);
-        if (!overview && unit > 50)
-          text(
-            c,
-            t.base === "park" ? "公园" : t.base === "fate" ? "命运" : t.name,
-            0,
-            16,
-            13,
-            "#fff8c5",
-          );
+      } else if (marker && !arrowHere) {
+        const size = giftHere || trap ? 45 : 54;
+        c.drawImage(art(t.base), -size / 2, -size * 0.73, size, size);
+        if (!overview && unit > 50) {
+          const tag =
+            t.base === "park" ? "公园" : t.base === "fate" ? "命运" : t.name;
+          c.save();
+          c.font = '900 14px "Noto Sans CJK SC", sans-serif';
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          c.lineJoin = "round";
+          c.lineWidth = 4;
+          c.strokeStyle = ink;
+          c.fillStyle = "#fff9db";
+          c.strokeText(tag, 0, 22);
+          c.fillText(tag, 0, 22);
+          c.restore();
+        }
       }
-      if (g.traps[i]) {
-        box(
-          c,
-          10,
-          -45,
-          44,
-          36,
-          8,
-          g.traps[i] === "mine" ? "#c73e35" : "#ed982c",
-          ink,
-          3,
+      if (trap) {
+        const size = marker || giftHere || arrowHere ? 40 : 48;
+        c.drawImage(
+          art(trap),
+          34 - size / 2,
+          (arrowHere ? -33 : -27) - size / 2,
+          size,
+          size,
         );
-        text(c, g.traps[i] === "mine" ? "雷" : "挡", 32, -27, 23, "white");
       }
-      if (g.boxes.includes(i)) {
-        c.save();
-        c.translate(t.office ? 20 : 0, t.office ? -18 : 0);
-        if (gift.naturalWidth) c.drawImage(gift, -26, -30, 52, 52);
-        c.restore();
+      if (giftHere && gift.naturalWidth) {
+        const offset = marker || trap || arrowHere,
+          size = offset ? 40 : 52;
+        const x = offset ? -34 : t.office ? 20 : 0,
+          y = arrowHere ? -33 : offset ? -27 : t.office ? -18 : -4;
+        c.drawImage(gift, x - size / 2, y - size / 2, size, size);
       }
       c.restore();
       if (overview && t.office) {
