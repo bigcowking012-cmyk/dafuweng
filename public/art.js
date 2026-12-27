@@ -1,3 +1,4 @@
+import { landmark } from "./landmarks.js";
 import { roles } from "./roles.js";
 import { portrait, cast } from "./actors.js";
 import { building, scenery } from "./atlas.js";
@@ -249,7 +250,11 @@ function animal(i) {
 }
 export function draw(c) {
   const a = c.dataset.art;
-  if (a.startsWith("hero")) {
+  if (a.startsWith("tower-")) {
+    const [, k, l] = a.split("-");
+    use(c, 264, 174);
+    ctx.drawImage(landmark(+k, +l), 0, 0, 264, 174);
+  } else if (a.startsWith("hero")) {
     use(c, 100, 100);
     portrait(ctx, +a.slice(4), 0, 0, 100);
   } else if (a.startsWith("actor")) {
@@ -459,6 +464,8 @@ export function islands(c, world, roads, tiles) {
       const r = Math.floor(ry * Math.sqrt(1 - (x / rx) ** 2));
       const y = Math.floor(Math.sin(x / 25 + cy) * 7 + Math.sin(x / 9) * 2);
       for (const [dy, edge, color] of [
+        [15, 10, "#2db7c2"],
+        [12, 7, "#69dfd4"],
         [10, 4, "#188ead"],
         [5, 3, "#68e2db"],
         [0, 2, "#fff9d3"],
@@ -498,18 +505,52 @@ export function islands(c, world, roads, tiles) {
             (r ? 57 : -8) +
             rng(6);
         const d = ["city", "coast", "old", "tech"].indexOf(kind);
-        if ((i + r) % 3 === 0) scenery(ctx, d === 1 ? 5 : 6, x, y, 32);
-        else building(ctx, d, 1 + rng(r ? 2 : 4), x, y, 34, 48, i % 2 === 0);
+        const patch = rng(7);
+        if (patch < 2) {
+          for (const side of [-1, 1])
+            scenery(
+              ctx,
+              d === 1 ? 5 : 6,
+              x + side * 7,
+              y + rng(8),
+              21 + rng(15),
+            );
+        } else if (d === 0 && !r) {
+          const h = 34 + rng(32);
+          rect(x - 11, y - h, 25, h, "#49819c");
+          rect(x - 10, y - h, 17, h - 2, "#8dd3db");
+          for (let j = 6; j < h; j += 6)
+            rect(x - 10, y - h + j, 23, 2, "#d0f4e8");
+          rect(x - 12, y - h - 2, 27, 4, "#fff1cb");
+          rect(x - 8, y - h - 6, 10, 4, "#6dacc3");
+        } else if (d === 3 && patch === 3) {
+          for (let j = 0; j < 2; j++) {
+            rect(x - 12, y - 19 + j * 9, 27, 8, "#497d94");
+            for (let k = 0; k < 4; k++)
+              rect(x - 11 + k * 6, y - 18 + j * 9, 5, 5, "#8dd4eb");
+          }
+        } else
+          building(
+            ctx,
+            d,
+            1 + rng(d === 2 ? 2 : r ? 3 : 4),
+            x,
+            y,
+            32 + rng(6),
+            48,
+            i % 2 === 0,
+          );
       }
     }
-    for (let i = -3; i <= 3; i++) {
-      scenery(
-        ctx,
-        kind === "coast" ? 5 : 6,
-        i * 32,
-        (i % 2 === 0 ? 26 : 80) + rng(8),
-        20 + rng(6),
-      );
+    for (let i = 0; i < 13; i++) {
+      const x = rng(196) - 98,
+        y = ry * 0.61 + rng(13);
+      if (kind === "coast" && i % 2) {
+        circle(x, y + 5, 7, "#8fae68", 3);
+        rect(x - 1, y - 6, 2, 11, "#895540");
+        circle(x, y - 5, 8, i % 3 ? "#fa8666" : "#ffbd56", 5);
+        rect(x - 2, y - 9, 4, 9, "#fff4cd");
+      } else scenery(ctx, kind === "coast" ? 5 : 6, x, y, 16 + rng(14));
     }
     if (rx > 160) {
       promenade(0, -ry * 0.61, kind === "old" || kind === "coast" ? red : blue);

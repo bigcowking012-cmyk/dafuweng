@@ -1,3 +1,5 @@
+import { pictogram } from "./icons.js";
+import { landmark } from "./landmarks.js";
 import { quickCard } from "./inspection.js";
 import { fx as motion, enabled, quiet } from "./motion.js";
 import { coins, note } from "./feedback.js";
@@ -34,6 +36,15 @@ const map = document.querySelector("#city"),
   mini = document.querySelector("#mini");
 const sprites = new Map(),
   back = document.createElement("canvas");
+const gift = new Image();
+gift.src =
+  "data:image/svg+xml;charset=utf-8," +
+  encodeURIComponent(
+    pictogram("gift").replace(
+      "<svg ",
+      '<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" ',
+    ),
+  );
 const pad = islands(back, world, roads, tiles);
 loadAtlas(() => {
   islands(back, world, roads, tiles);
@@ -208,71 +219,97 @@ function showDice(p) {
 export function inMotion() {
   return !!anim[id]?.route?.length;
 }
+// View-only anchors. Each facade points back to its existing road stop.
+const fronts = [
+  [7, 7.58, 1.94, 1.42],
+  [123, 22.97, 13.79, 1.42],
+  [2, 26.55, 17.1, 1.06],
+  [27, 28.85, 7.08, 1.06],
+  [79, 1.65, 18.51, 1.37],
+  [95, 13.04, 9.72, 1.38],
+];
 function track(c, X, Y, size, small = false) {
   c.save();
   c.lineJoin = "round";
   c.lineCap = "round";
-  for (const [layer, k] of (small
-    ? [0.58]
-    : [1.04, 1, 0.91, 0.84, 0.78]
-  ).entries()) {
-    for (const [j, { curve, shortcut }] of roads.entries()) {
-      c.beginPath();
-      for (const p of curve) c.lineTo(X(p.x), Y(p.y));
-      c.strokeStyle = small
-        ? shortcut
-          ? "#95f2da"
-          : "#ffe7a6"
-        : [
-            ink,
-            shortcut ? "#5fc2c7" : "#b58966",
-            "#ffebc3",
-            "#aca798",
-            [
-              "#59647d",
-              "#467981",
-              "#826559",
-              "#567077",
-              "#54728d",
-              "#54728d",
-              "#aa734b",
-            ][j],
-          ][layer];
-      c.lineWidth = Math.max(1.5, k * size);
-      c.stroke();
+  function stroke(path, w, color, dash = []) {
+    c.beginPath();
+    for (const v of path) c.lineTo(X(v.x), Y(v.y));
+    c.setLineDash(dash.map((a) => size * a));
+    c.strokeStyle = color;
+    c.lineWidth = w * size;
+    c.stroke();
+  }
+  if (small) {
+    for (const r of roads)
+      stroke(r.curve, 0.58, r.shortcut ? "#e8ca8c" : "#c8e9eb");
+    c.restore();
+    return;
+  }
+  const pavement = [
+    "#52627a",
+    "#63768a",
+    "#666779",
+    "#536e75",
+    "#598091",
+    "#598091",
+    "#d4985f",
+  ];
+  for (let layer = 0; layer < 6; layer++) {
+    for (const [j, { curve }] of roads.entries()) {
+      const bridge = j === 4 || j === 5;
+      const k = j === 2 || j === 3 ? 0.93 : 1;
+      const [width, tint, dash] = [
+        [1.045, bridge ? "#285976" : "#3a4653"],
+        [1, bridge ? "#83c7d3" : "#e0b793"],
+        [0.96, j === 0 ? "#f3dad0" : "#ffeac5"],
+        [0.96, "#b48b775e", [0.018, 0.125]],
+        [0.79, "#344453"],
+        [0.745, pavement[j]],
+      ][layer];
+      stroke(curve, width * k, tint, dash);
     }
   }
-  if (!small && size > 32) {
-    // Timber planks on the promenade, white guard rails on the two bridges.
-    c.save();
-    for (const r of roads.filter((r) => r.shortcut)) {
-      const wood = r === roads.at(-1);
-      c.setLineDash(wood ? [size * 0.019, size * 0.11] : []);
-      c.lineWidth = size * (wood ? 0.79 : 0.94);
-      c.strokeStyle = wood ? "#f9d29c88" : "#ffffff26";
-      c.beginPath();
-      for (const v of r.curve.slice(5, -5)) c.lineTo(X(v.x), Y(v.y));
-      c.stroke();
+  c.lineCap = "butt";
+  for (const [j, { curve }] of roads.entries()) {
+    const wood = j === 6,
+      bridge = j === 4 || j === 5;
+    const k = j === 2 || j === 3 ? 0.93 : 1;
+    // Keep the junction clear even when adjacent steps differ in length.
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const path = curve.filter(
+      (v) => distance(v, curve[0]) > 1.03 && distance(v, curve.at(-1)) > 1.03,
+    );
+    if (wood) {
+      stroke(path, 0.735, "#945336", [0.018, 0.126]);
+      stroke(path, 0.716, "#ffe2ae", [0.025, 0.119]);
+    } else stroke(path, 0.029, "#fff4c6", [0.25, 0.18]);
+    for (const sign of [-1, 1]) {
+      const side = path.slice(1, -1).map((v, i) => {
+        const a = path[i],
+          b = path[i + 2],
+          r = (sign * (bridge ? 0.437 : 0.323 * k)) / distance(a, b);
+        return { x: v.x - (b.y - a.y) * r, y: v.y + (b.x - a.x) * r };
+      });
+      if (bridge) {
+        stroke(side, 0.111, "#235874");
+        stroke(side, 0.078, "#6dcad3");
+        stroke(side, 0.051, "#f4ffee");
+        stroke(side, 0.09, "#388498", [0.046, 0.35]);
+      } else stroke(side, 0.013, wood ? "#ffeac3" : "#ffffffab");
+      if (wood) continue;
+      const a = sign === 1 ? curve[0] : curve.at(-1);
+      const v = sign === 1 ? path[0] : path.at(-1);
+      const angle = Math.atan2(v.y - a.y, v.x - a.x);
+      c.save();
+      c.translate(X(a.x), Y(a.y));
+      c.rotate(angle);
+      c.scale(size, size);
+      c.fillStyle = "#fff9e2d9";
+      for (let i = -3; i <= 3; i++)
+        c.fillRect(0.79, (i * 0.091 - 0.028) * k, 0.19, 0.056 * k);
+      c.restore();
     }
-    c.restore();
-    c.lineWidth = size * 0.024;
-    c.strokeStyle = "#fff7d2df";
-    c.setLineDash([size * 0.15, size * 0.14]);
-    for (const { curve } of roads)
-      for (const side of [-1, 1]) {
-        c.beginPath();
-        for (let i = 2; i < curve.length - 2; i++) {
-          const a = curve[i - 1],
-            b = curve[i + 1],
-            v = curve[i],
-            angle = Math.atan2(b.y - a.y, b.x - a.x);
-          c.lineTo(
-            X(v.x - side * Math.sin(angle) * 0.31),
-            Y(v.y + side * Math.cos(angle) * 0.31),
-          );
-        }
-        c.stroke();
-      }
   }
   c.restore();
 }
@@ -445,7 +482,7 @@ function drawLot(c, t, size, sale, lit, age) {
     const w = 104;
     if (overview) {
       box(c, -x + 6, -y + 6, x * 2 - 12, y * 2 - 12, 6, "#ffd460");
-      text(c, "★", 0, 0, 64, "#b66128");
+      text(c, "地", 0, 0, 55, "#b66128");
     } else {
       c.save();
       if (t.number % 2 === 0) c.scale(-1, 1);
@@ -474,13 +511,13 @@ function drawLot(c, t, size, sale, lit, age) {
       }
     }
   } else {
-    const w = 123;
-    c.drawImage(art(String(t.kind + 2)), -w / 2, cy - w * 0.36, w, w * 0.73);
+    const w = detail ? 130 : Math.min(180, y * 2.95);
+    c.drawImage(landmark(t.kind, t.lv), -w / 2, cy - w * 0.335, w, w * 0.66);
     box(c, -x + 1, -y + 1, 28, 28, 8, trim, ink, 2);
     if (own)
       c.drawImage(art("hero" + g.players[owner].role), -x + 3, -y + 3, 24, 24);
     else text(c, "市", -x + 15, -y + 15, 18, "white");
-    if (detail) {
+    {
       box(c, x - 24, -y + 1, 23, 21, 5, ink);
       text(c, t.lv, x - 13, -y + 12, 15, "white");
     }
@@ -763,6 +800,17 @@ function draw(ambient = false) {
       c.stroke();
       c.setLineDash([]);
     }
+    for (const [i, x, y] of fronts) {
+      c.beginPath();
+      c.moveTo(X(x), Y(y));
+      c.lineTo(X(tiles[i].x), Y(tiles[i].y));
+      c.lineWidth = unit * 0.22;
+      c.strokeStyle = "#895e45";
+      c.stroke();
+      c.lineWidth = unit * 0.18;
+      c.strokeStyle = "#ffdd9c";
+      c.stroke();
+    }
     track(c, X, Y, unit);
     for (const [i, [x, y]] of [
       [13.35, 5.45],
@@ -798,15 +846,6 @@ function draw(ambient = false) {
     }
     const route = anim[id]?.route;
     const step = route?.length ? Math.floor(progress(anim[id], ts)) : -1;
-    const shades = {
-      fork: "#a4dcf5",
-      start: "#ffc952",
-      park: "#cef19c",
-      plaza: "#bcf1f3",
-      fate: "#ffe2fc",
-
-      bank: "#b2e6f7",
-    };
     for (const [i, t] of g.board.entries()) {
       if (!t.plot) continue;
       const x = X(t.plot.x),
@@ -862,6 +901,31 @@ function draw(ambient = false) {
       }
       c.restore();
     }
+    for (const [i, cx, cy, scale] of fronts) {
+      const x = X(cx),
+        y = Y(cy),
+        size = unit * scale;
+      if (x < -size || x > w + size || y < -size || y > h + size) continue;
+      const key = tiles[i].office;
+      c.save();
+      c.translate(x, y);
+      c.scale(size / 100, size / 100);
+      box(c, -49, -27, 98, 62, 10, "#82c8ad", hover === i ? "#ff713d" : ink, 2);
+      box(c, -48, -29, 96, 60, 9, "#ffe7af", "#fffbd6", 2);
+      c.drawImage(landmark(key), -50, -36, 100, 66);
+      if (!overview) {
+        const label = {
+          market: "工厂交易所",
+          stock: "证券交易所",
+          shop: "道具商城",
+          bank: "港口银行",
+          insurance: "保险公司",
+        }[key];
+        box(c, -34, 19, 68, 16, 5, ink, "#fff6c7", 1);
+        text(c, label, 0, 27, 11, "#ffefb0");
+      }
+      c.restore();
+    }
     for (const [i, point] of tiles.entries()) {
       const x = X(point.x),
         y = Y(point.y);
@@ -882,22 +946,8 @@ function draw(ambient = false) {
       c.save();
       c.translate(x, y);
       c.scale(unit / 100, unit / 100);
-      if ((t.price && !t.office) || t.base === "blank") {
-        const r = t.big ? 19 : 15;
-        ellipse(c, 0, 2, r, r * 0.74, "#192d435c");
-        ellipse(
-          c,
-          0,
-          0,
-          r,
-          r * 0.75,
-          lit ? "#ffd462" : "#dfb276",
-          "#fff3cb",
-          2.5,
-        );
-        ellipse(c, 0, -1, r * 0.76, r * 0.54, lit ? "#ffdf6a" : "#ffeed0");
-        if (!t.big) ellipse(c, 0, -1, 4, 3, "#b67f40");
-      }
+      if (lit && !overview && !here)
+        ellipse(c, 0, 0, 18, 14, "#ffc8438c", "#fff3ac", 2);
       if (t.price) {
         // Short matching tabs tie both road cells to their one roadside plot.
         const horizontal =
@@ -913,37 +963,20 @@ function draw(ambient = false) {
           3,
           lit ? "#ff6034" : trim,
         );
-        if (t.big) text(c, "★", 0, 0, 23, "#be8739");
-      } else if (t.base !== "blank") {
-        const kind = t.office || t.base;
-        box(c, -34, -34, 68, 68, 34, shades[kind], lit ? "#ff6435" : ink, 2);
-        c.drawImage(art(kind), -27, -28, 54, 42);
-        if (unit > 45 && !overview)
+      } else if (
+        !t.office &&
+        ["park", "plaza", "fate", "start"].includes(t.base)
+      ) {
+        c.drawImage(art(t.base), -22, -29, 44, 35);
+        if (!overview && unit > 50)
           text(
             c,
-            t.office
-              ? "银行"
-              : t.base === "fate"
-                ? "命运"
-                : t.base === "park"
-                  ? "公园"
-                  : t.name,
+            t.base === "park" ? "公园" : t.base === "fate" ? "命运" : t.name,
             0,
-            19,
-            15,
+            16,
+            13,
+            "#fff8c5",
           );
-      }
-      if (t.office && t.price) {
-        const key = t.office;
-        const label = { stock: "证券", market: "工厂", insurance: "保险" }[key];
-        const mark = {
-          stock: "#874caa",
-          market: "#096e66",
-          insurance: "#be4a36",
-        }[key];
-        const y = t.plot.y > point.y ? -16 : 16;
-        box(c, -41, y - 19, 82, 38, 12, mark, "#fffbdf", 3);
-        text(c, label, 0, y, 21, "white");
       }
       if (g.traps[i]) {
         box(
@@ -962,11 +995,7 @@ function draw(ambient = false) {
       if (g.boxes.includes(i)) {
         c.save();
         c.translate(t.office ? 20 : 0, t.office ? -18 : 0);
-        box(c, -21, -14, 42, 33, 4, "#ff564d", ink, 3);
-        box(c, -24, -20, 48, 12, 3, "#f34c61", ink, 3);
-        box(c, -5, -20, 10, 38, 1, "#ffe96c");
-        for (const side of [-1, 1])
-          box(c, side * 8 - 8, -31, 16, 12, 6, "#ffd445", ink, 2);
+        if (gift.naturalWidth) c.drawImage(gift, -26, -30, 52, 52);
         c.restore();
       }
       c.restore();
@@ -1211,6 +1240,11 @@ function draw(ambient = false) {
         (h * mh) / (unit * height),
       );
     }
+    for (const t of tiles)
+      if (t.office === "shop") {
+        box(m, mx(t.x) - 6, my(t.y) - 6, 12, 12, 3, "#ac3943");
+        text(m, "商", mx(t.x), my(t.y), 10, "white");
+      }
     // Place the nearest free name tag, even when all six pawns share a gate.
     const labels = [];
     m.font = "bold 11px sans-serif";
@@ -1272,6 +1306,24 @@ function draw(ambient = false) {
       ),
     );
   }
+  if (warping)
+    for (const [i, t] of tiles.entries()) {
+      const x = X(t.x),
+        y = Y(t.y),
+        s = Math.min(26, unit * 0.95);
+      box(
+        c,
+        x - s / 2,
+        y - s * 0.42,
+        s,
+        s * 0.84,
+        4,
+        "#183550",
+        "#ffcd58",
+        1.3,
+      );
+      text(c, i, x, y, Math.min(13, s * 0.48), "white");
+    }
   const landed = inMotion() && ts >= anim[id].end;
   if (!inMotion() || ts >= anim[id].at) dice.hidden = true;
   for (const a of anim) if (a?.route?.length && ts >= a.end) a.route = [];
@@ -1307,6 +1359,8 @@ function draw(ambient = false) {
 let savedCamera = null;
 export function updateMap(newGame, me, reset) {
   if (reset) savedCamera = null;
+  if (reset || newGame.players[me].ready || newGame.sale || newGame.over)
+    warping = false;
   g = newGame;
   id = me;
   if (reset) {
@@ -1373,7 +1427,22 @@ export function updateMap(newGame, me, reset) {
   lastRound = g.round;
   draw();
 }
+let warping = false;
+document.addEventListener("keydown", (e) => {
+  if (warping && e.key === "Escape") {
+    warping = false;
+    camera("focus");
+  }
+});
 export function camera(cmd, n) {
+  if (cmd === "warp") {
+    warping = true;
+    overview = true;
+    focusId = null;
+    draw();
+    return;
+  }
+  if (cmd === "focus") warping = false;
   if (g.sale) return;
   if (cmd === "labels") {
     savedMode = null;
@@ -1404,6 +1473,7 @@ export function camera(cmd, n) {
 function availableExits() {
   const p = g.players[id];
   if (
+    warping ||
     overview ||
     inMotion() ||
     g.over ||
@@ -1440,6 +1510,9 @@ function hit(e) {
       Math.abs(t.plot.y - y) <= t.plot.h / 2,
   );
   if (lot >= 0) return lot;
+  for (const [i, cx, cy, size] of fronts)
+    if (Math.abs(x - cx) < size * 0.5 && Math.abs(y - cy) < size * 0.35)
+      return i;
   let nearest = 0.52,
     index = -1;
   for (const { curve } of roads)
@@ -1587,6 +1660,18 @@ map.onpointercancel = () => (drag = null);
 map.onpointerup = (e) => {
   if (e.button !== 0 || !drag) return;
   if (g.sale) return;
+  if (warping && !drag.moved) {
+    const r = map.getBoundingClientRect();
+    const x = (e.clientX - r.left - r.width / 2) / unit + center.x,
+      y = (e.clientY - r.top - r.height / 2) / unit + center.y;
+    const pos = tiles.findIndex((t) => Math.hypot(t.x - x, t.y - y) <= 0.5);
+    drag = null;
+    if (pos >= 0) {
+      warping = false;
+      map.dispatchEvent(new CustomEvent("warpTo", { detail: pos }));
+    }
+    return;
+  }
   const i = hit(e);
   const exit = arrowHit(e);
   if (!drag?.moved && exit != null) {

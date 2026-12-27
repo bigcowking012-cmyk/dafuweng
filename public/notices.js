@@ -1,3 +1,4 @@
+import { landmarkId } from "./landmarks.js";
 import { turnSound } from "./sound.js";
 import { $, html, esc, money, btn, icon } from "./hud.js";
 import { eligible, sources } from "./auction.js";
@@ -29,9 +30,36 @@ export function protect(el) {
     if (el.dataset.guarded === key) delete el.dataset.guarded;
   }, 1500);
 }
+// Count actual foreground reading time. Holding a key or mouse down cannot dismiss on release.
+let held = null;
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    const d = e.target.closest?.("dialog[data-guarded]");
+    held = d && performance.now() < Number(d.dataset.guarded) ? d : null;
+  },
+  true,
+);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden)
+    for (const d of document.querySelectorAll(
+      "#dialog[open][data-page=paper],#dialog[open][data-page=news],#receipt[open],#intro[open]",
+    ))
+      protect(d);
+});
 function ignoreEarly(e) {
   const dialog = e.target.closest?.("dialog[data-guarded]");
-  if (!dialog || performance.now() >= Number(dialog.dataset.guarded)) return;
+  const pressed =
+    e.type === "click" &&
+    held &&
+    held === e.target.closest?.("dialog") &&
+    e.detail > 0;
+  if (e.type === "click") held = null;
+  if (
+    !pressed &&
+    (!dialog || performance.now() >= Number(dialog.dataset.guarded))
+  )
+    return;
   if (e.type === "keydown" && !["Escape", "Enter", " "].includes(e.key)) return;
   e.preventDefault();
   e.stopImmediatePropagation();
@@ -59,7 +87,7 @@ export function opening(g, p) {
     : "只有参与购买的玩家可以出价";
   const art = t.lv
     ? t.big
-      ? String(t.kind + 2)
+      ? landmarkId(t.kind, t.lv)
       : "villa" + t.d + t.lv
     : "lot";
   const summary = pub
@@ -107,14 +135,20 @@ function flash(title, sub, duration, delay = 0) {
     schedule(() => (banner.hidden = true), duration);
   }, delay);
 }
-export function dayChange(g, p, reset, delay) {
+let paperKey = "";
+export function dayChange(g, p, reset, delay, room) {
   const day = g.round;
   if (reset) {
     clearDay();
     intro.close();
     lastIntro = "";
     pendingPaper = 0;
-    lastPaper = g.paper?.day || 0;
+    paperKey = room ? "report/" + room + "/" + p.id : "";
+    lastPaper = paperKey ? Number(sessionStorage.getItem(paperKey)) : 0;
+    if (day === 1 && paperKey) {
+      lastPaper = 0;
+      sessionStorage.removeItem(paperKey);
+    }
   } else {
     if (day > lastDay) {
       clearDay();
@@ -143,11 +177,15 @@ export function dayChange(g, p, reset, delay) {
         delay,
       );
     }
-    if (g.paper?.day > lastPaper) pendingPaper = g.paper.day;
   }
+  pendingPaper =
+    g.paper?.day > lastPaper && day === g.paper.day + 1 && !g.over
+      ? g.paper.day
+      : 0;
   lastDay = day;
   hotel = p.hotelDay;
 }
+export const duePaper = () => !!pendingPaper;
 export function paperReady(g, p) {
   if (
     document.hidden ||
@@ -164,13 +202,14 @@ export function paperReady(g, p) {
     return false;
   return true;
 }
-export function paperShown(g, p) {
+export function paperRead(g, p) {
   if (
     pendingPaper &&
     pendingPaper === g.paper?.day &&
     pendingPaper === p.weeklyIncome?.day
   ) {
     lastPaper = pendingPaper;
+    if (paperKey) sessionStorage.setItem(paperKey, String(lastPaper));
     pendingPaper = 0;
   }
 }

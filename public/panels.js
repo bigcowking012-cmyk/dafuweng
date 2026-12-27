@@ -1,71 +1,65 @@
-import { deck, movement } from "./deck.js";
+import { pictogram, rarityNames } from "./icons.js";
+import { deck, movement, shopPrices } from "./deck.js";
 import { available, targets } from "./actions.js";
 import { tiles, businesses, districts } from "./city.js";
 import { spendable } from "./economy.js";
 
-export function inventory(g, p, btn) {
-  const items = deck.filter((c) => p.cards[c.index]);
-  const book = deck.filter((c) => !p.cards[c.index]);
-  const card = (c) => {
-    const count = p.cards[c.index] || 0;
-    const usable = available(g, p, c);
-    const manual = ["building_coupon", "buy_coupon"].includes(c.id);
-    const passive = c.timing === "自动" || c.id === "free_pass";
-    const timing = passive
-      ? c.timing
-      : manual
-        ? "付款时选择"
-        : movement.includes(c.id)
-          ? "掷骰前"
-          : "静止时";
-    const label = passive || manual ? timing : usable ? "使用" : "暂不可用";
-    return (
-      '<article data-card="' +
-      c.index +
-      '" class="item tier' +
-      c.tier +
-      '"><header><b><i>' +
-      ["◆", "✦", "♛"][c.tier] +
-      "</i> " +
-      c.name +
-      (count ? " × " + count : "") +
-      "</b><small>" +
-      ["常见", "稀有", "珍稀"][c.tier] +
-      " · " +
-      timing +
-      "</small></header><p>" +
-      c.description +
-      "</p>" +
-      (!count
-        ? ""
-        : c.id === "remote_dice"
-          ? '<div class="faces">' +
-            [1, 2, 3, 4, 5, 6]
-              .map((i) => btn(i + " 点", "dice:" + i, "", !usable))
-              .join("") +
-            "</div>"
-          : c.id === "double_dice"
-            ? btn("双骰 × " + count, "dice:7", "ok", !usable)
-            : btn(
-                label,
-                "pick:" + c.index,
-                "ok",
-                !usable || manual || passive,
-              )) +
-      "</article>"
-    );
-  };
-  return (
-    '<div class="bagline">每天可用一张移动牌和一张主动牌。自动道具与免租卡另计。</div>' +
-    (items.length
-      ? items.map(card).join("")
-      : "<p>背包暂时为空，试试寻找路上的礼盒。</p>") +
-    "<details><summary>未持有的道具 · " +
-    book.length +
-    "</summary>" +
-    book.map(card).join("") +
-    "</details>"
-  );
+export function inventory(g, p) {
+  const owned = deck.filter((c) => p.cards[c.index]);
+  return `<div class="bagline">每天可用一张移动牌和一张主动牌，点击图标查看用法。</div>
+ <div class="itemGrid">${owned.map((c) => `<button data-card="${c.index}" data-cmd="detail:${c.index}" class="itemSlot rarity${c.tier}" title="${c.name}" aria-label="${c.name} × ${p.cards[c.index]}">${pictogram(c.id)}<b>${p.cards[c.index]}</b></button>`).join("") || "<p>背包暂时为空，试试路上的礼盒和商城。</p>"}</div>`;
+}
+export function itemDetails(g, p, i, btn) {
+  const c = deck[i],
+    count = p.cards[i] || 0;
+  const automatic =
+    c.timing === "自动" ||
+    c.id === "free_pass" ||
+    ["building_coupon", "buy_coupon"].includes(c.id);
+  const can = !automatic && available(g, p, c);
+  const why = !count
+    ? "已用完"
+    : automatic
+      ? c.id === "free_pass"
+        ? "需付租时单独询问"
+        : c.id.endsWith("_coupon") && c.id !== "consumption_coupon"
+          ? "付款时可选用"
+          : "满足条件时自动生效"
+      : can
+        ? "现在可使用"
+        : p.ready || g.over
+          ? "本轮行动已结束"
+          : movement.includes(c.id)
+            ? p.hotelDay === g.round
+              ? "住宿期间无法移动"
+              : p.roll
+                ? "请在掷骰前使用"
+                : p.turtle === g.round
+                  ? "本日移动受限"
+                  : c.id === "turn"
+                    ? "还没有来路"
+                    : "导航已经生效"
+            : p.remaining
+              ? "请先走完剩余步数"
+              : p.active
+                ? "今天已使用主动道具"
+                : c.id === "emergency_withdrawal"
+                  ? "没有可用存款"
+                  : ["mine", "roadblock"].includes(c.id)
+                    ? "此处已有障碍或全图已满"
+                    : "目前没有可用目标";
+  return `<div class="cardDetail rarity${c.tier}">${pictogram(c.id)}<div><b>${rarityNames[c.tier]} · 持有 ${count} 件</b><p>${c.timing}</p></div></div><p>${c.description}</p><div class="bagline">${why}</div><div class="pair">${btn("返回背包", "items")}${automatic ? "" : btn("使用", "pick:" + i, "ok", !can)}</div>`;
+}
+export function storefront(g, p, cash, btn) {
+  return `<div class="storeHead"><b>可用现金 ¥ ${cash.toLocaleString("en-US")}</b><span>${p.remaining ? "途经 · 还剩 " + p.remaining + " 步" : "停留"}　每格一件 · 下次到访换货</span></div>
+ <div class="shelf">${p.shelf
+   .map(({ index, sold }, i) => {
+     const c = deck[index],
+       price = shopPrices[c.id],
+       short = price - cash;
+     return `<article class="shelfItem rarity${c.tier} ${sold ? "sold" : ""}">${pictogram(c.id)}<div><strong>${c.name}</strong> <small>${rarityNames[c.tier]} · 持有 ${p.cards[index] || 0}</small><p>${c.description}</p></div><div>${btn(sold ? "已售罄" : "购买 ¥" + price, "purchase:" + i, "gold", sold || short > 0)}${!sold && short > 0 ? `<small>还差 ¥${short}</small>` : ""}</div></article>`;
+   })
+   .join("")}</div>`;
 }
 export function selectCard(g, p, i, btn, site) {
   const c = deck[i],
@@ -73,7 +67,14 @@ export function selectCard(g, p, i, btn, site) {
   let content = "";
   const use = (label, k) => btn(label, "use:" + k, "full");
   const choices = targets(g, p, id) || [];
-  if (id === "emergency_withdrawal") {
+  if (id === "remote_dice")
+    content =
+      '<div class="faces">' +
+      [1, 2, 3, 4, 5, 6].map((n) => btn(n + " 点", "dice:" + n)).join("") +
+      "</div>";
+  else if (id === "double_dice")
+    content = btn("确认掷双骰", "dice:7", "ok full");
+  else if (id === "emergency_withdrawal") {
     const max = spendable(g, p);
     content =
       "<label>可提取 " +

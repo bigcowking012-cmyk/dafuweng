@@ -1,3 +1,4 @@
+import { deck, choose, rarity, give, shopPrices } from "./deck.js";
 import { post } from "./ledger.js";
 import { hurt, openBox, fate } from "./encounters.js";
 export { hurt };
@@ -29,6 +30,38 @@ export function refill(g) {
     free.splice(free.indexOf(id), 1);
   }
 }
+const pools = [0, 1, 2].map((tier) => deck.filter((c) => c.tier === tier));
+export function enterOffice(p, office) {
+  p.visit = office;
+  if (office === "market") enterMarket(p);
+  if (office === "shop") {
+    p.shopSerial = (p.shopSerial || 0) + 1;
+    p.shelf = Array.from({ length: 3 + random(3) }, () => ({
+      index: choose(pools[rarity(75, 20)]).index,
+      sold: false,
+    }));
+  }
+}
+export function buyItem(g, p, slot, serial, lockedCash) {
+  if (
+    p.visit !== "shop" ||
+    tiles[p.pos].office !== "shop" ||
+    !p.roll ||
+    p.shopSerial !== serial ||
+    !Number.isInteger(slot)
+  )
+    return false;
+  const item = p.shelf?.[slot];
+  if (!item || item.sold) return false;
+  const card = deck[item.index],
+    price = shopPrices[card.id];
+  if (!price || p.cash - lockedCash < price) return false;
+  item.sold = true;
+  post(g, p, -price, 0, "道具商城 · " + card.name, "道具");
+  give(p, item.index);
+  p.notes.push("购入" + card.name + " · 现金 −" + price);
+  return true;
+}
 export function advance(g, p, now, skip = false) {
   p.visit = null;
   p.segmentStart = p.pos;
@@ -50,9 +83,12 @@ export function advance(g, p, now, skip = false) {
     const office = tiles[p.pos].office;
     if (skip && p.nav && exits(p).length > 1) p.nav = false;
     if (skip && office === "bank") coverDebt(g, p);
-    if (office && (!p.remaining || (!skip && office !== "insurance"))) {
-      p.visit = office;
-      if (office === "market") enterMarket(p);
+    if (
+      office &&
+      !(skip && office === "shop") &&
+      (!p.remaining || (!skip && office !== "insurance"))
+    ) {
+      enterOffice(p, office);
       break;
     }
     if (!skip && p.nav && p.remaining && exits(p).length > 1) {

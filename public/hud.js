@@ -127,20 +127,18 @@ function auctionStatus(g) {
         .filter(([, a]) => a.phase !== "join")
         .map(([i, a]) => [i, a.members]);
   const active = new Map();
-  const summary = lots
-    .map(([i, ids]) => {
-      const name = g.board[i].name;
-      ids.forEach((id) => active.set(id, name));
-      return `<div class="bidSummary">${sale ? "公开拍卖" : "等待竞拍"} · ${name}<br>${ids.map((id) => esc(g.players[id].name)).join("、") || (sale?.preparing ? "即将开始" : "等待首次出价")}</div>`;
-    })
-    .join("");
+  for (const [i, ids] of lots)
+    for (const id of ids)
+      active.set(
+        id,
+        g.board[i].name + " · " + ids.map((j) => g.players[j].name).join("、"),
+      );
   return {
-    summary,
+    active,
+    summary: lots.length ? "拍卖 " + lots.length + " 场" : "",
     status(id) {
       if (active.has(id))
-        return `<small class="bidding" title="${active.get(id)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 1l8 8-4 4-8-8zM8 10l-6 6m8 2h8"/></svg>拍卖中</small>`;
-      if (sale)
-        return `<small>${!eligible(sale, id) ? "旁观" : sale.passed.includes(id) ? "已放弃" : "未出价"}</small>`;
+        return `<small class="bidFloat"><svg viewBox="0 0 20 20"><path d="M8 1l8 8-4 4-8-8zM8 10l-6 6m8 2h8"/></svg>拍卖中</small>`;
       return "";
     },
   };
@@ -165,7 +163,7 @@ export function dashboard(g, p, code, seats) {
   );
   html(
     "#ranks",
-    `<div class="line"><b>${icon("trophy")}财富排行</b><small>已结束 ${sorted.filter((q) => q.ready).length}/${sorted.length}</small>${fold("ranks", "排行")}</div>${bids.summary}<div class="list">` +
+    `<div class="line"><b>${icon("trophy")}财富排行</b><small>${bids.summary && $("#ranks").classList.contains("folded") ? bids.summary : "已结束 " + sorted.filter((q) => q.ready).length + "/" + sorted.length}</small>${fold("ranks", "排行")}</div><div class="list">` +
       sorted
         .map((q, i) => {
           const score = worth(g, q);
@@ -184,8 +182,8 @@ export function dashboard(g, p, code, seats) {
                         : q.roll + " 点"
                     : "";
           return `<div class="rank ${q === p ? "self" : ""}" style="--color:${colors[q.role]};--score:${Math.max(0, score / lead) * 100}%">
- <button class="follow" data-summary="${q.id}" data-cmd="focus:${q.id}" aria-label="定位${esc(q.name)}"><em>${i === 0 ? icon("crown") : i + 1}</em>${avatar(q.role)}<span>${esc(q.name)}${q === p ? " <small>我</small>" : ""}</span></button>
- ${bids.status(q.id) || `<small>${state}</small>`}<button class="net" data-summary="${q.id}" data-cmd="portfolio:${q.id}" aria-label="${esc(q.name)}的资产明细">${fmt(score)}</button></div>`;
+ <button class="follow" data-summary="${q.id}" data-cmd="focus:${q.id}" aria-label="定位${esc(q.name)}"><em>${i === 0 ? icon("crown") : i + 1}</em><i class="rankFace">${avatar(q.role)}${bids.status(q.id)}</i><span>${esc(q.name)}${q === p ? " <small>我</small>" : ""}</span></button>
+ <small>${state}</small><button class="net" data-summary="${q.id}" data-cmd="portfolio:${q.id}" aria-label="${esc(q.name)}的资产明细">${fmt(score)}</button></div>`;
         })
         .join("") +
       "</div>",
@@ -219,7 +217,20 @@ export function dashboard(g, p, code, seats) {
   for (const b of document.querySelectorAll("[data-summary]")) {
     const q = g.players[b.dataset.summary],
       t = g.board[parcel(q.pos)];
-    b.dataset.preview = `<strong>${esc(q.name)} · ${money(worth(g, q))}</strong><p>${districts[t.d]} · ${t.name}</p>${breakdown(g, q)}<small>${b.classList.contains("follow") ? "点击定位棋子" : "点击查看资产明细"}</small>`;
+    const bid = bids.active.get(q.id);
+    const sale = g.sale;
+    const info = bid
+      ? "拍卖中 · " + bid
+      : sale
+        ? !eligible(sale, q.id)
+          ? "旁观"
+          : sale.passed.includes(q.id)
+            ? "已放弃"
+            : "尚未出价"
+        : "";
+    b.dataset.preview =
+      (info ? "<p>" + esc(info) + "</p>" : "") +
+      `<strong>${esc(q.name)} · ${money(worth(g, q))}</strong><p>${districts[t.d]} · ${t.name}</p>${breakdown(g, q)}<small>${b.classList.contains("follow") ? "点击定位棋子" : "点击查看资产明细"}</small>`;
   }
   hidePeek();
 }

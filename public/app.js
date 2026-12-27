@@ -1,9 +1,12 @@
+import { landmarkId } from "./landmarks.js";
+import { foldPaper } from "./feedback.js";
 import {
   opening,
   newspaper,
   dayChange,
   paperReady,
-  paperShown,
+  paperRead,
+  duePaper,
   protect,
 } from "./notices.js";
 import { inspect, upgradeQuote } from "./inspection.js";
@@ -11,10 +14,16 @@ import { preferences, enabled } from "./motion.js";
 import { feedback, readBag, getBag } from "./feedback.js";
 import { roles } from "./roles.js";
 import { post } from "./ledger.js";
-import { play, turnSound } from "./sound.js";
+import { play, turnSound, rustle } from "./sound.js";
 import { eligible, minimum, sources } from "./auction.js";
 import { give, cards, deck, movement, discount } from "./deck.js";
-import { inventory, selectCard, announce } from "./panels.js";
+import {
+  inventory,
+  itemDetails,
+  storefront,
+  selectCard,
+  announce,
+} from "./panels.js";
 import {
   bindFinance,
   financePanel,
@@ -165,7 +174,8 @@ function cue(op, p = player()) {
   if (["build", "complete"].includes(op)) play("build");
   if (["buy", "transfer", "loan", "insure", "factoryTrade"].includes(op))
     play("money");
-  if (op === "card" || (op === "roll" && p?.moveId)) play("item");
+  if (op === "buyItem" || op === "card" || (op === "roll" && p?.moveId))
+    play("item");
 }
 function action(op, n, k, quote) {
   const a = { op, n, k, round: g?.round, ...quote };
@@ -243,7 +253,7 @@ function finish() {
     timer = setTimeout(() => {
       if (!code) {
         settle(g);
-        close();
+        if (!reading()) close();
         render();
         if (g.sale) finish();
       }
@@ -317,7 +327,7 @@ function join(id, key) {
       seenCall = "";
     }
     if (first || popup === "lobby" || m.g.round !== g.round) {
-      if (first || popup !== "tile") close();
+      if (first || (popup !== "tile" && !reading())) close();
       if (first) resetMap = true;
     }
     g = m.g;
@@ -454,7 +464,7 @@ function offer() {
   const art =
     building && !initial
       ? t.big
-        ? String(t.kind + 2)
+        ? landmarkId(t.kind, t.lv + 1)
         : "villa" + t.d + (t.lv + 1)
       : "lot";
   html(
@@ -661,10 +671,12 @@ function controls(p, t) {
       p.project != null ||
       !!g.sale,
   );
+  const reportBtn = `<button class="paperButton ${duePaper() ? "newIssue" : ""}" data-cmd="paper" ${!g.paper ? "disabled" : ""} title="${g.paper ? "第 " + g.paper.week + " 周周报 · 第 " + (g.paper.day - 6) + "～" + g.paper.day + " 天" : "第一周结束后发行"}"><svg viewBox="0 0 24 24"><path d="M5 5h16v15H4q-2 0-2-3V8h3v10M8 9h10M8 12h4v4H8zM15 12h3m-3 4h3"/></svg>周报</button>`;
   const row =
     '<div class="extras">' +
     extras +
     "</div>" +
+    reportBtn +
     bag +
     '<div class="primary">' +
     main +
@@ -718,6 +730,12 @@ function controls(p, t) {
       row +
       "</div>",
   );
+  if (duePaper() && !p.roll && !p.rentDue && p.project == null && !g.sale) {
+    for (const el of document.querySelectorAll(
+      "#controls button:not(.paperButton)",
+    ))
+      el.disabled = true;
+  }
   getBag();
   $("#controls").classList.toggle(
     "lastPlayer",
@@ -861,7 +879,7 @@ function render() {
   updateMap(g, me, resetMap);
   resetMap = false;
   calendar(g, p);
-  dayChange(g, p, fresh, arrivalDelay());
+  dayChange(g, p, fresh, arrivalDelay(), code);
   controls(p, t);
   offer();
   const a = g.auctions[parcel(p.pos)];
@@ -895,6 +913,8 @@ function render() {
         " 天",
     );
   }
+  if (popup === "shop" && (p.visit !== "shop" || p.ready || grace || g.over))
+    close();
   salePanel();
   opening(g, p);
   clock();
@@ -908,6 +928,9 @@ function render() {
   }
   if (g.over && !["paper", "news"].includes(popup)) open("result");
   else if (
+    popup === "shop" ||
+    popup === "items" ||
+    popup === "detail" ||
     popup === "market" ||
     popup === "stock" ||
     popup === "insurance" ||
@@ -1052,9 +1075,19 @@ setInterval(() => {
     Object.keys(g.auctions).length
   )
     return;
-  if ((!dlg.open || popup === "result") && paperReady(g, player()))
-    open("paper");
+  if (!dlg.open && paperReady(g, player())) open("paper", null, "auto");
 }, 250);
+let automaticPaper = false;
+function reading() {
+  return dlg.open && ["news", "paper"].includes(popup);
+}
+function acknowledgePaper() {
+  if (!reading() || !dlg.querySelector(".paper")) return;
+  paperRead(g, player());
+  controls(player(), g.board[parcel(player().pos)]);
+  foldPaper(!automaticPaper);
+  rustle();
+}
 function close() {
   popup = "";
   dlg.close();
@@ -1069,7 +1102,11 @@ function open(type, k, tab = "", restore = false) {
     toast("请先购买或取消购地");
     return;
   }
-  if (type === "auction" && popup === p.visit && financePage(popup)) {
+  if (
+    type === "auction" &&
+    popup === p.visit &&
+    (financePage(popup) || popup === "shop")
+  ) {
     interrupted = { key: landingKey() + "/" + p.visit, sel };
   }
   delete dlg.dataset.guarded;
@@ -1077,13 +1114,16 @@ function open(type, k, tab = "", restore = false) {
     beginFinance(type, tab, tab === "company" ? k : null);
   hidePeek();
   if (k != null) sel = k;
-  if (popup !== type) dlg.scrollTop = 0;
+  if (popup !== type) {
+    dlg.scrollTop = 0;
+    delete dlg.dataset.guarded;
+  }
   popup = type;
+  if (type === "paper") automaticPaper = tab === "auto";
   refresh();
   if (!dlg.open) dlg.showModal();
   if (["news", "paper"].includes(type)) {
     protect(dlg);
-    if (dlg.querySelector(".paper")) paperShown(g, p);
   }
 }
 function panel(title, body, lock = false) {
@@ -1148,6 +1188,8 @@ function visitPrompt() {
 }
 function visitFooter(p, type) {
   if (p.visit !== type) return "";
+  if (financePage(type))
+    return btn("机器娃娃 · 清扫余下路程", "clearRoad", "full");
   if (p.remaining)
     return (
       (p.cards[cards.sweeper] && !p.moveId
@@ -1175,7 +1217,9 @@ function buildingPanel(p, free) {
       businesses
         .map(([name, fees, what], i) =>
           btn(
-            "<b>" +
+            '<canvas data-art="' +
+              landmarkId(i, 1) +
+              '"></canvas><b>' +
               name +
               " · " +
               fees[0] +
@@ -1275,8 +1319,20 @@ function refresh() {
     );
   if (popup === "motion")
     panel("动态效果", preferences(!code && !ws && !g.over, diceGranted));
+  if (popup === "shop" && p.visit === "shop") {
+    const prev = $(".shelf")?.scrollTop || 0;
+    panel(
+      "道具商城",
+      storefront(g, p, Math.max(0, p.cash - locked(g, p)), btn) +
+        visitFooter(p, "shop"),
+    );
+    $(".shelf").scrollTop = prev;
+  }
+  if (popup === "detail") panel(deck[sel].name, itemDetails(g, p, sel, btn));
   if (popup === "items") {
-    panel("我的道具", inventory(g, p, btn));
+    const prev = $(".itemGrid")?.scrollTop || 0;
+    panel("我的道具", inventory(g, p));
+    $(".itemGrid").scrollTop = prev;
     readBag();
   }
   if (popup === "pick") panel(deck[sel].name, selectCard(g, p, sel, btn, site));
@@ -1358,7 +1414,12 @@ function refresh() {
       portfolio(g, g.players[sel]) +
         (sel === me ? btn("查看个人资金流水", "flow", "full") : ""),
     );
-  if (popup === "paper") panel("海湾周报", newspaper(g, p, false));
+  if (popup === "paper")
+    panel(
+      "海湾周报",
+      newspaper(g, p, !automaticPaper) +
+        (automaticPaper ? "" : btn("知道了", "close", "ok full")),
+    );
   if (popup === "news")
     panel(
       g.paper ? "海湾周报 · 快讯" : "海湾快讯",
@@ -1374,7 +1435,7 @@ function refresh() {
         (!code && g.round === 1 && !p.roll
           ? btn("选择角色", "mode", "full")
           : "") +
-        "<h3>每天一回合 · 按净资产排名</h3><p>每周结算后展示海湾周报，开局前 12 周每人每周获得 1,000 元现金补贴。到银行时用另一账户正余额尽量补欠。周末结算后现金加存款仍为负，系统按估值的 75% 随机收购一处地产并公开拍卖。竞拍有 5 秒准备期，之后正式计时。</p><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换精简、租金与资产地图。按住 Tab 临时看租金，点地产查看档案和街道。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
+        "<h3>每天一回合 · 按净资产排名</h3><p>新一周第一天展示上周周报，底栏可随时重看，开局前 12 周每人每周获得 1,000 元现金补贴。到银行时用另一账户正余额尽量补欠。周末结算后现金加存款仍为负，系统按估值的 75% 随机收购一处地产并公开拍卖。竞拍有 5 秒准备期，之后正式计时。</p><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步先到道具商城，离开后再走最后一步到国际中心。商城只用现金，每次到访独立抽取 3～5 件，重复道具可分别买入。打开道具栏，点击图标查看详情后再使用。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换精简、租金与资产地图。按住 Tab 临时看租金，点地产查看档案和街道。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
         joinSeconds +
         " 秒内有对手报名则暗标 " +
         bidSeconds +
@@ -1552,6 +1613,11 @@ dlg.addEventListener("submit", (e) => {
   toast("已领取 99 枚遥控骰 · 现金 +90,000");
 });
 bindFinance(dlg, refresh);
+function leaveOffice() {
+  const p = player();
+  close();
+  if (p.remaining) action("resume", p.pos);
+}
 function click(e) {
   if (e.target.closest("#debugDice")) return;
   const el = e.target.closest("button");
@@ -1566,9 +1632,24 @@ function click(e) {
   if (cmd === "busy" || el.disabled) return;
   if (
     financePage(popup) &&
-    financeClick(g, player(), cmd, arg, action, refresh)
+    financeClick(g, player(), cmd, arg, action, refresh, leaveOffice)
   )
     return;
+  if (cmd === "purchase" && popup === "shop") {
+    action("buyItem", n, player().shopSerial);
+    return;
+  }
+  if (cmd === "close" && popup === "shop") return leaveOffice();
+  if (cmd === "paper" && (!g.paper || (duePaper() && !paperReady(g, player()))))
+    return;
+  if (cmd === "close" || cmd === "firm") acknowledgePaper();
+  if (cmd === "warp") {
+    if (!canWarp()) return toast("请在单人调试中完成当前操作后传送");
+    close();
+    camera("warp");
+    toast("点击编号传送，随后点箭头选方向 · Esc 取消");
+    return;
+  }
   if (cmd === "firm") {
     open("market", n, "company");
     return;
@@ -1662,7 +1743,8 @@ function click(e) {
     const c = deck[sel],
       k = cmd === "withdrawNow" ? Number($("#withdraw").value) : n;
     close();
-    if (movement.includes(c.id)) action("roll", k, c.id);
+    if (c.id === "sweeper" && player().remaining) action("card", c.index);
+    else if (movement.includes(c.id)) action("roll", k, c.id);
     else action("card", c.index, k);
     return;
   }
@@ -1747,7 +1829,8 @@ function click(e) {
 }
 document.addEventListener("click", click);
 dlg.addEventListener("click", (e) => {
-  if (popup !== "tile" || e.target !== dlg) return;
+  if (!["tile", "detail", "items", "pick"].includes(popup) || e.target !== dlg)
+    return;
   const rect = dlg.getBoundingClientRect();
   if (
     e.clientX < rect.left ||
@@ -1758,6 +1841,11 @@ dlg.addEventListener("click", (e) => {
     close();
 });
 dlg.addEventListener("cancel", (e) => {
+  if (popup === "shop") {
+    e.preventDefault();
+    leaveOffice();
+    return;
+  }
   if (financePage(popup) && dismissDetails()) {
     e.preventDefault();
     refresh();
@@ -1767,6 +1855,7 @@ dlg.addEventListener("cancel", (e) => {
     e.preventDefault();
     return;
   }
+  acknowledgePaper();
   if (g.over && ["paper", "news"].includes(popup)) {
     e.preventDefault();
     open("result");
@@ -1779,6 +1868,40 @@ dlg.addEventListener("cancel", (e) => {
 html("#labels", icon("layers") + "<b>精简地图</b>");
 html("#radar", icon("map") + "小地图" + icon("down"));
 html("#help", icon("help") + "玩法");
+function canWarp() {
+  const p = player();
+  return (
+    !code &&
+    !ws &&
+    diceGranted &&
+    !g.over &&
+    !g.sale &&
+    !inMotion() &&
+    !p.ready &&
+    !p.remaining &&
+    !p.visit &&
+    !p.rentDue &&
+    p.project == null &&
+    !Object.values(g.auctions).some((a) => a.members.includes(me)) &&
+    !awaitingPurchase(p) &&
+    !duePaper()
+  );
+}
+$("#city").addEventListener("warpTo", (e) => {
+  if (!canWarp() || !tiles[e.detail]) return;
+  const p = player();
+  Object.assign(p, {
+    pos: e.detail,
+    from: null,
+    direction: null,
+    route: [],
+    managed: !!p.roll,
+    teleported: !!p.roll,
+  });
+  render();
+  camera("focus");
+  toast("已传送至 " + g.board[parcel(p.pos)].name + " · 点箭头选择下一步方向");
+});
 $("#city").addEventListener("chooseExit", (e) => action("direction", e.detail));
 $("#city").addEventListener("inspect", (e) => {
   open("tile", e.detail);

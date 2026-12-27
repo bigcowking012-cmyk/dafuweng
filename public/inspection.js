@@ -1,3 +1,4 @@
+import { landmarkId } from "./landmarks.js";
 import {
   districts,
   signpost,
@@ -26,7 +27,7 @@ import { fmt, money, esc, icon } from "./hud.js";
 
 const image = (k) => `<canvas aria-hidden="true" data-art="${k}"></canvas>`;
 const art = (t, lv = t.lv) =>
-  image(lv ? (t.big ? String(t.kind + 2) : "villa" + t.d + lv) : "lot");
+  image(lv ? (t.big ? landmarkId(t.kind, lv) : "villa" + t.d + lv) : "lot");
 const name = (t, lv = t.lv) =>
   lv
     ? t.big
@@ -51,6 +52,7 @@ function facilities(g, t, p) {
   const entries = [];
   if (t.office) {
     const info = {
+      shop: "经过或停下可用现金选购 3～5 件道具。每人独立货架，售罄后下次到访补货。",
       bank: `到访先用正余额补欠，可存取款，停下可贷款。周息 ${tuning.bankRate * 100}%。贷款 ${money(rules.loan)}，${rules.term} 天后还 ${money(rules.repayment)}。`,
       insurance: `停下强制投保，现金缴费，存款收赔款。每点保 ${rules.insuranceDays} 天，每天 ${rules.premium} 元。${p.cover >= g.round ? "已保至第 " + p.cover + " 天" : "当前未投保"}。`,
       market: `存款买卖，确认即时成交，途经可交易 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份，每份 5%。${left ? left + " 天后" : "今天"}结算分红。`,
@@ -267,7 +269,7 @@ function streetInfo({ st, held }, g, t) {
 }
 function commerce(t) {
   if (!t.lv)
-    return `<h3>首次建设时选择业态</h3><div class="uses">${businesses.map(([k, prices, desc], i) => `<div>${image(String(i + 2))}<b>${k} · ${money(prices[0])}</b><small>${desc}</small></div>`).join("")}</div>`;
+    return `<h3>首次建设时选择业态</h3><div class="uses">${businesses.map(([k, prices, desc], i) => `<div>${image(landmarkId(i, 1))}<b>${k} · ${money(prices[0])}</b><small>${desc}</small></div>`).join("")}</div>`;
   const s = service(t.kind, t.lv);
   const tiers =
     t.kind === 3

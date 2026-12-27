@@ -25,8 +25,16 @@ import {
   businesses,
   deliver,
 } from "../public/city.js";
-const send = (g, i, op, n, k, now = 0) =>
-  act(g, g.players[i], { op, n, k, round: g.round }, now);
+const send = (g, i, op, n, k, now = 0) => {
+  const p = g.players[i],
+    ok = act(g, p, { op, n, k, round: g.round }, now);
+  if (ok && op === "roll" && p.visit === "shop" && p.remaining) {
+    assert.equal(p.pos, 7);
+    assert.equal(p.remaining, p.roll - 4);
+    return act(g, p, { op: "resume", n: p.pos, round: g.round }, now);
+  }
+  return ok;
+};
 const east = roads[0].path[1],
   mall = roads[0].path[5];
 function setup() {
@@ -95,7 +103,7 @@ test("20 continuous residential streets and 8 ring two-stop sites separated by p
             .flatMap((i) => neighbors[i].filter((j) => !pair.includes(j)))
             .map((j) => tiles[j].base)
             .sort(),
-          ["park", "plaza"],
+          ["park", pair.includes(mall) ? "shop" : "plaza"],
         );
       } else {
         for (let i = 1; i < group.length; i++)
@@ -139,7 +147,7 @@ test("public dice match actual travel, bonus is separate and a reroll is rejecte
     assert(dice.every((x) => Number.isInteger(x) && x >= 1 && x <= 6));
     if (n === 5) assert.deepEqual(dice, [5]);
     assert.equal(p.roll, dice.reduce((a, b) => a + b) + (n == null ? 2 : 0));
-    assert.equal(p.route.length, p.roll);
+    assert.equal(p.route.length + (p.segmentStart === 7 ? 4 : 0), p.roll);
     assert(!send(g, i, "roll", n));
     assert.equal(p.bonus, n == null ? 0 : 2);
   }

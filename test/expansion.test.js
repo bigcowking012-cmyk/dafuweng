@@ -58,7 +58,14 @@ test("leisure road is reversible, with alternating rests and a single two-fronta
   for (const start of [1, 9])
     assert.deepEqual(
       path.slice(start, start + 6).map((i) => tiles[i].base),
-      ["blank", "park", "blank", "fate", "blank", "park"],
+      [
+        "blank",
+        "park",
+        start === 9 ? "shop" : "blank",
+        "fate",
+        "blank",
+        "park",
+      ],
     );
   assert.equal(parcel(path[7]), parcel(path[8]));
   assert(tiles[parcel(path[8])].big);

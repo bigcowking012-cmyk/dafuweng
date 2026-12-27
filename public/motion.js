@@ -72,7 +72,7 @@ export function preferences(solo, claimed) {
     (solo
       ? '<details class="debug"><summary>单人调试</summary>' +
         (claimed
-          ? "<p>本局已领取 99 枚遥控骰和 90,000 元现金。</p>"
+          ? "<p>本局已领取 99 枚遥控骰和 90,000 元现金。</p><button data-cmd=warp class=full>自由传送 · 选择道路格</button>"
           : '<form id="debugDice"><label><input type="checkbox" required id="debugEnable">启用本局调试</label><div><input id="passphrase" aria-label="调试密令" placeholder="输入密令" maxlength="40" required autocomplete="off"><button type="submit" class="ok">领取</button></div><small role="status"></small></form>') +
         "</details>"
       : "")

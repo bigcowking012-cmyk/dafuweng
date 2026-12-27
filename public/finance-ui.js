@@ -1,3 +1,4 @@
+import { cards } from "./deck.js";
 import { $, btn, esc, fmt, money, icon } from "./hud.js";
 import { badge, purse, factoryScene, sea } from "./finance-art.js";
 import { proceeds } from "./ledger.js";
@@ -236,11 +237,15 @@ function banking(g, p, active) {
               : "可用 " + M(cash) + "　竞价预留 " + fmt(locked(g, p));
         });
         const ok = $(".commit13");
-        ok.disabled = !valid || !!ui.pending;
+        const leaving = !n && !ui.invalid && !force;
+        ok.classList.toggle("leave15", leaving);
+        ok.disabled = (!valid && !leaving) || !!ui.pending;
         ok.classList.toggle("take", val < 0);
-        ok.textContent = valid
-          ? (val < 0 ? "确认取出 " : "确认存入 ") + M(Math.abs(val))
-          : "请选择存取金额";
+        ok.textContent = leaving
+          ? "不存取，离开银行"
+          : valid
+            ? (val < 0 ? "确认取出 " : "确认存入 ") + M(Math.abs(val))
+            : "请选择存取金额";
       };
     }
   }
@@ -569,30 +574,40 @@ function ticket(g, p, k, f, stock, m) {
         quota.free +
         (abs && !invalid ? " → 成交后余 " + (quota.free - abs) : "") +
         " 份</b>";
-    $(".impact13").innerHTML = invalid
-      ? "当前最多可买 " + ui.hi + " 份、卖 " + -ui.lo + " 份，请重新调整"
-      : `<span>${sell ? "存款到账" : stock ? "存款预留" : "存款支出"} <b>${M(net)}</b>${sell ? "　手续费 " + M(abs * f.price - net) : ""}</span><span>${stock ? "全额成交后" : "成交后"}可用存款 <b>${M(avail + (sell ? net : -net))}</b></span>`;
+    const leaving = n === 0;
+    const availableAfter = leaving
+      ? spendable(g, p)
+      : Math.max(
+          0,
+          p.bank -
+            reserve(g, p) +
+            Math.max(order, 0) * f.price +
+            (sell ? net : -net),
+        );
+    const impact = $(".impact13");
+    impact.classList.toggle("sale15", sell);
+    impact.innerHTML = invalid
+      ? "当前最多买 " + ui.hi + " 份、卖 " + -ui.lo + " 份，请调整"
+      : `<span>${sell ? (stock ? "预计到账" : "净到账") : stock ? "委托预留" : "本次花费"}<b>${M(net)}</b>${sell ? "<small>手续费 " + M(abs * f.price - net) + "</small>" : ""}</span><span>${leaving ? "当前可用" : stock ? (sell ? "预计成交后可用" : "提交后可用") : "剩余可用存款"}<b>${M(availableAfter)}</b></span>`;
     const ok = $(".commit13");
-    ok.disabled = invalid || n === order || !!ui.pending;
+    ok.disabled = invalid || !!ui.pending || (!leaving && n === order);
     ok.classList.toggle("buy", n > 0);
+    ok.classList.toggle("leave15", leaving);
     ok.textContent = invalid
       ? "请调整数量"
       : ui.pending
         ? "等待确认"
-        : n === order
-          ? order
-            ? "委托已提交，可继续调整"
-            : !cap
-              ? "本次额度已用完"
-              : "请用加减选择份数"
-          : !n
-            ? "确认撤单"
-            : (stock ? (order ? "修改委托 · " : "提交委托 · ") : "立即") +
+        : leaving
+          ? "不买卖，离开交易所"
+          : n === order
+            ? "与原委托相同"
+            : (stock ? (order ? "修改委托 · " : "提交委托 · ") : "确认") +
               status +
               " " +
+              abs * 5 +
+              "% · " +
               abs +
-              " 份 · " +
-              M(net);
+              " 份";
   };
   return `<div class="ticket">
  <div class="brief13"><div><b>${f.name}　${M(f.price)} / 份</b><span>${summary}</span></div>${stock ? spark(f) : factoryScene(f, m[f.type])}${btn("查看详情 ›", "more13", "more13")}</div>
@@ -616,7 +631,7 @@ function exchange(g, p, stock, active) {
   if (ui.key !== k || ui.loaded !== k) {
     if (ui.loaded != null) ui.drafts[ui.loaded] = ui.draft;
     ui.loaded = ui.key = k;
-    ui.draft = ui.drafts[k] ?? p.orders[k] ?? 0;
+    ui.draft = ui.drafts[k] ?? 0;
   }
   const total = list.reduce((n, q) => n + (p.hold[key(q)] || 0) * q.price, 0);
   const basis = list.reduce((n, q) => n + (p.basis[key(q)] || 0), 0);
@@ -704,11 +719,19 @@ export function financePanel(g, p, off, footer, panel) {
     icon(bank ? "bank" : stock ? "chart" : "factory") +
       title +
       "<small>" +
-      (active ? (p.remaining ? "途经办理" : "停留办理") : "随时查阅") +
+      (active
+        ? p.remaining
+          ? "途经 · 还剩 " + p.remaining + " 步"
+          : "停留办理"
+        : "随时查阅") +
       "</small>" +
       sea,
     content +
-      (active && !mandatory(p)
+      (active &&
+      !mandatory(p) &&
+      p.remaining &&
+      p.cards[cards.sweeper] &&
+      !p.moveId
         ? '<div class="finFoot">' + footer(p, type) + "</div>"
         : ""),
     mandatory(p),
@@ -787,13 +810,13 @@ export function financeAck(op, p, error) {
       "%";
   }
   if (op === "transfer" || op === "factoryTrade" || op === "order") {
-    const next = op === "order" ? tx.amount : 0;
+    const next = 0;
     if (tx.key != null) ui.drafts[tx.key] = next;
     if (tx.key == null || ui.key === tx.key) ui.draft = next;
     ui.invalid = false;
   }
 }
-export function financeClick(g, p, cmd, arg, action, refresh) {
+export function financeClick(g, p, cmd, arg, action, refresh, leave) {
   const n = Number(arg),
     list = ui.type === "stock" ? g.stocks : g.firms;
   function send(op, amount, key) {
@@ -802,6 +825,17 @@ export function financeClick(g, p, cmd, arg, action, refresh) {
     ui.pending = { op, amount, key, price: quote?.price };
     paint();
     action(op, amount, key, quote);
+  }
+  if (
+    (cmd === "confirmCash" || cmd === "confirmOrder") &&
+    ui.paint &&
+    !ui.draft &&
+    !ui.invalid &&
+    !ui.pending &&
+    !mandatory(p)
+  ) {
+    leave();
+    return true;
   }
   switch (cmd) {
     case "ftab":
@@ -848,7 +882,7 @@ export function financeClick(g, p, cmd, arg, action, refresh) {
       send("releaseBuys");
       return true;
     case "confirmOrder":
-      if (ui.paint && ui.draft >= ui.lo && ui.draft <= ui.hi)
+      if (ui.paint && ui.draft && ui.draft >= ui.lo && ui.draft <= ui.hi)
         send(ui.type === "stock" ? "order" : "factoryTrade", ui.draft, ui.key);
       return true;
     case "cancelOrder":

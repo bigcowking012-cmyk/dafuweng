@@ -17,7 +17,7 @@ import {
   policyPrices,
   salePrice,
 } from "./city.js";
-import { cards, take, give, discount } from "./deck.js";
+import { cards, take, give, discount, shopPrices, deck } from "./deck.js";
 import { move, useCard, resolveCards } from "./actions.js";
 import { interest, tuning } from "./industry.js";
 import {
@@ -40,7 +40,14 @@ import {
   stocks,
   economy,
 } from "./economy.js";
-import { advance, insure, borrow, refill, closeDay } from "./visits.js";
+import {
+  buyItem,
+  advance,
+  insure,
+  borrow,
+  refill,
+  closeDay,
+} from "./visits.js";
 export { goods, market, held, reserve, trade, factory, capacity };
 import {
   streets,
@@ -372,6 +379,7 @@ export function act(g, p, a, now = Date.now()) {
     } else advance(g, p, now);
     return true;
   }
+  if (op === "buyItem") return buyItem(g, p, n, k, locked(g, p));
   if (op === "insure") return insure(g, p);
   if (op === "loan") return borrow(g, p);
   if (p.remaining && !["factoryTrade", "order", "transfer"].includes(op))
@@ -519,6 +527,13 @@ export function bot(g, p, now = Date.now()) {
         now,
       );
     }
+    if (p.visit === "shop") {
+      const slot = p.shelf.findIndex(
+        (item) =>
+          !item.sold && shopPrices[deck[item.index].id] <= p.cash - 6000,
+      );
+      if (slot >= 0) play("buyItem", slot, p.shopSerial);
+    }
     if (p.visit === "stock") play("order", 1, "s" + random(2));
     if (!p.remaining) break;
     if (p.visit === "navigate") play("navigate", exits(p)[0], p.pos);
@@ -554,6 +569,8 @@ export function view(g, id) {
       const {
         cards,
         cardFX,
+        shelf,
+        shopSerial,
         warnings,
         orders,
         openingLots,
@@ -714,6 +731,7 @@ function finalize(g, log) {
     p.delta = worth(g, p) - p.opening;
     p.opening = worth(g, p);
     p.notes = [];
+    delete p.shelf;
     p.declined = false;
     p.managed = false;
     p.effect = "";

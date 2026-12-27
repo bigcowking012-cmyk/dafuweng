@@ -177,6 +177,8 @@ test("double-frontage marker is provisional, bid coupon refunds loser and final 
   ]) {
     add(a, "buy_coupon");
     assert(send(g, a, "roll", n));
+    assert.equal(a.visit, "shop");
+    assert(send(g, a, "resume", a.pos));
     assert(send(g, a, "buy", 1, 2));
     assert.equal(visibleOwner(g, big), p.id);
     assert.equal(big.owner, -1);

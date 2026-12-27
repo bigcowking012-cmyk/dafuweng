@@ -1,4 +1,3 @@
-import { enterMarket } from "./economy.js";
 import { post } from "./ledger.js";
 import { enqueue, candidates } from "./auction.js";
 import { cards, deck, movement, choose, take } from "./deck.js";
@@ -15,7 +14,7 @@ import {
 } from "./city.js";
 import { openBox, insureFree } from "./encounters.js";
 import { spendable } from "./economy.js";
-import { advance } from "./visits.js";
+import { advance, enterOffice } from "./visits.js";
 
 export function targets(g, p, id) {
   const owned = (t) => t.owner === p.id;
@@ -216,8 +215,7 @@ export function move(g, p, n, id, now) {
       record(g, p, "传送至" + tiles[p.pos].name + " · 不触发落脚");
     } else {
       advance(g, p, now);
-      p.visit = tiles[p.pos].office || null;
-      if (p.visit === "market") enterMarket(p);
+      enterOffice(p, tiles[p.pos].office || null);
     }
     return true;
   }

@@ -303,12 +303,15 @@ for (const side of [0, 1]) {
 }
 roads.push({ name: "海湾休闲路", path: [...promenade, 2], shortcut: true });
 export const offices = {
+  shop: "道具商城",
   bank: "港口银行",
   market: "工厂交易所",
   stock: "证券交易所",
   insurance: "海湾保险",
 };
 tiles[2].office = "bank";
+for (const i of [7, 123])
+  Object.assign(tiles[i], { office: "shop", base: "shop", name: offices.shop });
 for (const [name, office] of [
   ["国际广场2号", "market"],
   ["美食街2号", "stock"],

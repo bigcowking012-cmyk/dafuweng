@@ -134,7 +134,10 @@ export function turnSound(type) {
       start + duration * 0.75,
     );
     gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(strength, start + (tap ? 0.006 : 0.045));
+    gain.gain.linearRampToValueAtTime(
+      strength * 1.3,
+      start + (tap ? 0.006 : 0.045),
+    );
     gain.gain.exponentialRampToValueAtTime(0.00005, start + duration);
     osc.connect(gain).connect(level);
     osc.start(start);
@@ -142,3 +145,33 @@ export function turnSound(type) {
   }
 }
 apply();
+
+// Short paper rustle, generated locally from band-limited noise.
+export function rustle() {
+  if (!context || !unlocked || !level?.gain.value) return;
+  const data = context.createBuffer(
+    1,
+    Math.floor(context.sampleRate * 0.31),
+    context.sampleRate,
+  );
+  const channel = data.getChannelData(0);
+  // Do not consume gameplay random draws.
+  let seed = 47;
+  for (let i = 0; i < channel.length; i++) {
+    seed = (seed * 16807) % 2147483647;
+    const t = i / channel.length;
+    channel[i] =
+      (seed / 1073741824 - 1) *
+      0.068 *
+      Math.sin(t * Math.PI) ** 2 *
+      (0.62 + 0.38 * Math.cos(t * 16));
+  }
+  const src = context.createBufferSource(),
+    f = context.createBiquadFilter();
+  src.buffer = data;
+  f.type = "bandpass";
+  f.frequency.value = 3100;
+  f.frequency.exponentialRampToValueAtTime(850, context.currentTime + 0.3);
+  src.connect(f).connect(level);
+  src.start();
+}

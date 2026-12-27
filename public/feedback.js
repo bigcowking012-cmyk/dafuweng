@@ -1,3 +1,4 @@
+import { pictogram } from "./icons.js";
 import { tuning } from "./industry.js";
 import { deck } from "./deck.js";
 import { fx, enabled, quiet } from "./motion.js";
@@ -139,7 +140,8 @@ function burst(from, tier) {
   }
 }
 function cardFlight(card, count, from, row) {
-  const el = $(bag);
+  const slot = $('#dialog[open] [data-card="' + card.index + '"]');
+  const el = slot || $(bag);
   if (!el || !enabled("items") || document.hidden) return;
   const to = at(el);
   const offer = $("#offer:not([hidden])");
@@ -150,7 +152,7 @@ function cardFlight(card, count, from, row) {
   const cardNode = document.createElement("div");
   cardNode.className = "flyingCard reward" + card.tier;
   const symbol = document.createElement("b");
-  symbol.textContent = ["◆", "✦", "♛"][card.tier];
+  symbol.innerHTML = pictogram(card.id);
   cardNode.append(symbol, card.name + (count > 1 ? " ×" + count : ""));
   const mid = {
     x: Math.max(90, Math.min(innerWidth - 90, from.x + row * 36)),
@@ -178,7 +180,7 @@ function cardFlight(card, count, from, row) {
     ],
     1180 + card.tier * 165,
     row * 175,
-    () => bounce($(bag)),
+    () => bounce(slot?.isConnected ? slot : $(bag)),
   );
 }
 const effects = {
@@ -362,4 +364,27 @@ export function feedback(g, p, reset, landing, position) {
     note("保障至第 " + p.cover + " 天", origin, "used");
   if (p.accident && prev.accident !== p.accident.id && p.accident.covered)
     note("保险赔付 · 存款 +" + amount(p.accident.value), origin);
+}
+export function foldPaper(short) {
+  const button = $('[data-cmd="paper"]'),
+    paper = $("#dialog .paper");
+  if (!paper || !button || quiet()) return;
+  const from = at(paper),
+    to = at(button),
+    mid = { x: (from.x + to.x) / 2 + 85, y: (from.y + to.y) / 2 - 60 };
+  const sheet = document.createElement("div");
+  sheet.className = "foldPaper";
+  sheet.innerHTML = "<b>海湾周报</b><i></i>";
+  animate(
+    sheet,
+    [
+      { transform: point(from, short ? 1 : 3.3), opacity: 0 },
+      { transform: point(from, 1, -9), opacity: 1, offset: 0.25 },
+      { transform: point(mid, 0.84, 14), offset: 0.62 },
+      { transform: point(to, 0.16, -7) },
+    ],
+    short ? 270 : 600,
+    0,
+    () => bounce($('[data-cmd="paper"]')),
+  );
 }
