@@ -1,4 +1,4 @@
-import { post, receipt } from "./ledger.js";
+import { post } from "./ledger.js";
 // Independently switchable rules, evaluated against the same market snapshot.
 export const tuning = {
   enabled: {
@@ -227,10 +227,6 @@ export function weekEnd(f, day, log) {
 }
 export function liquidate(g, f, payout, log, notes) {
   for (const p of g.players) {
-    if (p.orders[f.id]) {
-      notes[p.id].push(f.name + " 清算，委托撤销");
-      receipt(g, p, f, p.orders[f.id], 0, 0, "企业清算");
-    }
     const lots = p.hold[f.id] || 0;
     if (lots) {
       (p.warnings ??= []).push(f.name + " · 破产清算补偿 +" + lots * payout);
@@ -241,7 +237,7 @@ export function liquidate(g, f, payout, log, notes) {
       );
     }
     delete p.investments?.[f.id];
-    delete p.orders[f.id];
+
     delete p.hold[f.id];
   }
   g.firms = g.firms.filter((x) => x !== f);

@@ -2724,8 +2724,8 @@ html:not(.calm) .lotPicture::after {
   --line: #cadfd8;
   --surface: #fffdf5;
   padding: 0;
-  width: min(1000px, 94vw);
-  height: min(746px, 94svh);
+  width: min(1120px, 96vw);
+  height: min(772px, 96svh);
   display: none;
   flex-direction: column;
   overflow: hidden;
@@ -2743,8 +2743,8 @@ html:not(.calm) .lotPicture::after {
   display: flex;
 }
 #dialog[data-page="bank"] {
-  width: min(760px, 94vw);
-  height: min(614px, 94svh);
+  width: min(950px, 95vw);
+  height: min(718px, 95svh);
 }
 #dialog[data-page="stock"] {
   --brand: #1e618b;
@@ -2753,8 +2753,8 @@ html:not(.calm) .lotPicture::after {
   --wash: #1c3958;
   --line: #355374;
   --finInk: #e7f5ff;
-  width: min(960px, 94vw);
-  height: min(750px, 94svh);
+  width: min(1120px, 96vw);
+  height: min(772px, 96svh);
 }
 #dialog[data-page="market"] {
   --brand: #b75321;
@@ -2895,11 +2895,6 @@ html:not(.calm) .lotPicture::after {
   width: 75%;
   margin: 0 auto 12px;
 }
-.quickAmounts,
-.bankInput,
-.keep,
-.ticker,
-.ticketControls,
 .finFoot,
 .quoteHead,
 .cashRow,
@@ -2911,30 +2906,8 @@ html:not(.calm) .lotPicture::after {
   align-items: center;
   gap: 10px;
 }
-.quickAmounts button,
-.bankInput input,
 .weekDots span {
   flex: 1;
-}
-.keep {
-  margin: 12px 0;
-  color: #426361;
-  font-size: 14px;
-}
-.bankInput {
-  margin-top: 12px;
-}
-.bankInput input {
-  padding: 8px 12px;
-  border: 1px solid #adc5bc;
-  background: white;
-  min-width: 60px;
-}
-.preview12 {
-  color: #167365;
-  margin-top: 6px;
-  font-weight: 700;
-  text-align: center;
 }
 .finHint,
 .finEmpty {
@@ -2977,7 +2950,6 @@ html:not(.calm) .lotPicture::after {
   font-size: 19px;
 }
 .cashRow,
-.ticker,
 .chart12 > div,
 .quoteHead {
   justify-content: space-between;
@@ -3279,51 +3251,6 @@ html:not(.calm) .lotPicture::after {
 .twin text {
   font-size: 20px;
 }
-.ticket {
-  border: 1px solid var(--line);
-  background: var(--wash);
-  border-radius: 14px;
-  padding: 8px 13px;
-  position: relative;
-}
-.ticker {
-  min-height: 22px;
-  font-size: 14px;
-  gap: 7px;
-}
-.ticker small {
-  margin-left: auto;
-  opacity: 0.78;
-}
-.ticketControls {
-  margin: 6px 0;
-  gap: 7px;
-}
-.ticketControls strong {
-  text-align: center;
-  min-width: 98px;
-}
-.ticketControls .finTabs {
-  padding: 0;
-}
-#dialog .ticketControls button:not(.ok, .gold, .x, .sell) {
-  padding: 7px 11px;
-}
-#dialog .ticketControls .finTabs button:not(.on) {
-  border: 1px solid var(--line);
-  background: var(--surface);
-}
-.ticketControls button:last-child:not(.finTabs button) {
-  flex: 1;
-}
-.sell {
-  background: #be5432;
-  color: white;
-}
-.quota12 {
-  color: var(--brand);
-  font-weight: 800;
-}
 .transactionTag {
   position: absolute;
   top: 2px;
@@ -3427,5 +3354,547 @@ html:not(.calm) .chart12 polyline {
   }
   .finFoot {
     padding-block: 6px 10px;
+  }
+}
+.track13 {
+  position: relative;
+  display: grid;
+  align-items: center;
+  height: 46px;
+}
+.rail13 {
+  height: 16px;
+  background: linear-gradient(90deg, #f4b263 50%, #67ccbb 50%);
+  border: 2px solid #193e4a4d;
+  border-radius: 18px;
+  box-shadow: inset 0 3px #10283f18;
+  position: absolute;
+  inset: 15px 0;
+}
+.rail13:before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+  background: linear-gradient(
+    90deg,
+    transparent calc(50% - 2px),
+    #244153 calc(50% - 2px) calc(50% + 2px),
+    transparent calc(50% + 2px)
+  );
+}
+.rail13 i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 9px;
+}
+.track13 input {
+  position: relative;
+  appearance: none;
+  background: transparent;
+  width: calc(100% + 36px);
+  margin: 0 -18px;
+  height: 42px;
+  cursor: grab;
+}
+.track13 input:active {
+  cursor: grabbing;
+}
+.track13 input::-webkit-slider-thumb {
+  appearance: none;
+  height: 37px;
+  width: 37px;
+  border-radius: 100%;
+  background: radial-gradient(
+    circle,
+    #ffef96 0 19%,
+    #ffbd26 22% 48%,
+    #ffe17c 51% 60%,
+    #e38d10 64%
+  );
+  border: 3px solid #854617;
+  box-shadow:
+    0 3px 0 #75432e,
+    0 4px 6px #54230652;
+}
+.track13 input::-moz-range-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ffbc35;
+  border: 3px solid #884913;
+}
+/* Quick controls in visits. Details use the same company rail and dialog. */
+#dialog:is([data-page="bank"], [data-page="market"], [data-page="stock"])
+  .head {
+  position: relative;
+  top: 0;
+  overflow: hidden;
+  min-height: 62px;
+}
+#dialog .head .finCoast {
+  position: absolute;
+  right: 10%;
+  height: 100%;
+  width: auto;
+  bottom: 0;
+  pointer-events: none;
+  stroke: none;
+}
+#dialog .head:has(.finCoast) h2 {
+  font-size: 23px;
+  gap: 12px;
+}
+#dialog .head:has(.finCoast) small {
+  font-size: 15px;
+}
+#dialog .transactionTag {
+  top: 12px;
+  bottom: auto;
+  right: 50%;
+  translate: 50%;
+  width: max-content;
+  max-width: 94%;
+  padding: 8px 22px;
+  border-radius: 20px;
+  font-size: 16px;
+}
+#dialog .bankNav,
+.quick13,
+.keep13,
+.amount13,
+.actions13,
+.shortcut13,
+.quota13,
+.brief13,
+.impact13,
+.line13 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#dialog .bankNav {
+  padding: 16px 22px 2px;
+}
+#dialog .bankNav button:not(.x) {
+  height: 57px;
+  flex: 1;
+  font-size: 18px;
+  border-width: 2px;
+  background: white;
+  gap: 12px;
+  border-radius: 13px;
+}
+#dialog .bankNav svg {
+  width: 26px;
+  height: 26px;
+}
+#dialog .bankNav button.chosen {
+  background: linear-gradient(#119b87, #007269);
+  color: white;
+  border-color: #055b55;
+  border-bottom: 3px solid #ffcb42;
+  box-shadow: 0 3px #044947;
+}
+#dialog .bankNav button:disabled {
+  background: #e4e6e5;
+  color: #787e81;
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+.walletPair {
+  gap: 25px;
+}
+.flow13 {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border: 3px solid #e3e4d7;
+  background: #fff;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  color: #085858;
+  border-radius: 50%;
+  font-size: 24px;
+  font-weight: 800;
+  box-shadow: 0 3px 6px #0f3a4a2e;
+}
+.amount13 {
+  justify-content: center;
+  gap: 15px;
+  font-size: 18px;
+  font-weight: 700;
+  height: 51px;
+}
+.amount13 input {
+  width: 195px;
+  text-align: center;
+  font-size: 25px;
+  padding: 3px;
+  color: #007269;
+  border-color: #adc8bf;
+  background: white;
+}
+.bankBody .finWarning {
+  margin-bottom: 9px;
+  padding: 5px 12px;
+}
+.bankBody .finWarning button {
+  padding: 5px 15px;
+}
+.slide13 {
+  display: grid;
+  grid-template-columns: 115px minmax(0, 1fr) 115px;
+  align-items: center;
+  gap: 22px;
+  height: 56px;
+}
+#dialog .slide13 button:not(.x) {
+  font-size: 16px;
+  height: 40px;
+  background: #ffeac9;
+  color: #994518;
+  border-color: #f3ca95;
+  box-shadow: 0 2px #d9af79;
+}
+#dialog .slide13 button:last-child {
+  background: #d7f3eb;
+  color: #00675c;
+  border-color: #9cd0c3;
+  box-shadow: 0 2px #9bc5b7;
+}
+.track13 input {
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  min-width: 0;
+}
+.quick13 {
+  margin: 8px 0 16px;
+}
+#dialog .quick13 button:not(.x) {
+  height: 43px;
+  flex: 1;
+  font-size: 17px;
+}
+#dialog .quick13 button.minus {
+  color: #aa4919;
+  border-color: #efbe8e;
+  background: #fff5e7;
+  box-shadow: 0 3px #e2b988;
+}
+#dialog .quick13 button.plus {
+  color: #006f61;
+  border-color: #95cfc1;
+  background: #e5f9f1;
+  box-shadow: 0 3px #93c4b8;
+}
+.keep13 {
+  font-weight: 700;
+}
+.keep13 small {
+  margin-left: auto;
+  color: #58707b;
+  font-size: 14px;
+  font-weight: 500;
+}
+#dialog .keep13 button:not(.x) {
+  padding: 5px 22px;
+  font-size: 15px;
+}
+#dialog .commit13 {
+  height: 52px;
+  width: 100%;
+  font-size: 20px;
+  border-radius: 13px;
+  box-shadow:
+    0 4px #05564d,
+    inset 0 2px #fff4;
+  background: linear-gradient(#10a28a, #007366);
+  border: 2px solid #08524b;
+  color: white;
+  margin: 15px 0 5px;
+}
+#dialog .commit13.take {
+  background: linear-gradient(#e78d27, #b55312);
+  border-color: #91420e;
+  box-shadow: 0 4px #924014;
+}
+#dialog .commit13:disabled,
+#dialog .actions13 button:disabled {
+  filter: grayscale(0.9);
+  opacity: 0.64;
+}
+#dialog .finFoot button {
+  height: 47px;
+  font-size: 17px;
+}
+.brief13 {
+  padding: 0 13px 0 17px;
+  height: 105px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  justify-content: space-between;
+  overflow: hidden;
+}
+.brief13 b {
+  display: block;
+  font-size: 20px;
+  margin-bottom: 5px;
+}
+.brief13 span {
+  font-size: 14px;
+}
+#dialog .brief13 .plantArt,
+#dialog .spark13 {
+  width: 43%;
+  height: auto;
+  border-radius: 9px;
+}
+#dialog .spark13 {
+  stroke: none;
+}
+#dialog .brief13 .finIcon {
+  height: 65px;
+  width: 65px;
+}
+#dialog .brief13 button.more13 {
+  height: 46px;
+  border: 2px solid var(--brand);
+  font-size: 16px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.line13,
+.impact13 {
+  height: 42px;
+  justify-content: space-between;
+}
+.line13 b,
+.impact13 b {
+  font-size: 17px;
+}
+.actions13 {
+  background: linear-gradient(125deg, #fff0d0, #ffe0aa);
+  justify-content: space-between;
+  padding: 12px 18px 16px;
+  border-radius: 15px;
+  text-align: center;
+  color: #153950;
+}
+[data-page="stock"] .actions13 {
+  background: linear-gradient(125deg, #f0f7ff, #cde6ff);
+}
+.actions13 > div {
+  width: 116px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.actions13 strong {
+  display: block;
+  font-size: 29px;
+  line-height: 1.2;
+}
+.actions13 .qty13 {
+  width: 155px;
+  font-size: 18px;
+  font-weight: 800;
+}
+.qty13 strong {
+  font-size: 35px;
+}
+#dialog .actions13 button {
+  width: 121px;
+  height: 80px;
+  flex-direction: column;
+  gap: 1px;
+  color: white;
+  border: 2px solid #096454;
+  background: linear-gradient(#18ae8b, #00846d);
+  box-shadow:
+    0 4px #055444,
+    inset 0 2px #ffffff63;
+  border-radius: 16px;
+  font-size: 18px;
+}
+.actions13 button b {
+  font-size: 39px;
+  line-height: 1;
+}
+#dialog .actions13 button.buy,
+#dialog .commit13.buy {
+  background: linear-gradient(#fa7250, #d8412c);
+  border-color: #ae3026;
+  box-shadow:
+    0 4px #97281f,
+    inset 0 2px #ffffff63;
+}
+.lots13 {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0 5px;
+}
+.lots13 i {
+  height: 17px;
+  flex: 1;
+  border-radius: 5px;
+  background: #e6e9e6;
+  border: 1px solid #c2cdc8;
+}
+.lots13 .mine {
+  background: #ffc045;
+  border-color: #dd911c;
+}
+.lots13 .other {
+  background: #6b8493;
+  border-color: #516474;
+}
+.lots13 .buy13 {
+  background: repeating-linear-gradient(
+    120deg,
+    #ef6348 0 6px,
+    #ffae84 6px 10px
+  );
+  border-color: #cb5443;
+}
+.lots13 .sell13 {
+  background: repeating-linear-gradient(
+    120deg,
+    #10a281 0 6px,
+    #7ddec5 6px 10px
+  );
+  border-color: #078075;
+}
+.legend13 {
+  font-size: 13px;
+  opacity: 0.82;
+}
+.quota13,
+.ticket .slide13 {
+  height: 58px;
+}
+.quota13 span {
+  border-radius: 9px;
+  padding: 6px 12px;
+  background: #eeeadd;
+  color: #66675e;
+  font-size: 14px;
+  font-weight: bold;
+}
+.quota13 .used {
+  background: #ae4c1d;
+  color: white;
+}
+.quota13 .plan {
+  background: #ffd690;
+  color: #814612;
+}
+.quota13 b {
+  margin-left: auto;
+}
+#dialog .ticket .slide13 button:first-child {
+  background: #daf5e7;
+  color: #05785c;
+  border-color: #92cdb6;
+  box-shadow: none;
+}
+#dialog .ticket .slide13 button:last-child {
+  background: #ffe1d7;
+  color: #b42e23;
+  border-color: #fba88e;
+  box-shadow: none;
+}
+.ticket .rail13 {
+  background: linear-gradient(90deg, #62c5ad 50%, #fb9978 50%);
+}
+#dialog .shortcut13 button:not(.x) {
+  height: 39px;
+  flex: 1;
+  font-size: 16px;
+  border-width: 2px;
+}
+.impact13 {
+  margin-top: 6px;
+}
+#dialog .ticket .commit13 {
+  margin-top: 0;
+}
+#dialog button.back13 {
+  font-size: 17px;
+  min-height: 45px;
+  flex: none;
+}
+#dialog .exMain > .finTabs button:not(.x) {
+  font-size: 16px;
+  padding: 9px 5px;
+}
+@media (max-height: 805px) {
+  .brief13 {
+    height: 99px;
+  }
+  .actions13 {
+    padding-block: 8px 12px;
+  }
+  .line13 {
+    height: 36px;
+  }
+  .ticket .slide13,
+  .quota13 {
+    height: 49px;
+  }
+  .impact13 {
+    margin-top: 3px;
+    height: 38px;
+  }
+  #dialog .finFoot {
+    padding-block: 8px 12px;
+  }
+}
+@media (max-height: 746px) {
+  .brief13 {
+    height: 85px;
+  }
+  .brief13 b {
+    margin-bottom: 1px;
+  }
+  .walletPair {
+    margin-block: 12px;
+  }
+  .walletPair > div {
+    padding-block: 8px;
+  }
+  .quick13 {
+    margin-block: 4px 10px;
+  }
+  .bankBody .slide13 {
+    height: 48px;
+  }
+  #dialog .actions13 button {
+    height: 70px;
+  }
+  .lots13 {
+    margin-top: 8px;
+  }
+  #dialog .ticket .commit13 {
+    height: 46px;
+  }
+  #dialog .finFoot button {
+    height: 41px;
+  }
+  #dialog .bankNav button:not(.x) {
+    height: 50px;
+  }
+  #dialog .bankNav {
+    padding-top: 10px;
+  }
+  .keep13 {
+    height: 33px;
+  }
+  .bankBody {
+    padding-block: 5px;
   }
 }

@@ -1,5 +1,5 @@
 import { $, btn, esc, fmt, money, icon } from "./hud.js";
-import { badge, purse, factoryScene } from "./finance-art.js";
+import { badge, purse, factoryScene, sea } from "./finance-art.js";
 import { proceeds } from "./ledger.js";
 import {
   market,
@@ -8,6 +8,7 @@ import {
   bankNeed,
   assets,
   factoryQuota,
+  factoryQuote,
   goods,
 } from "./economy.js";
 import { capacity, materials, tuning, stages } from "./industry.js";
@@ -35,13 +36,14 @@ export function beginFinance(type, tab = "", focus = null) {
   ui = {
     type,
     key: focus,
-    side: 1,
-    count: 1,
+    draft: 0,
+    detail: !!tab,
+    drafts: {},
     days: 30,
     filter: "全部",
     tab,
     heldOnly: false,
-    raw: "",
+
     pending: false,
   };
 }
@@ -65,18 +67,54 @@ function ledger(p) {
     `<div class="entries"><div><span>日期</span><span>最近 100 笔 · 转账不计收入</span><span>现金变化</span><span>存款变化</span></div>${list.map((x) => `<div><small>第 ${x.day} 天</small><b>${esc(x.label)}</b>${[x.cash, x.bank].map((v) => `<span class="${v < 0 ? "out" : "in"}">${v ? signed(v) : "—"}</span>`).join("")}</div>`).join("") || empty("暂无对应流水")}</div>`
   );
 }
-function bankPreview(p) {
-  const n = ui.side * Number(ui.raw),
-    ok = Number.isSafeInteger(n) && Number(ui.raw) > 0 && Math.abs(n) <= ui.cap;
-  return {
-    ok,
-    n,
-    msg: ok
-      ? "操作后　现金 " + M(p.cash - n) + "　·　存款 " + M(p.bank + n)
-      : ui.raw
-        ? "请输入可用范围内的正整数"
-        : "本次最多可" + (ui.side === 1 ? "存入 " : "取出 ") + M(ui.cap),
-  };
+const sign = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n));
+function slider(stock = false) {
+  return `<div class="slide13">${btn(stock ? "清仓" : "← 全部取出", "edge:-1")}<div class="track13"><div class="rail13"><i></i></div><input type="range" min="-1000" max="1000" value="0" aria-label="${stock ? "买卖份数" : "取出或存入金额"}"></div>${btn(stock ? "最大买入" : "全部存入 →", "edge:1")}</div>`;
+}
+// Keep the same DOM nodes while dragging, holding a button or typing.
+function change(value, typing = false) {
+  if (!ui.paint || ui.pending) return;
+  const { lo, hi } = ui;
+  ui.invalid =
+    typing && (!Number.isSafeInteger(value) || value < lo || value > hi);
+  ui.draft = ui.invalid ? 0 : Math.max(lo, Math.min(hi, value));
+  paint(typing);
+}
+function paint(typing = false) {
+  if (!ui.paint) return;
+  const { lo, hi, draft: n } = ui;
+  const ratio = n
+    ? Math.max(-1, Math.min(1, n / ((n < 0 ? -lo : hi) || 1)))
+    : 0;
+  const range = $(".track13 input");
+  if (range) {
+    range.value = Math.round(ratio * 1000);
+    range.setAttribute(
+      "aria-valuetext",
+      sign(n) + (ui.type === "bank" ? " 元" : " 份"),
+    );
+    $(".rail13 i").style.cssText =
+      "left:" +
+      (50 + Math.min(0, ratio * 50)) +
+      "%;width:" +
+      Math.abs(ratio * 50) +
+      "%;background:" +
+      (ui.type === "bank"
+        ? n < 0
+          ? "#db8026"
+          : "#007969"
+        : n < 0
+          ? "#00836d"
+          : "#d1402e");
+  }
+  for (const [a, cap] of [
+    [-1, lo],
+    [1, hi],
+  ]) {
+    const el = $('[data-cmd="edge:' + a + '"]');
+    if (el) el.disabled = !cap;
+  }
+  ui.paint(n, typing);
 }
 function banking(g, p, active) {
   const { gap, need, available, cuts } = bankNeed(g, p),
@@ -84,25 +122,32 @@ function banking(g, p, active) {
     reserved = p.bank - available;
   const force = mandatory(p),
     day = nextWeek(g);
-  if (force) {
-    ui.tab = "move";
-    ui.side = -1;
-  }
-  const tab = ui.tab || (active ? "move" : "interest");
-  const nav = force
-    ? ""
-    : tabs(
-        "ftab",
-        [
-          ...(active ? [["move", "存取款"]] : []),
-          ["interest", "储蓄收益"],
-          ["credit", p.loan ? "还款计划" : "贷款业务"],
-          ["history", "资金流水"],
-        ],
-        tab,
-      );
+  const tab = force ? "move" : ui.tab || (active ? "move" : "interest");
+  const nav =
+    '<div class="bankNav">' +
+    [
+      ["move", "cash", "存取款"],
+      ["interest", "chart", "储蓄收益"],
+      ["credit", p.loan ? "clock" : "bank", p.loan ? "还款计划" : "贷款业务"],
+      ["history", "book", "资金流水"],
+    ]
+      .map(([id, ico, label]) => {
+        const lock = id === "credit" && !p.loan && (!active || p.remaining);
+        const why =
+          force && id !== "move"
+            ? "请先取款补足现金"
+            : lock
+              ? "准确停在银行才可贷款"
+              : id === "move" && !active
+                ? "到访银行可存取款"
+                : "";
+        return `<button title="${why}" data-cmd="ftab:${id}" class="${id === tab ? "chosen" : ""}" ${why ? "disabled" : ""}>${icon(lock ? "lock" : ico)}${label}</button>`;
+      })
+      .join("") +
+    "</div>";
   const cards = `<div class="walletPair"><div><b>随身现金</b><strong>${M(p.cash)}</strong><small>可用 ${M(cash)}　竞价预留 ${fmt(locked(g, p))}</small>${purse(false)}</div>
- <div><b>银行存款</b><strong>${M(p.bank)}</strong><small>可用 ${M(available)}　委托预留 ${fmt(reserved)}</small>${purse(true)}</div></div>`;
+ <div><b>银行存款</b><strong>${M(p.bank)}</strong><small>可取 ${M(available)}　股票预留 ${fmt(reserved)}</small>${purse(true)}</div><span class="flow13">⇄</span></div>`;
+
   let body = "";
   if (tab === "history") body = ledger(p);
   else if (tab === "credit") {
@@ -146,42 +191,57 @@ function banking(g, p, active) {
           : "未参保 · 停在海湾保险办理",
       );
   } else {
-    const save = ui.side > 0;
-    ui.cap = save ? cash : available;
-    const act = save ? "存入" : "取出";
-    const preset = (label, v) =>
-      btn(
-        label,
-        "moveCash:" + ui.side * v,
-        "",
-        ui.pending || v <= 0 || v > ui.cap,
-      );
-    if (force)
-      body = `<div class="finWarning"><b>请先取款补足现金</b>　现金缺口 ${M(gap)} · 可取 ${M(available)} · 需取 ${M(need)}
- ${cuts.length ? "<p>先释放预留存款。" + cuts.map((c) => "撤回 " + c.name + " " + c.n + " 份买单").join("、") + "，其余委托保留。</p>" + btn("确认释放必要买单", "releaseBuys", "gold", ui.pending) : preset("取出 " + M(need) + (need < gap ? " · 取完即可离开" : " · 补足现金"), need)}</div>`;
-    else
-      body =
-        (active && p.cash < 0
-          ? hint("仍欠现金 " + M(gap) + " · 已无可取存款，可离开银行。")
-          : "") +
-        tabs(
-          "directionCash",
-          [
-            [1, "存入银行 →"],
-            [-1, "← 取出现金"],
-          ],
-          ui.side,
-        );
-    const { ok, msg } = bankPreview(p);
-    if (!cuts.length)
-      body += `<div class="quickAmounts">${[500, 1000, 2000, 5000].map((n) => preset(fmt(n), n)).join("")}${preset("全部" + act, ui.cap)}</div>
- ${save ? '<div class="keep">保留随身现金 ' + [3000, 5000, 10000].map((n) => preset("留 " + fmt(n), Math.min(cash, p.cash - n))).join("") + "</div>" : ""}
- <div class="bankInput"><input id="amount12" type="number" min="1" max="${ui.cap}" step="1" placeholder="自定义金额" aria-label="自定义金额" value="${esc(ui.raw)}">${btn("确认" + act, "confirmCash", "ok", !ok || ui.pending)}</div>
- <div class="preview12">${msg}</div>`;
+    const blocked = force && cuts.length;
+    const tip = force
+      ? `<div class="finWarning">欠现金 ${M(gap)} · 可取 ${M(available)} · 需取 ${M(need)}　
+ ${blocked ? cuts.map((c) => "撤回 " + c.name + " " + c.n + " 份买单").join("、") + btn("释放必要预留", "releaseBuys", "gold", ui.pending) : btn(need === gap ? "一键补足现金" : "全部取出后离开", "coverCash", "gold", ui.pending)}</div>`
+      : p.cash < 0
+        ? hint("已无可取存款，仍可离开银行")
+        : "";
+    body = tip;
+    if (!blocked) {
+      ui.lo = -available;
+      ui.hi = cash;
+      body += `<div class="amount13"><b></b><input id="amount12" type="text" autocomplete="off" aria-label="存入填正数，取出填负数" title="存入填正数，取出填负数"><span>元</span></div>
+ ${slider()}<div class="quick13">${[-5000, -1000, -500, 0, 500, 1000, 5000].map((n) => btn(n ? sign(n) : "归零", n ? "step:" + n : "units:0", n < 0 ? "minus" : n ? "plus" : "")).join("")}</div>
+ ${force ? "" : '<div class="keep13">保留现金' + [3000, 5000, 10000].map((n) => btn(fmt(n), "units:" + (p.cash - n))).join("") + "<small>左取右存 · 可输入正负金额</small></div>"}
+ ${btn("请选择存取金额", "confirmCash", "ok commit13", true)}`;
+      ui.paint = (n, typing) => {
+        const valid = n && n >= ui.lo && n <= ui.hi && !ui.invalid,
+          val = valid ? n : 0;
+        const input = $("#amount12");
+        if (!typing) input.value = String(val > 0 ? "+" + val : val);
+        input.style.color = val < 0 ? "#a94412" : "#00645b";
+        $(".amount13 b").textContent = ui.invalid
+          ? "金额超出范围"
+          : val < 0
+            ? "取出现金"
+            : val
+              ? "存入银行"
+              : "左取右存";
+        $(".flow13").textContent = val < 0 ? "←" : val ? "→" : "⇄";
+        document.querySelectorAll(".walletPair>div").forEach((el, i) => {
+          const before = i ? p.bank : p.cash,
+            delta = i ? val : -val;
+          el.querySelector("strong").textContent = M(before + delta);
+          el.querySelector("small").textContent = delta
+            ? "原有 " + fmt(before) + "　" + sign(delta)
+            : i
+              ? "可取 " + M(available) + "　股票预留 " + fmt(reserved)
+              : "可用 " + M(cash) + "　竞价预留 " + fmt(locked(g, p));
+        });
+        const ok = $(".commit13");
+        ok.disabled = !valid || !!ui.pending;
+        ok.classList.toggle("take", val < 0);
+        ok.textContent = valid
+          ? (val < 0 ? "确认取出 " : "确认存入 ") + M(Math.abs(val))
+          : "请选择存取金额";
+      };
+    }
   }
   return (
-    cards +
     nav +
+    cards +
     '<div class="bankBody finScroll">' +
     body +
     "</div>" +
@@ -196,6 +256,7 @@ function banking(g, p, active) {
     )
   );
 }
+
 function chart(rows, key, label, base = null, bars = false) {
   if (!rows.length)
     return empty(
@@ -329,7 +390,7 @@ function factoryView(g, f, p, k, marketData) {
     last = p.investments?.[k]?.last;
   const warning = f.stage
     ? `<div class="finWarning"><b>⚠ ${stages[f.stage]} · 暂停分红</b>　连续亏损 ${f.losses} 周，持续亏损最早第 ${Math.max(f.warned + tuning.warningDays, (info?.day || g.round) + (tuning.thresholds.at(-1) - f.losses) * tuning.week)} 天清算，仍可能恢复。
- <details><summary>查看清算规则</summary>连亏达 ${tuning.thresholds.at(-1)} 周且预警期满触发清算，撤销未成交委托。每份按初始价的 ${tuning.distress[4].map((v) => v * 100).join("～")}% 结算，免手续费。</details></div>`
+ <details><summary>查看清算规则</summary>连亏达 ${tuning.thresholds.at(-1)} 周且预警期满按清算时实际持股进行清算。每份按初始价的 ${tuning.distress[4].map((v) => v * 100).join("～")}% 结算，免手续费。</details></div>`
     : "";
   if (ui.tab === "reports")
     return (
@@ -382,69 +443,162 @@ function orders(g, p) {
           : "预计到账 " + M(proceeds(-n, f.price)),
       );
     });
-  const receipts = (p.fills || []).map((x) =>
-    row(
-      "第 " +
-        x.day +
-        " 天 · " +
-        x.name +
-        " " +
-        (x.want > 0 ? "买" : "卖") +
-        " " +
-        Math.abs(x.filled) +
-        "/" +
-        Math.abs(x.want) +
-        " 份",
-      (x.reason ||
-        (!x.filled ? "未成交" : x.want === x.filled ? "已成交" : "部分成交")) +
-        " " +
-        signed(x.amount),
-    ),
-  );
+  const stock = ui.type === "stock";
+  const receipts = (p.fills || [])
+    .filter((x) => !!x.instant !== stock)
+    .map((x) =>
+      row(
+        "第 " +
+          x.day +
+          " 天 · " +
+          x.name +
+          " " +
+          (x.want > 0 ? "买" : "卖") +
+          " " +
+          Math.abs(x.filled) +
+          "/" +
+          Math.abs(x.want) +
+          " 份",
+        (x.reason ||
+          (!x.filled
+            ? "未成交"
+            : x.want === x.filled
+              ? "已成交"
+              : "部分成交")) +
+          " " +
+          signed(x.amount),
+      ),
+    );
   return (
-    "<h3>今日已提交 · 日末撮合</h3>" +
-    (lines.join("") || hint("暂无委托")) +
+    (stock
+      ? "<h3>今日已提交 · 日末撮合</h3>" + (lines.join("") || hint("暂无委托"))
+      : "") +
     "<h3>成交回执</h3>" +
     (receipts.join("") || empty("暂无成交回执"))
   );
 }
-function ticket(g, p, k, f, stock) {
+function spark(f) {
+  const quotes = (f.quotes || []).slice(-30).map((r) => r.price);
+  if (quotes.length < 2) return badge(f.risk > 5 ? 6 : 5);
+  const low = Math.min(...quotes),
+    span = Math.max(...quotes) - low;
+  const points = quotes
+    .map((v, i) =>
+      [
+        (i * 300) / (quotes.length - 1),
+        span ? 64 - (56 * (v - low)) / span : 36,
+      ].join(","),
+    )
+    .join(" ");
+  return `<svg class="spark13" viewBox="-2 0 304 74"><path d="M0 10H300M0 36H300M0 62H300" stroke="white" opacity=".25" stroke-dasharray="5 4"/><polyline points="${points}" stroke="${quotes.at(-1) >= quotes[0] ? "#ff987d" : "#43dea4"}" fill="none" stroke-width="3"/></svg>`;
+}
+function ticket(g, p, k, f, stock, m) {
   const own = p.hold[k] || 0,
     order = p.orders[k] || 0,
     quota = stock ? null : factoryQuota(g, p);
   const free = 20 - held(g, k),
-    avail = p.bank - reserve(g, p) + Math.max(0, order) * f.price;
-  const sell = ui.side < 0,
-    max = Math.min(
-      quota ? quota.free + Math.abs(order) : 20,
-      sell ? own : Math.min(free, Math.floor(avail / f.price)),
-    );
-  ui.max = max;
-  const n = ui.count,
-    net = proceeds(n, f.price),
-    amount = n * f.price;
-  const dots = quota
-    ? `<span class="quota12">${p.remaining ? "途经" : "停留"} ${Array.from({ length: quota.limit }, (_, i) => (i < quota.used ? "●" : "○")).join(" ")}　余 ${quota.free} 份</span>`
-    : "";
-  const change = order !== 0;
-  const state = change
-    ? `<b>✓ 已委托${order > 0 ? "买入" : "卖出"} ${Math.abs(order)} 份</b> ${btn("撤单", "cancelOrder", "", ui.pending)}`
-    : "每份 5% · 当前可购 " + free + " 份";
+    avail = p.bank - reserve(g, p) + Math.max(0, order) * f.price,
+    cap = quota?.free ?? 20;
+  ui.lo = -Math.min(cap, own);
+  ui.hi = Math.min(cap, free, Math.floor(avail / f.price));
+  ui.quote = stock ? null : factoryQuote(p, f);
+  const summary = stock
+    ? "今日 " +
+      sign(f.change) +
+      " 元　·　" +
+      ((f.quotes || []).length
+        ? "近 " + Math.min(30, f.quotes.length) + " 日行情"
+        : "等待首日收盘")
+    : stages[f.stage] +
+      "　·　" +
+      (f.stage
+        ? "暂停分红"
+        : "产能 " + capacity(f) + "　" + state(f, m[f.type]));
+  ui.paint = (n) => {
+    const invalid = n < ui.lo || n > ui.hi;
+    const sell = n < 0,
+      abs = Math.abs(n),
+      after = own + n,
+      net = sell ? proceeds(abs, f.price) : abs * f.price;
+    const status = sell ? "卖出" : "买入";
+    const dec = $('[data-cmd="step:-1"]'),
+      inc = $('[data-cmd="step:1"]');
+    dec.disabled = n <= ui.lo || !!ui.pending;
+    inc.disabled = n >= ui.hi || !!ui.pending;
+    dec.title = !cap ? "到访额度已用完" : !own ? "没有可卖股份" : "减少一份";
+    inc.title = !cap
+      ? "到访额度已用完"
+      : !free
+        ? "市场已售罄"
+        : avail < f.price
+          ? "可用存款不足"
+          : "增加一份";
+    $(".qty13").innerHTML =
+      `<strong>${sign(n)} 份</strong>${n ? status + abs * 5 + "%" : "每份 5%"}`;
+    $(".qty13").style.color = n ? (sell ? "#007862" : "#c43822") : "#254961";
+    $(".after13").innerHTML =
+      `预计持股<strong>${invalid ? "—" : after * 5 + "%"}</strong>${invalid ? "请调整" : after + " 份"}`;
+    $(".lots13").innerHTML = Array.from({ length: 20 }, (_, i) => {
+      const mode =
+        i >= own + free
+          ? "other"
+          : i < Math.min(after, own)
+            ? "mine"
+            : i < Math.max(after, own)
+              ? sell
+                ? "sell13"
+                : "buy13"
+              : "free";
+      return `<i class="${mode}" title="第 ${i + 1} 份 · ${{ other: "其他玩家", mine: "本人持有", sell13: "预计卖出", buy13: "预计买入", free: "市场可购" }[mode]}"></i>`;
+    }).join("");
+    if (quota)
+      $(".quota13").innerHTML =
+        (p.remaining ? "途经" : "停留") +
+        "额度" +
+        Array.from(
+          { length: quota.limit },
+          (_, i) =>
+            `<span class="${i < quota.used ? "used" : i < quota.used + abs ? "plan" : ""}">5% ${i < quota.used ? "已用" : i < quota.used + abs ? "预览" : "可用"}</span>`,
+        ).join("") +
+        "<b>当前余 " +
+        quota.free +
+        (abs && !invalid ? " → 成交后余 " + (quota.free - abs) : "") +
+        " 份</b>";
+    $(".impact13").innerHTML = invalid
+      ? "当前最多可买 " + ui.hi + " 份、卖 " + -ui.lo + " 份，请重新调整"
+      : `<span>${sell ? "预计到账" : stock ? "委托预留" : "预计支出"} <b>${M(net)}</b>${sell ? "　手续费 " + M(abs * f.price - net) : ""}</span><span>${stock ? "全额成交后" : "成交后"}可用存款 <b>${M(avail + (sell ? net : -net))}</b></span>`;
+    const ok = $(".commit13");
+    ok.disabled = invalid || n === order || !!ui.pending;
+    ok.classList.toggle("buy", n > 0);
+    ok.textContent = invalid
+      ? "请调整数量"
+      : ui.pending
+        ? "等待确认"
+        : n === order
+          ? order
+            ? "委托已提交，可继续调整"
+            : !cap
+              ? "本次额度已用完"
+              : "请用加减选择份数"
+          : !n
+            ? "确认撤单"
+            : (stock ? (order ? "修改委托 · " : "提交委托 · ") : "立即") +
+              status +
+              " " +
+              abs +
+              " 份 · " +
+              M(net);
+  };
   return `<div class="ticket">
- <div class="ticker">${state}${dots}<small>日末撮合，份额不足可能部分成交</small></div>
- <div class="ticketControls">${tabs(
-   "orderSide",
-   [
-     [1, "买入"],
-     [-1, "卖出"],
-   ],
-   ui.side,
- )}
- ${btn("−", "step:-1", "", n <= 1)}<strong>${n} 份 · ${n * 5}%</strong>${btn("＋", "step:1", "", n >= max)}
- ${[1, 2].map((v) => btn(v + " 份", "units:" + v, "", v > max)).join("")}${btn("最大", "units:" + max, "", !max)}
- ${btn(change ? "确认修改" : sell ? "确认卖出" : "确认买入", "confirmOrder", sell ? "sell" : "ok", ui.pending || n < 1 || n > max || order === ui.side * n)}</div>
- <div class="ticker">${n > max ? "额度、持仓或资金不足，最多 " + max + " 份" : "持股 " + own * 5 + "% → " + (own + ui.side * n) * 5 + "%　" + (sell ? "预计到账 " + M(net) + "（扣 5% · " + M(amount - net) + "）" : "预留 " + M(amount)) + "　全额成交后可用存款 " + M(avail + (sell ? net : -amount))}</div></div>`;
+ <div class="brief13"><div><b>${f.name}　${M(f.price)} / 份</b><span>${summary}</span></div>${stock ? spark(f) : factoryScene(f, m[f.type])}${btn("查看详情 ›", "more13", "more13")}</div>
+ <div class="line13"><span>市场可购 <b>${free} 份</b>　持股 <b>${own} 份</b></span><span>${stock ? (order ? "已委托" + (order > 0 ? "买" : "卖") + Math.abs(order) + " 份 · " : "") + "日末撮合" : "确认即成交 · 不可撤销"}</span></div>
+ <div class="actions13"><div>当前持股<strong>${own * 5}%</strong>${own} 份</div>${btn("<b>−</b>卖出", "step:-1", "ok")}<div class="qty13"></div>${btn("<b>＋</b>买入", "step:1", "ok buy")}<div class="after13"></div></div>
+ <div class="lots13"></div><div class="legend13">金色 · 已持有　　 条纹 · 本次调整　　 深灰 · 其他玩家　　 浅灰 · 可购买</div>
+ ${stock ? slider(true) : '<div class="quota13"></div>'}
+ <div class="shortcut13">${stock ? btn("卖出一半", "units:" + -Math.floor(own / 2)) : btn("最多卖出", "edge:-1")}${btn("归零", "units:0")}${order ? btn("撤销委托", "cancelOrder") : ""}${stock ? btn("半仓买入", "units:" + Math.floor(avail / 2 / f.price)) : btn("最多买入", "edge:1")}</div>
+ <div class="impact13"></div>${btn("选择份数", "confirmOrder", "ok commit13", true)}</div>`;
 }
+
 function exchange(g, p, stock, active) {
   const list = stock ? g.stocks : g.firms,
     key = (f) => (stock ? "s" + list.indexOf(f) : f.id);
@@ -455,10 +609,9 @@ function exchange(g, p, stock, active) {
   const f = visible.find((f) => key(f) === ui.key) || visible[0],
     k = f && key(f);
   if (ui.key !== k || ui.loaded !== k) {
+    if (ui.loaded != null) ui.drafts[ui.loaded] = ui.draft;
     ui.loaded = ui.key = k;
-    const placed = p.orders[k] || 0;
-    ui.side = placed < 0 ? -1 : 1;
-    ui.count = Math.abs(placed) || 1;
+    ui.draft = ui.drafts[k] ?? p.orders[k] ?? 0;
   }
   const total = list.reduce((n, q) => n + (p.hold[key(q)] || 0) * q.price, 0);
   const basis = list.reduce((n, q) => n + (p.basis[key(q)] || 0), 0);
@@ -468,7 +621,7 @@ function exchange(g, p, stock, active) {
       [stock ? "price" : "company", stock ? "行情走势" : "企业概况"],
       ...(!stock ? [["reports", "经营周报"]] : []),
       ["invest", "我的投资"],
-      ["orders", "委托与回执"],
+      ["orders", stock ? "委托与回执" : "成交回执"],
     ],
     ui.tab || (stock ? "price" : "company"),
   );
@@ -498,7 +651,7 @@ function exchange(g, p, stock, active) {
   return (
     stats(
       metric("可用存款", M(p.bank - reserve(g, p))),
-      metric("委托预留", M(reserve(g, p))),
+      metric("股票委托预留", M(reserve(g, p))),
       metric("持仓市值", M(total)),
       stock
         ? metric("浮动盈亏", signed(total - basis), tone(total - basis))
@@ -512,9 +665,13 @@ function exchange(g, p, stock, active) {
       ],
       Number(ui.heldOnly),
     )}<div class="railScroll">${menu || empty("暂无持仓")}</div></div>
- <div class="exMain">${nav}<div class="finScroll">${details}</div>
- ${active && f ? ticket(g, p, k, f, stock) : hint("仅供查看 · 经过或停在" + (stock ? "证券" : "工厂") + "交易所时可办理委托。每份 5%，卖出扣 5%。")}</div></div>`
+ <div class="exMain">${active && f && !ui.detail ? '<div class="finScroll">' + ticket(g, p, k, f, stock, m) + "</div>" : (active && ui.detail ? btn("‹ 返回交易 · 保留草稿", "less13", "ok back13") : "") + nav + '<div class="finScroll">' + details + "</div>" + (active ? "" : hint("仅供查看 · 到访" + (stock ? "证券交易所提交委托，日末撮合" : "工厂交易所即时交易") + "。每份 5%，卖出扣 5%。"))}</div></div>`
   );
+}
+export function dismissDetails() {
+  if (!$("#dialog .back13")) return false;
+  ui.detail = false;
+  return true;
 }
 export function financePanel(g, p, off, footer, panel) {
   const type = ui.type,
@@ -528,66 +685,107 @@ export function financePanel(g, p, off, footer, panel) {
       : "晴港实业投资中心";
   const scroll = $("#dialog .finScroll")?.scrollTop || 0,
     rail = $("#dialog .railScroll")?.scrollTop || 0;
-  const typing = document.activeElement?.id === "amount12";
+  const typing =
+    document.activeElement?.id === "amount12" ? document.activeElement : null;
+  if (active && ui.dragging && $(".track13 input")) {
+    ui.deferred = true;
+    return;
+  }
+  const feedback = $("#dialog .transactionTag");
   const chain = $("#dialog .chain")?.open;
+  ui.paint = null;
   const content = bank ? banking(g, p, active) : exchange(g, p, stock, active);
   panel(
     icon(bank ? "bank" : stock ? "chart" : "factory") +
       title +
       "<small>" +
       (active ? (p.remaining ? "途经办理" : "停留办理") : "随时查阅") +
-      "</small>",
+      "</small>" +
+      sea,
     content +
       (active && !mandatory(p)
         ? '<div class="finFoot">' + footer(p, type) + "</div>"
         : ""),
     mandatory(p),
   );
+  paint();
   if ($("#dialog .finScroll")) $("#dialog .finScroll").scrollTop = scroll;
   if ($("#dialog .railScroll")) $("#dialog .railScroll").scrollTop = rail;
-  if (typing) $("#amount12")?.focus({ preventScroll: true });
+  if (typing && $("#amount12") && !ui.flash) {
+    const input = $("#amount12");
+    input.value = typing.value;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(typing.selectionStart, typing.selectionEnd);
+  }
+  if (feedback && !ui.flash) $("#dialog").append(feedback);
   if (chain && $(".chain")) $(".chain").open = true;
   if (ui.flash) {
     const { op, amount } = ui.flash;
     ui.flash = null;
     const cards = document.querySelectorAll(".walletPair>div");
-    if (op === "transfer" && enabled("coins") && cards.length) {
+    if (!ui.message && op === "transfer" && enabled("coins") && cards.length) {
       const mid = (el) => {
         const b = el.getBoundingClientRect();
         return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
       };
       coins(mid(cards[amount > 0 ? 0 : 1]), mid(cards[amount > 0 ? 1 : 0]));
     }
-    const el =
-      op === "order"
-        ? $(".ticket")
-        : op === "loan"
-          ? $(".contract")
-          : $(".walletPair");
-    if (el) {
-      const s = document.createElement("strong");
-      s.className = "transactionTag";
-      s.textContent =
-        op === "loan"
-          ? "已放款"
-          : op === "order"
-            ? amount
-              ? "委托已提交"
-              : "已撤单"
-            : op === "releaseBuys"
-              ? "已释放预留"
-              : (amount > 0 ? "已存入 " : "已取出 ") + M(Math.abs(amount));
-      el.append(s);
-      setTimeout(() => s.remove(), 1400);
-    }
+    const tag = document.createElement("div");
+    tag.className = "transactionTag";
+    tag.setAttribute("role", "status");
+    tag.textContent =
+      ui.message ||
+      (op === "loan"
+        ? "已放款"
+        : op === "order"
+          ? amount
+            ? "委托已提交"
+            : "已撤单"
+          : op === "releaseBuys"
+            ? "已释放预留"
+            : (amount > 0 ? "已存入 " : "已取出 ") + M(Math.abs(amount)));
+    ui.message = null;
+    $("#dialog").append(tag);
+    setTimeout(() => tag.remove(), 1500);
   }
 }
-export function financeAck(op) {
+export function financeAck(op, p, error) {
   if (!ui?.pending) return;
-  if (!op || ui.pending.op === op) {
-    if (op) ui.flash = ui.pending;
-    if (op === "transfer") ui.raw = "";
-    ui.pending = null;
+  const tx = ui.pending;
+  if (op && op !== tx.op) return;
+  ui.pending = null;
+  if (!op && !error) {
+    ui.draft = 0;
+    ui.drafts = {};
+    ui.loaded = undefined;
+    return;
+  }
+  ui.flash = tx;
+  ui.message = error;
+  if (op === "factoryTrade") {
+    const r = p.fills[0],
+      own = p.hold[tx.key] || 0;
+    ui.message =
+      r.name +
+      " · " +
+      (tx.amount > 0 ? "买入成功 " : "卖出成功 ") +
+      sign(tx.amount) +
+      " 份 · 存款 " +
+      signed(r.amount) +
+      (tx.amount < 0
+        ? " · 手续费 " + M(-tx.amount * tx.price - r.amount)
+        : "") +
+      " · 持股 " +
+      (own - tx.amount) * 5 +
+      "% → " +
+      own * 5 +
+      "%";
+  }
+  if (op === "transfer" || op === "factoryTrade" || op === "order") {
+    const next = op === "order" ? tx.amount : 0;
+    if (tx.key != null) ui.drafts[tx.key] = next;
+    if (tx.key == null || ui.key === tx.key) ui.draft = next;
+    ui.invalid = false;
   }
 }
 export function financeClick(g, p, cmd, arg, action, refresh) {
@@ -595,8 +793,10 @@ export function financeClick(g, p, cmd, arg, action, refresh) {
     list = ui.type === "stock" ? g.stocks : g.firms;
   function send(op, amount, key) {
     if (ui.pending) return;
-    ui.pending = { op, amount };
-    action(op, amount, key);
+    const quote = op === "factoryTrade" ? ui.quote : null;
+    ui.pending = { op, amount, key, price: quote?.price };
+    paint();
+    action(op, amount, key, quote);
   }
   switch (cmd) {
     case "ftab":
@@ -611,39 +811,40 @@ export function financeClick(g, p, cmd, arg, action, refresh) {
     case "heldOnly":
       ui.heldOnly = !!n;
       break;
+    case "more13":
+      ui.detail = true;
+      break;
+    case "less13":
+      ui.detail = false;
+      break;
     case "pickFirm":
       ui.key = ui.type === "stock" ? "s" + n : list[n].id;
       if (ui.tab === "orders") ui.tab = "";
       break;
-    case "directionCash":
-      ui.side = n;
-      break;
-    case "moveCash":
-      send("transfer", n);
+    case "step":
+      change(ui.draft + n);
       return true;
-    case "confirmCash": {
-      const preview = bankPreview(p);
-      if (preview.ok) send("transfer", preview.n);
+    case "edge":
+      change(n < 0 ? ui.lo : ui.hi);
       return true;
-    }
+    case "units":
+      change(n);
+      return true;
+    case "confirmCash":
+      if (ui.paint && !ui.invalid && ui.draft) send("transfer", ui.draft);
+      return true;
+    case "coverCash":
+      send("transfer", -bankNeed(g, p).need);
+      return true;
     case "borrowNow":
       send("loan");
       return true;
     case "releaseBuys":
       send("releaseBuys");
       return true;
-    case "orderSide":
-      ui.side = n;
-      ui.count = 1;
-      break;
-    case "step":
-      ui.count += n;
-      break;
-    case "units":
-      ui.count = n;
-      break;
     case "confirmOrder":
-      if (ui.count <= ui.max) send("order", ui.side * ui.count, ui.key);
+      if (ui.paint && ui.draft >= ui.lo && ui.draft <= ui.hi)
+        send(ui.type === "stock" ? "order" : "factoryTrade", ui.draft, ui.key);
       return true;
     case "cancelOrder":
       send("order", 0, ui.key);
@@ -651,22 +852,80 @@ export function financeClick(g, p, cmd, arg, action, refresh) {
     default:
       return false;
   }
-  if (
-    ["ftab", "pickFirm", "heldOnly", "filter"].includes(cmd) &&
-    $(".finScroll")
-  )
-    $(".finScroll").scrollTop = 0;
+  if ($(".finScroll")) $(".finScroll").scrollTop = 0;
   refresh();
   return true;
 }
-export function bindFinance(dlg, player) {
-  dlg.addEventListener("input", (e) => {
-    if (e.target.id !== "amount12") return;
-    ui.raw = e.target.value;
-    const { ok, msg } = bankPreview(player());
-    $(".preview12").textContent = msg;
-    $('[data-cmd="confirmCash"]').disabled = !ok || !!ui.pending;
+export function bindFinance(dlg, refresh) {
+  dlg.addEventListener("pointerdown", (e) => {
+    if (e.target.matches(".track13 input")) ui.dragging = true;
   });
+  function release() {
+    if (!ui?.dragging) return;
+    ui.dragging = false;
+    if (ui.deferred && dlg.open && dlg.dataset.page === ui.type) {
+      ui.deferred = false;
+      refresh();
+    }
+  }
+  for (const event of ["pointerup", "pointercancel", "blur"])
+    window.addEventListener(event, release);
+  dlg.addEventListener("input", (e) => {
+    const el = e.target;
+    if (el.id === "amount12")
+      change(/^[+-]?[0-9]+$/.test(el.value) ? Number(el.value) : NaN, true);
+    if (el.matches(".track13 input")) {
+      const n = Number(el.value),
+        cap = n < 0 ? -ui.lo : ui.hi,
+        unit = ui.type === "bank" ? 100 : 1;
+      change(
+        Math.sign(n) *
+          (Math.abs(n) === 1000
+            ? cap
+            : Math.min(
+                cap,
+                unit * Math.round((cap * Math.abs(n)) / 1000 / unit),
+              )),
+      );
+    }
+  });
+  dlg.addEventListener("focusin", (e) => {
+    if (e.target.id === "amount12") e.target.select();
+  });
+  dlg.addEventListener(
+    "wheel",
+    (e) => {
+      if (!e.target.closest(".track13")) return;
+      e.preventDefault();
+      change(ui.draft - Math.sign(e.deltaY) * (ui.type === "bank" ? 100 : 1));
+    },
+    { passive: false },
+  );
+  let delay, repeat;
+  function stop() {
+    clearTimeout(delay);
+    clearInterval(repeat);
+  }
+  dlg.addEventListener("pointerdown", (e) => {
+    const button = e.target.closest(".actions13 button");
+    if (!button || button.disabled || e.button !== 0) return;
+    stop();
+    delay = setTimeout(
+      () =>
+        (repeat = setInterval(() => {
+          if (
+            button.disabled ||
+            !button.isConnected ||
+            !button.matches(":hover")
+          )
+            stop();
+          else button.click();
+        }, 150)),
+      360,
+    );
+  });
+  for (const event of ["pointerup", "pointercancel", "blur"])
+    window.addEventListener(event, stop);
   dlg.addEventListener("pointerover", (e) => {
     if (!e.target.matches(".hitChart")) return;
     const out = e.target.closest(".chart12").querySelector("output");

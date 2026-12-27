@@ -247,3 +247,5 @@ export function factoryScene(f, m) {
     "plantArt",
   );
 }
+
+export const sea = `<svg class="finCoast" aria-hidden="true" viewBox="0 0 380 80"><circle cx="227" cy="57" r="37" fill="#ffdc80"/><path fill="#c3ebdf" opacity=".5" d="M35 76L131 39L170 56L199 42L258 66L301 47L380 79Z"/><path fill="#63c9bf" d="M5 80L100 64H317L380 80"/><path stroke="#fff8ce" fill="none" stroke-width="2" d="M137 69h23m72 5h36m13-6h21M106 24q6-8 13 0q6-8 13 0M151 34q5-6 10 0q5-6 10 0"/><path fill="#112f48" d="M248 80Q273 60 295 65L322 80Z"/><g stroke="#163c4d" stroke-linejoin="round" stroke-width="2.5"><path fill="#fff9d9" d="M272 27H292L298 68H266Z"/><path stroke="none" fill="#e76542" d="M272 35H292L294 47H270ZM268 58H296L297 67H267Z"/><path fill="#ffca54" d="M273 16H291V27H273Z"/><path fill="#e76343" d="M269 16L282 5L295 16ZM268 26H296V30H268Z"/><path fill="#fdf0c6" d="M184 62V32L164 58H198L188 39V58M159 61H202L196 67H167Z"/></g></svg>`;

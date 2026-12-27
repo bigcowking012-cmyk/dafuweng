@@ -11,6 +11,7 @@ import {
   bindFinance,
   financePanel,
   financePage,
+  dismissDetails,
   financeClick,
   beginFinance,
   financeAck,
@@ -149,13 +150,14 @@ function solo(limit = defaultDays) {
 let pendingTurn = "",
   lastTurn = 0;
 function cue(op, p = player()) {
-  financeAck(op);
+  financeAck(op, p);
   if (["build", "complete"].includes(op)) play("build");
-  if (["buy", "transfer", "loan", "insure"].includes(op)) play("money");
+  if (["buy", "transfer", "loan", "insure", "factoryTrade"].includes(op))
+    play("money");
   if (op === "card" || (op === "roll" && p?.moveId)) play("item");
 }
-function action(op, n, k) {
-  const a = { op, n, k, round: g?.round };
+function action(op, n, k, quote) {
+  const a = { op, n, k, round: g?.round, ...quote };
   if (code) {
     if (ws?.readyState === 1) {
       if (["roll", "ready"].includes(op)) {
@@ -259,7 +261,7 @@ function join(id, key) {
       cue(m.accepted, m.g?.players[m.id]);
     }
     if (m.error) {
-      financeAck();
+      financeAck(null, null, m.error);
       if (financePage(popup)) refresh();
       pendingTurn = "";
       if (code && g && popup !== "lobby")
@@ -318,6 +320,7 @@ function join(id, key) {
     }
     if (ws !== socket) return;
     if (code) {
+      financeAck();
       toast("网络中断，正在恢复座位");
       reconnect = setTimeout(
         () => join(code, JSON.parse(sessionStorage.getItem("bay" + code)).key),
@@ -1329,7 +1332,7 @@ function refresh() {
         joinSeconds +
         " 秒内有对手报名则暗标 " +
         bidSeconds +
-        " 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>沿道路行走，点击路旁地块查看详情。地皮上的头像代表业主。普通住宅地从空地起收租，最高五级。大型地产临街两格，购地不选建筑。再次停在任一格可选业态并首次建设，开业前免费，最高五级，改建需使用改建卡。暂允许负现金。</p><h3>公共拍卖</h3><p>命运或拍卖卡可让已建房产进入日末拍卖。公开报价至少加 100 元，每次出价重置叫价，连续三次无人加价后成交。强制拍卖款给原主，征收先补偿原主一半估值，成交款给系统。</p><h3>投资与联机</h3><p>经过交易所用存款买卖工厂或股票，每份 5%。工厂交易所途经限 2 份，停留限 4 份，跨厂买卖合计。工厂每天经营，每 7 天分红和重估，连续亏损存在破产风险。银行按日均存款每周结息 " +
+        " 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>沿道路行走，点击路旁地块查看详情。地皮上的头像代表业主。普通住宅地从空地起收租，最高五级。大型地产临街两格，购地不选建筑。再次停在任一格可选业态并首次建设，开业前免费，最高五级，改建需使用改建卡。暂允许负现金。</p><h3>公共拍卖</h3><p>命运或拍卖卡可让已建房产进入日末拍卖。公开报价至少加 100 元，每次出价重置叫价，连续三次无人加价后成交。强制拍卖款给原主，征收先补偿原主一半估值，成交款给系统。</p><h3>投资与联机</h3><p>经过交易所用存款买卖工厂或股票，每份 5%。工厂交易所途经限 2 份，停留限 4 份，跨厂买卖合计，确认即成交且不能撤单，按分红日开盘持股计算分红。股票委托可修改或撤单，日末撮合。工厂每天经营，每 7 天分红和重估，连续亏损存在破产风险。银行按日均存款每周结息 " +
         tuning.bankRate * 100 +
         "%。东南路口办理银行业务。停在海湾保险必须投保。金融设施不影响同格住宅业务。净资产扣除应还贷款。单人局有三位电脑对手，联机可选倒计时，超时自动掷骰。</p>" +
         btn(
@@ -1501,7 +1504,7 @@ dlg.addEventListener("submit", (e) => {
   render();
   if (!enabled("items")) toast("已领取 99 枚遥控骰 · 本局有效");
 });
-bindFinance(dlg, player);
+bindFinance(dlg, refresh);
 function click(e) {
   if (e.target.closest("#debugDice")) return;
   const el = e.target.closest("button");
@@ -1668,6 +1671,10 @@ function click(e) {
     else action(cmd === "dice" ? "roll" : cmd, n);
   } else if (cmd === "stock" || cmd === "market") open(cmd, n || 0);
   else if (cmd === "close") {
+    if (financePage(popup) && dismissDetails()) {
+      refresh();
+      return;
+    }
     if (popup === "bank" && mandatory(player())) return;
     if (g.over && ["paper", "news"].includes(popup)) open("result");
     else close();
@@ -1704,6 +1711,11 @@ dlg.addEventListener("click", (e) => {
     close();
 });
 dlg.addEventListener("cancel", (e) => {
+  if (financePage(popup) && dismissDetails()) {
+    e.preventDefault();
+    refresh();
+    return;
+  }
   if (popup === "bank" && mandatory(player())) {
     e.preventDefault();
     return;

@@ -1,3 +1,14 @@
+import { factoryQuote, factoryTrade, enterMarket } from "../public/economy.js";
+const deal = (g, p, k, n) =>
+  factoryTrade(g, p, {
+    round: g.round,
+    k,
+    n,
+    ...factoryQuote(
+      p,
+      g.firms.find((f) => f.id === k),
+    ),
+  });
 import test from "node:test";
 import assert from "node:assert/strict";
 import { game, market, settle, extend, worth } from "../public/game.js";
@@ -40,7 +51,7 @@ test("interest uses end balances, carries fractions and compounds only after pos
   assert(!extend(g, 20));
 });
 
-test("price anchor is distinct from operating unit, weekly dividend precedes trading", (t) => {
+test("price anchor is distinct from operating unit, weekly dividend uses opening ownership", (t) => {
   t.mock.method(Math, "random", () => 0.5);
   const g = make(),
     [a, b] = g.players,
@@ -56,8 +67,9 @@ test("price anchor is distinct from operating unit, weekly dividend precedes tra
   assert.equal(f.price, 1920);
   g.round = 7;
   f.week = Array(6).fill(400);
-  a.orders[0] = -1;
-  b.orders[0] = 1;
+  a.visit = b.visit = "market";
+  assert(deal(g, a, 0, -1));
+  assert(deal(g, b, 0, 1));
   close(g);
   assert.equal(f.dividend, Math.floor((2400 + f.profit) / 200));
   assert.equal(a.bank, 12000 + 3 * f.dividend + 1824);
@@ -99,7 +111,7 @@ test("daily procurement expires, input scarcity hurts margins and trade is tempo
   g.round = 23;
   assert.equal(market(g)[1].s, before);
 });
-test("warning, stepwise recovery and final closure cancel pending trades, preserve other IDs", (t) => {
+test("warning, stepwise recovery and final closure settle actual holdings and preserve other IDs", (t) => {
   t.mock.method(Math, "random", () => 0.5);
   const g = make(),
     [p, q] = g.players,
@@ -119,20 +131,24 @@ test("warning, stepwise recovery and final closure cancel pending trades, preser
   assert.equal(f.stage, 3);
   p.hold[f.id] = 4;
   p.hold[other.id] = 1;
-  p.orders[f.id] = -2;
-  q.orders[f.id] = 1;
   g.round = 56;
+  p.visit = q.visit = "market";
+  assert(deal(g, p, 0, -2));
+  assert(deal(g, q, 0, 1));
   close(g);
   assert(!g.firms.includes(f));
   assert.equal(g.vacant[0], 56);
   assert.equal(p.hold[0], undefined);
   assert.equal(p.hold[1], 1);
-  assert.equal(q.bank, 12000);
-  assert.equal(p.bank, 12000 + other.dividend + 4 * quote(f));
+  assert.equal(q.bank, 12000 - f.price + quote(f));
+  assert.equal(
+    p.bank,
+    12000 + other.dividend + Math.floor(f.price * 2 * 0.95) + 2 * quote(f),
+  );
   assert.equal(worth(g, p), 15000 + p.bank + other.price);
   p.visit = "market";
-  assert(!order(g, p, 0, 1));
-  assert(order(g, p, 1, 1));
+  assert(!deal(g, p, 0, 1));
+  assert(deal(g, p, 1, 1));
   g.round = 84;
   close(g);
   const replacement = g.firms.find((x) => x.type === 0);
@@ -141,7 +157,7 @@ test("warning, stepwise recovery and final closure cancel pending trades, preser
   assert.equal(p.hold[1], 2);
 });
 
-test("one shared visit budget, reductions free capacity and stock orders are independent", () => {
+test("one shared visit budget, both directions consume capacity and stock orders are independent", () => {
   const g = make(),
     [p, q] = g.players;
   for (const player of [p, q]) {
@@ -150,17 +166,17 @@ test("one shared visit budget, reductions free capacity and stock orders are ind
   }
   p.remaining = 2;
   q.remaining = 0;
-  assert(order(g, p, 0, 1));
-  assert(order(g, p, 1, -1));
-  assert(!order(g, p, 2, 1));
-  assert(!order(g, p, 1, -2));
-  assert(order(g, p, 1, 0));
-  assert(order(g, p, 0, 2));
-  assert(order(g, q, 1, -3));
-  assert(order(g, q, 0, 1));
-  assert(!order(g, q, 0, 2));
-  assert(order(g, q, 0, 0));
-  assert(order(g, q, 1, -4));
+  assert(deal(g, p, 0, 1));
+  assert(deal(g, p, 1, -1));
+  assert(!deal(g, p, 2, 1));
+  assert(!deal(g, p, 1, -2));
+  assert(!deal(g, p, 1, 0));
+  assert(!deal(g, p, 0, 2));
+  assert(deal(g, q, 1, -3));
+  assert(deal(g, q, 0, 1));
+  assert(!deal(g, q, 0, 2));
+  assert(!deal(g, q, 0, 0));
+  assert(!deal(g, q, 1, -4));
   p.visit = "stock";
   p.bank = 100000;
   assert(order(g, p, "s0", 5));
@@ -194,4 +210,85 @@ test("one payout draw per profitable factory, unchanged quote and no draw during
   weekEnd(f, 7, []);
   assert.equal(f.dividend, 0);
   assert.equal(count, 4);
+});
+
+test("factory execution rejects stale requests, stale prices and reserved deposits", () => {
+  const g = make(),
+    p = g.players[0],
+    f = g.firms[0];
+  p.visit = "stock";
+  assert(order(g, p, "s0", 11));
+  p.visit = "market";
+  enterMarket(p);
+  const a = { round: g.round, k: 0, n: 1, ...factoryQuote(p, f) };
+  assert(!factoryTrade(g, p, a));
+  assert.equal(p.factoryUsed, 0);
+  assert.equal(p.bank, 12000);
+  p.orders = {};
+  assert(!factoryTrade(g, p, { ...a, price: a.price - 1 }));
+  assert(factoryTrade(g, p, a));
+  assert(!factoryTrade(g, p, a));
+  assert.equal(p.hold[0], 1);
+  assert.equal(p.bank, 10080);
+  assert.equal(p.fills.length, 1);
+  assert(deal(g, p, 0, -1));
+  assert.equal(p.bank, 11904);
+  assert.equal(p.factoryUsed, 2);
+  assert.equal(p.hold[0], 0);
+  assert.equal(p.basis[0], 0);
+  assert.equal(p.investments[0].returned, 1824);
+  assert(!order(g, p, 0, 1));
+  assert.equal(p.orders[0], undefined);
+  assert(deal(g, p, 1, 2));
+  assert(!deal(g, p, 0, 1));
+  enterMarket(p);
+  assert(!factoryTrade(g, p, a));
+  assert(deal(g, p, 0, 1));
+});
+test("competing factory trades fill in acceptance order without surprise partials or day-end replay", () => {
+  const g = game(["甲", "乙", "丙"]),
+    [a, b, c] = g.players;
+  c.hold[0] = 18;
+  for (const p of [a, b]) {
+    p.visit = "market";
+    enterMarket(p);
+  }
+  assert(deal(g, a, 0, 1));
+  assert(!deal(g, b, 0, 2));
+  assert.equal(b.bank, 12000);
+  assert.equal(b.factoryUsed, 0);
+  assert(deal(g, b, 0, 1));
+  assert(!deal(g, a, 0, 1));
+  assert(deal(g, a, 0, -1));
+  assert(deal(g, b, 0, 1));
+  assert.equal(a.hold[0], 0);
+  assert.equal(b.hold[0], 2);
+  assert.equal(a.bank, 11904);
+  assert.equal(b.bank, 8160);
+  close(g);
+  assert.equal(a.bank, 11904);
+  assert.equal(b.bank, 8160);
+  assert.equal(b.fills.length, 2);
+});
+test("weekly dividends use first pre-trade holdings even across multiple trades and visits", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const g = make(),
+    [a, b] = g.players,
+    f = g.firms[0];
+  g.round = 7;
+  f.week = Array(6).fill(900);
+  a.visit = b.visit = "market";
+  a.hold[0] = 2;
+  assert(deal(g, a, 0, -2));
+  assert(deal(g, b, 0, 2));
+  enterMarket(b);
+  assert(deal(g, b, 0, -1));
+  const prev = a.bank,
+    other = b.bank;
+  close(g);
+  assert(f.dividend > 0);
+  assert.equal(a.bank, prev + 2 * f.dividend);
+  assert.equal(b.bank, other);
+  assert.equal(a.openingLots, undefined);
+  assert.equal(b.openingLots, undefined);
 });

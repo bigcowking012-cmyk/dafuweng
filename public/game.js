@@ -21,6 +21,8 @@ import { cards, take, give, discount } from "./deck.js";
 import { move, useCard, resolveCards } from "./actions.js";
 import { interest, tuning } from "./industry.js";
 import {
+  factoryQuote,
+  factoryTrade,
   bankNeed,
   releaseBuys,
   coverDebt,
@@ -364,7 +366,8 @@ export function act(g, p, a, now = Date.now()) {
   }
   if (op === "insure") return insure(g, p);
   if (op === "loan") return borrow(g, p);
-  if (p.remaining && !["order", "transfer"].includes(op)) return false;
+  if (p.remaining && !["factoryTrade", "order", "transfer"].includes(op))
+    return false;
   if (p.visit === "insurance" && ["buy", "build", "ready"].includes(op)) {
     if (op === "buy" && !purchaseOpen(g, p, now)) return false;
     if (op === "build" && !upgradeOpen(g, p)) return false;
@@ -453,7 +456,8 @@ export function act(g, p, a, now = Date.now()) {
     p.bank + n >= reserve(g, p)
   ) {
     post(g, p, -n, n, n > 0 ? "存入银行" : "提取现金", "转账");
-  } else if (op === "order") return order(g, p, k, n);
+  } else if (op === "factoryTrade") return factoryTrade(g, p, a);
+  else if (op === "order") return order(g, p, k, n);
   else return false;
   return true;
 }
@@ -492,8 +496,21 @@ export function bot(g, p, now = Date.now()) {
     if (p.visit === "bank" && p.cash < 0) coverDebt(g, p);
     else if (p.visit === "bank" && p.cash < 6000)
       play("transfer", -Math.min(3000, p.bank - reserve(g, p)));
-    if (p.visit === "market" && g.firms.length)
-      play("order", 1 + random(2), g.firms[random(g.firms.length)].id);
+    if (p.visit === "market" && g.firms.length) {
+      const f = g.firms[random(g.firms.length)];
+      act(
+        g,
+        p,
+        {
+          round: g.round,
+          op: "factoryTrade",
+          k: f.id,
+          n: 1 + random(2),
+          ...factoryQuote(p, f),
+        },
+        now,
+      );
+    }
     if (p.visit === "stock") play("order", 1, "s" + random(2));
     if (!p.remaining) break;
     if (p.visit === "navigate") play("navigate", exits(p)[0], p.pos);
@@ -531,6 +548,9 @@ export function view(g, id) {
         cardFX,
         warnings,
         orders,
+        openingLots,
+        factorySerial,
+        factoryUsed,
         basis,
         notes,
         direction,

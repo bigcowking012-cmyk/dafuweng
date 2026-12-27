@@ -1,7 +1,7 @@
 import { post } from "./ledger.js";
 import { hurt, openBox, fate } from "./encounters.js";
 export { hurt };
-import { coverDebt } from "./economy.js";
+import { coverDebt, enterMarket } from "./economy.js";
 import { tiles, random, walk, land, record, exits } from "./city.js";
 export const rules = {
   boxes: 4,
@@ -52,6 +52,7 @@ export function advance(g, p, now, skip = false) {
     if (skip && office === "bank") coverDebt(g, p);
     if (office && (!p.remaining || (!skip && office !== "insurance"))) {
       p.visit = office;
+      if (office === "market") enterMarket(p);
       break;
     }
     if (!skip && p.nav && p.remaining && exits(p).length > 1) {

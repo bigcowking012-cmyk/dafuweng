@@ -8,7 +8,7 @@ import WebSocket from "ws";
 import { setTimeout as wait } from "node:timers/promises";
 
 test(
-  "real room: six clients, private orders, reconnect, 300 rounds, 50-day extension and rematch",
+  "real room: six clients, private trade receipts, reconnect, 300 rounds, 50-day extension and rematch",
   { timeout: 120000 },
   async (t) => {
     const proc = spawn(process.execPath, ["server.js"], {
@@ -60,7 +60,14 @@ test(
       for (const c of clients) {
         if (round === 1) c.send("direction", { round, n: roads[4].path[1] });
         c.send("roll", { round, n: round === 1 ? 5 : undefined });
-        if (round === 1) c.send("order", { round, n: 2, k: 0 });
+        if (round === 1)
+          c.send("factoryTrade", {
+            round,
+            n: 2,
+            k: 0,
+            price: c.data.g.firms[0].price,
+            serial: 1,
+          });
       }
       await until(() =>
         clients.every((c) => c.data.g?.players.every((p) => p.roll > 0)),
@@ -70,8 +77,8 @@ test(
         old.ws.terminate();
         await until(() => !host.data.seats[4].online);
         const back = await connect(4, host.data.code, old.data.key);
-        assert.equal(back.data.g.players[4].orders[0], 2);
-        assert.equal(host.data.g.players[4].orders, undefined);
+        assert.equal(back.data.g.players[4].factoryUsed, 2);
+        assert.equal(host.data.g.players[4].factoryUsed, undefined);
       }
       for (
         let tries = 0;

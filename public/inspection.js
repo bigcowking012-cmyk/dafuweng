@@ -53,7 +53,7 @@ function facilities(g, t, p) {
     const info = {
       bank: `途经可存取款，停下可贷款。周息 ${tuning.bankRate * 100}%。贷款 ${money(rules.loan)}，${rules.term} 天后还 ${money(rules.repayment)}。`,
       insurance: `停下强制投保，每点保 ${rules.insuranceDays} 天，每天 ${rules.premium} 元。${p.cover >= g.round ? "已保至第 " + p.cover + " 天" : "当前未投保"}。`,
-      market: `途经可交易 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份，每份 5%。${left ? left + " 天后" : "今天"}结算分红。`,
+      market: `确认即时成交，途经可交易 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份，每份 5%。${left ? left + " 天后" : "今天"}结算分红。`,
       stock: `经过或停下可用存款交易，每份 5%，日末结算，卖出扣 5%。${g.stocks.map((s) => s.name + " " + money(s.price)).join(" · ")}`,
     }[t.office];
     entries.push([offices[t.office], info]);

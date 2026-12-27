@@ -18,6 +18,7 @@ export const esc = (x) =>
 export const fmt = (x) => x.toLocaleString("en-US");
 export const money = (x) => "¥ " + fmt(x);
 const paths = {
+  lock: "M5 10H19V21H5ZM8 10V7A4 4 0 0 1 16 7V10M12 14V17",
   bed: "M3 5v15m0-4h18v4M3 13h18v3M8 13V9h10a3 3 0 0 1 3 3v1M4 9h2v2H4z",
   pin: "M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
   chart: "M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5",

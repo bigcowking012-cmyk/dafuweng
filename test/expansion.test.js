@@ -1,3 +1,4 @@
+import { factoryQuote, factoryTrade, enterMarket } from "../public/economy.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -21,7 +22,12 @@ function make(limit) {
   return g;
 }
 function send(g, i, op, n, k) {
-  return act(g, g.players[i], { op, n, k, round: g.round }, 100);
+  return act(
+    g,
+    g.players[i],
+    { op, n, k, round: g.round, ...factoryQuote(g.players[i], g.firms[k]) },
+    100,
+  );
 }
 function approach(g, office, steps = 1) {
   const p = g.players[0];
@@ -143,8 +149,9 @@ test("exchange pauses only the visitor, cannot bill residential rent until landi
   assert(!send(g, 0, "ready"));
   assert(!send(g, 0, "buy"));
   assert(!send(g, 0, "order", 1, "s0"));
-  assert(send(g, 0, "order", 2, 0));
-  assert.equal(reserve(g, p), 3840);
+  assert(send(g, 0, "factoryTrade", 2, 0));
+  assert.equal(reserve(g, p), 0);
+  assert.equal(p.bank, 8160);
   assert(send(g, 1, "roll", 1));
   assert(send(g, 0, "resume", path[2]));
   assert(!send(g, 0, "resume", path[2]));
@@ -241,7 +248,7 @@ test("same economy snapshot produces identical capacity with or without trading"
   for (let day = 1; day <= 18; day++) {
     for (const state of [g, h]) {
       approach(state, "market");
-      if (state === g) send(state, 0, "order", day % 2 ? 4 : -4, 0);
+      if (state === g) send(state, 0, "factoryTrade", day % 2 ? 4 : -4, 0);
       settle(state);
     }
     assert.deepEqual(g.firms.map(capacity), h.firms.map(capacity));

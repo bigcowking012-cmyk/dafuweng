@@ -1,3 +1,4 @@
+import { enterMarket } from "./economy.js";
 import { post } from "./ledger.js";
 import { enqueue, candidates } from "./auction.js";
 import { cards, deck, movement, choose, take } from "./deck.js";
@@ -216,6 +217,7 @@ export function move(g, p, n, id, now) {
     } else {
       advance(g, p, now);
       p.visit = tiles[p.pos].office || null;
+      if (p.visit === "market") enterMarket(p);
     }
     return true;
   }

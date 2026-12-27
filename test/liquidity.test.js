@@ -46,7 +46,7 @@ test("bank stop cannot close or borrow until cash is covered, or deposit is exha
 test("transit releases a necessary buy unit only and timeout takes the minimum exactly once", () => {
   for (const manual of [true, false]) {
     const { g, p, send, pos } = arrive(5000, 2);
-    p.orders = { 0: 2, s0: -1 };
+    p.orders = { s1: 4, s0: -1 };
     p.hold.s0 = 1;
     assert.equal(bankNeed(g, p).cuts[0].n, 1);
     assert(!send("resume", pos));
@@ -57,7 +57,7 @@ test("transit releases a necessary buy unit only and timeout takes the minimum e
       assert(send("transfer", -2000));
       assert(send("resume", pos));
     } else autoFinish(g, p, 110);
-    assert.deepEqual(p.orders, { 0: 1, s0: -1 });
+    assert.deepEqual(p.orders, { s1: 3, s0: -1 });
     assert.equal(p.bank, 3000);
     assert.equal(p.ledger.filter((e) => e.bank === -2000).length, 1);
     assert(!send("resume", pos));
@@ -156,18 +156,18 @@ test("partial fills book actual cost, net sale receipts and private bounded ledg
   for (let i = 0; i < 101; i++) assert(send("transfer", i % 2 ? 1 : -1));
   assert.equal(p.ledger.length, 100);
   const notes = [[], []],
-    price = g.firms[0].price;
-  g.players[1].hold[0] = 19;
-  p.orders[0] = 2;
-  trade(g, 0, notes);
+    price = g.stocks[0].price;
+  g.players[1].hold.s0 = 19;
+  p.orders.s0 = 2;
+  trade(g, "s0", notes);
   assert.equal(p.fills[0].filled, 1);
   assert.equal(p.fills[0].want, 2);
-  assert.equal(p.basis[0], price);
+  assert.equal(p.basis.s0, price);
   assert.equal(p.ledger[0].bank, -price);
-  p.orders[0] = -1;
-  trade(g, 0, notes);
-  assert.equal(p.basis[0], 0);
-  assert.equal(p.investments[0].returned, Math.floor(price * 0.95));
+  p.orders.s0 = -1;
+  trade(g, "s0", notes);
+  assert.equal(p.basis.s0, 0);
+  assert.equal(p.investments.s0.returned, Math.floor(price * 0.95));
   for (const k of ["orders", "ledger", "fills", "basis", "investments"])
     assert(!(k in view(g, 1).players[0]));
 });

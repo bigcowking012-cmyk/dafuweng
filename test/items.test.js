@@ -248,7 +248,7 @@ test("street policies apply next day, demolition respects property insurance and
 });
 test("emergency withdrawal preserves orders and equal wealth conserves total money", () => {
   const { g, p, q, r } = setup();
-  p.orders[0] = 2;
+  p.orders.s0 = 4;
   add(p, "emergency_withdrawal");
   assert(!use(g, p, "emergency_withdrawal", 9000));
   assert(use(g, p, "emergency_withdrawal", 8000));

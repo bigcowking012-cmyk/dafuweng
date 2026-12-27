@@ -320,7 +320,7 @@ export function feedback(g, p, reset, landing, position) {
       coins({ x: origin.x - 110, y: origin.y + 100 }, origin);
     }
     for (const r of (p.fills || [])
-      .filter((r) => r.day === prev.round)
+      .filter((r) => !r.instant && r.day === prev.round)
       .slice(0, 2)) {
       note(
         r.name +

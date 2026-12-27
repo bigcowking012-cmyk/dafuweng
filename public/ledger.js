@@ -16,6 +16,14 @@ export function account(p, k) {
 export const proceeds = (n, price) => Math.floor(n * price * 0.95);
 export function receipt(g, p, f, want, filled, amount, reason = "") {
   const rows = (p.fills ??= []);
-  rows.unshift({ day: g.round, name: f.name, want, filled, amount, reason });
+  rows.unshift({
+    instant: Number.isInteger(f.id),
+    day: g.round,
+    name: f.name,
+    want,
+    filled,
+    amount,
+    reason,
+  });
   if (rows.length > 40) rows.pop();
 }
