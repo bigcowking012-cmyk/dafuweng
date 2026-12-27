@@ -1,4 +1,4 @@
-import { actors } from "./duoduo.js";
+import { actors } from "../public/actors.js";
 import { points, street } from "./street.js";
 import {
   format,
@@ -16,7 +16,7 @@ const map = $("world"),
   c = map.getContext("2d"),
   panel = $("panel");
 const atlas = new Image();
-atlas.src = window.coastImage || "coast.png";
+atlas.src = window.coastImage || "../public/coast.png";
 const sounds = Object.fromEntries(
   ["money", "dice", "build"].map((k) => [
     k,

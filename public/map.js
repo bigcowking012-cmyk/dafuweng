@@ -1,3 +1,5 @@
+import { loadAtlas, scenery } from "./atlas.js";
+import { garden, ellipse, pawn, effect } from "./neighborhood.js";
 import { play } from "./sound.js";
 import { colors, islands, sprite } from "./art.js";
 import {
@@ -23,6 +25,41 @@ const map = document.querySelector("#city"),
 const sprites = new Map(),
   back = document.createElement("canvas");
 const pad = islands(back, world, roads, tiles);
+loadAtlas(() => {
+  islands(back, world, roads, tiles);
+  draw();
+});
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const changes = new Map(),
+  expressions = new Map();
+let idleTimer;
+const previous = [];
+function color(i) {
+  return colors[g.players[i].role];
+}
+function reaction(who, kind, at) {
+  if (!reducedMotion.matches) expressions.set(who, { kind, at });
+}
+function captureLots(reset) {
+  const now = performance.now();
+  if (reset) {
+    changes.clear();
+    expressions.clear();
+  }
+  for (const t of g.board) {
+    if (!t.plot) continue;
+    const old = previous[t.parcel];
+    if (!reset && old && !reducedMotion.matches && t.owner >= 0) {
+      const build = t.owner === old.owner && t.lv > old.lv;
+      if (build || t.owner !== old.owner) {
+        changes.set(t.parcel, { at: now, build });
+        reaction(t.owner, "happy", now);
+      }
+    }
+    previous[t.parcel] = { owner: t.owner, lv: t.lv };
+  }
+}
+
 const width = world.width + 3,
   height = world.height + 5;
 const dice = document.querySelector("#dice");
@@ -72,57 +109,67 @@ function track(c, X, Y, size, small = false) {
   c.save();
   c.lineJoin = "round";
   c.lineCap = "round";
-  for (const [layer, thick] of (small
-    ? [0.52]
-    : [1, 0.96, 0.89, 0.82, 0.76]
-  ).entries())
-    for (const { curve, shortcut } of roads) {
+  for (const [layer, k] of (small
+    ? [0.58]
+    : [1.04, 1, 0.91, 0.84, 0.78]
+  ).entries()) {
+    for (const [j, { curve, shortcut }] of roads.entries()) {
       c.beginPath();
-      for (const t of curve) c.lineTo(X(t.x), Y(t.y));
-      const fill = shortcut ? "#61ccca" : "#dfae74";
-      const color = small
-        ? fill
+      for (const p of curve) c.lineTo(X(p.x), Y(p.y));
+      c.strokeStyle = small
+        ? shortcut
+          ? "#95f2da"
+          : "#ffe7a6"
         : [
             ink,
-            shortcut ? "#267d89" : "#b27b4c",
-            shortcut ? "#abf5db" : "#fff6cc",
-            fill,
-            shortcut ? "#fff1c8" : "#fbe6b7",
+            shortcut ? "#5fc2c7" : "#b58966",
+            "#ffebc3",
+            "#aca798",
+            [
+              "#59647d",
+              "#467981",
+              "#826559",
+              "#567077",
+              "#54728d",
+              "#54728d",
+              "#aa734b",
+            ][j],
           ][layer];
-      c.strokeStyle = color;
-      c.lineWidth = Math.max(1.5, thick * size);
+      c.lineWidth = Math.max(1.5, k * size);
       c.stroke();
     }
-  // Cut the paving at the same half-steps as the pointer hit test.
-  if (!small && size > 34) {
-    for (const { curve, shortcut } of roads) {
-      for (let j = 5; j < curve.length; j += 10) {
-        const a = curve[j - 1],
-          b = curve[j + 1],
-          q = curve[j];
-        c.save();
-        c.translate(X(q.x), Y(q.y));
-        c.rotate(Math.atan2(b.y - a.y, b.x - a.x));
-        c.scale(size / 100, size / 100);
-        box(c, -1, -38, 2, 76, 1, shortcut ? "#d8bb87" : "#dcb47a");
-        box(c, 1, -38, 1.5, 76, 1, "#fff5d4");
-        for (const side of [-1, 1]) {
-          box(c, -6, side * 42 - 3, 12, 6, 2, shortcut ? "#24888d" : "#a97551");
-          box(
-            c,
-            -5,
-            side * 42 - 3,
-            10,
-            3.5,
-            1,
-            shortcut ? "#c4fff2" : "#fff9da",
-          );
-          for (let n = 0; n < 3; n++)
-            box(c, 8 + n * 10, side * 35 - 1, 7, 2, 1, "#fff9e784");
-        }
-        c.restore();
-      }
+  }
+  if (!small && size > 32) {
+    // Timber planks on the promenade, white guard rails on the two bridges.
+    c.save();
+    for (const r of roads.filter((r) => r.shortcut)) {
+      const wood = r === roads.at(-1);
+      c.setLineDash(wood ? [size * 0.019, size * 0.11] : []);
+      c.lineWidth = size * (wood ? 0.79 : 0.94);
+      c.strokeStyle = wood ? "#f9d29c88" : "#ffffff26";
+      c.beginPath();
+      for (const v of r.curve.slice(5, -5)) c.lineTo(X(v.x), Y(v.y));
+      c.stroke();
     }
+    c.restore();
+    c.lineWidth = size * 0.024;
+    c.strokeStyle = "#fff7d2df";
+    c.setLineDash([size * 0.15, size * 0.14]);
+    for (const { curve } of roads)
+      for (const side of [-1, 1]) {
+        c.beginPath();
+        for (let i = 2; i < curve.length - 2; i++) {
+          const a = curve[i - 1],
+            b = curve[i + 1],
+            v = curve[i],
+            angle = Math.atan2(b.y - a.y, b.x - a.x);
+          c.lineTo(
+            X(v.x - side * Math.sin(angle) * 0.31),
+            Y(v.y + side * Math.cos(angle) * 0.31),
+          );
+        }
+        c.stroke();
+      }
   }
   c.restore();
 }
@@ -136,8 +183,8 @@ let g,
   center,
   drag,
   unit,
-  zoom = 0.82,
-  labels = true,
+  zoom = 1.03,
+  infoMode = 0,
   pointedExit = null,
   hover = -1,
   anim = [],
@@ -165,17 +212,15 @@ function text(c, value, x, y, size, color = ink) {
   c.font = "bold " + size + 'px "Noto Sans CJK SC",sans-serif';
   c.fillText(value, x, y);
 }
-function context(el) {
-  const dpr = Math.min(devicePixelRatio, 2),
-    w = el.clientWidth,
-    h = el.clientHeight;
+function context(el, w = el.clientWidth, h = el.clientHeight) {
+  const dpr = Math.min(devicePixelRatio, 2);
   if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
     el.width = Math.round(w * dpr);
     el.height = Math.round(h * dpr);
   }
   const c = el.getContext("2d");
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.imageSmoothingEnabled = false;
+  c.imageSmoothingEnabled = true;
   c.clearRect(0, 0, w, h);
   return c;
 }
@@ -190,21 +235,48 @@ function position(p, ts) {
         point = roadPoint(a.route[i], a.route[i + 1], t);
       return {
         x: point.x,
-        y: point.y - Math.sin(t * Math.PI) * 0.08,
+        y: point.y,
+        dir: heading(a.route[i], a.route[i + 1], t),
+        frame: Math.floor(f * 6) % 6,
         moving: true,
       };
     }
   }
   return tiles[p.pos];
 }
+function heading(a, b, t) {
+  const v = roadPoint(a, b, Math.min(1, t + 0.01)),
+    u = roadPoint(a, b, t);
+  return Math.abs(v.x - u.x) > Math.abs(v.y - u.y)
+    ? v.x > u.x
+      ? "right"
+      : "left"
+    : v.y > u.y
+      ? "down"
+      : "up";
+}
 // Property signs live off the walking surface. A wide plot has two curb cuts.
-function drawLot(c, t, size, sale, lit) {
-  const wide = t.big,
-    x = t.plot.w * 50,
+function drawLot(c, t, size, sale, lit, age) {
+  if (!t.big) {
+    c.save();
+    c.scale(size / 100, size / 100);
+    garden(
+      c,
+      g,
+      t,
+      lit,
+      size > 54 && infoMode !== 1 && !overview,
+      age,
+      infoMode === 2 && !overview,
+    );
+    c.restore();
+    return;
+  }
+  const x = t.plot.w * 50,
     y = t.plot.h * 50;
   const owner = visibleOwner(g, t),
     own = owner >= 0;
-  const trim = own ? colors[owner] : wide ? "#ffa830" : tints[t.d];
+  const trim = own ? color(owner) : "#ffa830";
   const vacant = t.lv === 0;
   c.save();
   c.scale(size / 100, size / 100);
@@ -217,21 +289,11 @@ function drawLot(c, t, size, sale, lit) {
     x * 2,
     y * 2 - 2,
     8,
-    wide ? "#ffe199" : "#fff5ca",
+    "#ffe199",
     lit ? "#ff702e" : ink,
     lit ? 5 : 2,
   );
-  box(
-    c,
-    -x + 4,
-    -y + 4,
-    x * 2 - 8,
-    y * 2 - 10,
-    5,
-    wide ? "#bad65b" : ["#a4d974", "#a6db88", "#b5df7a"][t.parcel % 3],
-    trim,
-    4,
-  );
+  box(c, -x + 4, -y + 4, x * 2 - 8, y * 2 - 10, 5, "#bad65b", trim, 4);
   // A few flowers and the fenced perimeter distinguish the site from a road tile.
   for (let side of [-1, 1]) {
     for (let j = 0; j < 3; j++) {
@@ -240,45 +302,31 @@ function drawLot(c, t, size, sale, lit) {
       box(c, sx - 3, sy - 2, 6, 5, 1, j === 1 ? "#fff9be" : "#77b563");
     }
   }
-  const detail = size > 54 && labels && !overview;
-  const cy = detail ? (wide ? -19 : -17) : 0;
+  const detail = size > 54 && infoMode !== 1 && !overview;
+  const cy = detail ? -19 : 0;
   if (vacant && own) {
-    const d = wide ? 65 : 41;
+    const d = 65;
     box(c, -5, cy + 3, 10, d * 0.65, 1, "#b5703d", ink, 2);
     box(c, -d / 2 - 3, cy - d / 2 - 3, d + 6, d + 6, 9, trim, ink, 3);
     box(c, -d / 2, cy - d / 2, d, d, 7, trim, "white", 2);
     c.drawImage(
-      art("pet" + owner),
+      art("hero" + g.players[owner].role),
       -d * 0.46,
       cy - d * 0.46,
       d * 0.92,
       d * 0.92,
     );
   } else if (vacant) {
-    const w = wide ? 104 : detail ? 69 : 86;
+    const w = 104;
     if (overview) {
-      box(
-        c,
-        -x + 6,
-        -y + 6,
-        x * 2 - 12,
-        y * 2 - 12,
-        6,
-        wide ? "#ffd460" : "#fffbdf",
-      );
-      if (wide) text(c, "★", 0, 0, 64, "#b66128");
+      box(c, -x + 6, -y + 6, x * 2 - 12, y * 2 - 12, 6, "#ffd460");
+      text(c, "★", 0, 0, 64, "#b66128");
     } else {
       c.save();
       if (t.number % 2 === 0) c.scale(-1, 1);
-      c.drawImage(
-        art(wide ? "plot" : "lot"),
-        -w / 2,
-        cy - w * 0.4,
-        w,
-        w * 0.75,
-      );
+      c.drawImage(art("plot"), -w / 2, cy - w * 0.4, w, w * 0.75);
       c.restore();
-      if (sale || wide) {
+      {
         box(
           c,
           -43,
@@ -301,16 +349,11 @@ function drawLot(c, t, size, sale, lit) {
       }
     }
   } else {
-    const w = wide ? 123 : 73;
-    c.drawImage(
-      art(wide ? String(t.kind + 2) : "home" + t.lv),
-      -w / 2,
-      cy - w * 0.36,
-      w,
-      w * 0.73,
-    );
+    const w = 123;
+    c.drawImage(art(String(t.kind + 2)), -w / 2, cy - w * 0.36, w, w * 0.73);
     box(c, -x + 1, -y + 1, 28, 28, 8, trim, ink, 2);
-    if (own) c.drawImage(art("pet" + owner), -x + 3, -y + 3, 24, 24);
+    if (own)
+      c.drawImage(art("hero" + g.players[owner].role), -x + 3, -y + 3, 24, 24);
     else text(c, "市", -x + 15, -y + 15, 18, "white");
     if (detail) {
       box(c, x - 24, -y + 1, 23, 21, 5, ink);
@@ -318,7 +361,12 @@ function drawLot(c, t, size, sale, lit) {
     }
   }
   if (detail) {
-    const label = wide && !vacant ? businesses[t.kind][0] : t.name;
+    const label =
+      infoMode === 2 && own
+        ? g.players[owner].name
+        : !vacant
+          ? businesses[t.kind][0]
+          : t.name;
     const line = sale
       ? sale.phase === "join"
         ? "竞购中"
@@ -327,28 +375,17 @@ function drawLot(c, t, size, sale, lit) {
         ? "查封"
         : t.boom
           ? "租金 +50%"
-          : own
-            ? wide && vacant
-              ? "地皮 · 免收"
-              : (wide ? "费" : "租") + rent(t, g)
-            : (t.ask ? "市售 " : "¥") + salePrice(g, t);
-    const band = wide ? 48 : 38;
+          : infoMode === 2
+            ? "地价 ¥" + salePrice(g, t)
+            : own
+              ? vacant
+                ? "地皮 · 免收"
+                : "费" + rent(t, g)
+              : (t.ask ? "市售 " : "¥") + salePrice(g, t);
+    const band = 48;
     box(c, -x + 3, y - band - 5, x * 2 - 6, band, 4, "#fff9e3");
-    text(
-      c,
-      label,
-      0,
-      y - band * 0.74 - 5,
-      wide ? 21 : label.length > 5 ? 14 : 16,
-    );
-    text(
-      c,
-      line,
-      0,
-      y - band * 0.26 - 5,
-      wide ? 19 : 17,
-      own ? "#116a64" : "#914a1c",
-    );
+    text(c, label, 0, y - band * 0.74 - 5, label.length > 6 ? 16 : 21);
+    text(c, line, 0, y - band * 0.26 - 5, 19, own ? "#116a64" : "#914a1c");
   }
   c.restore();
 }
@@ -376,6 +413,8 @@ function collectPayments(reset) {
     const at =
       move?.round === event.round && move.end ? move.end : performance.now();
     transfers.push({ ...event, at });
+    reaction(event.owner, "happy", at);
+    reaction(event.payer, "sad", at);
     seenPayment = event.id;
   }
 }
@@ -461,9 +500,17 @@ function drawPayments(c, points, X, Y, ts) {
   }
 }
 
-function draw() {
+// Only reuse this layer for idle frames. Every input, resize and server
+// snapshot invalidates it, including ownership changes and construction.
+const front = document.createElement("canvas");
+function draw(ambient = false) {
+  ambient =
+    ambient === true &&
+    front.width === map.width &&
+    front.height === map.height;
   if (!g) return;
   cancelAnimationFrame(frame);
+  clearTimeout(idleTimer);
   const w = map.clientWidth,
     h = map.clientHeight,
     c = context(map),
@@ -486,247 +533,324 @@ function draw() {
     (world.width + 2 * pad) * unit,
     (world.height + 2 * pad) * unit,
   );
-  // Connect each title sign to its frontage before painting the shared road surface.
-  for (const point of tiles) {
-    const t = g.board[point.parcel];
-    if (!t.plot) continue;
-    const dx = Math.max(-0.56, Math.min(0.56, point.x - t.plot.x));
-    c.beginPath();
-    c.moveTo(X(point.x), Y(point.y));
-    c.lineTo(X(t.plot.x + (t.big ? dx : 0)), Y(t.plot.y));
-    c.lineWidth = 0.19 * unit;
-    c.strokeStyle = ink;
-    c.stroke();
-    c.lineWidth = 0.13 * unit;
-    c.strokeStyle =
-      visibleOwner(g, t) >= 0
-        ? colors[visibleOwner(g, t)]
-        : t.big
-          ? "#e69726"
-          : tints[t.d];
-    c.stroke();
-  }
-  track(c, X, Y, unit);
-  for (const [i, [x, y]] of [
-    [13.35, 5.45],
-    [22.6, 5.1],
-    [13.35, 22.65],
-    [22.6, 22.85],
-  ].entries()) {
-    const a = X(x),
-      b = Y(y),
-      sz = overview ? 12 : Math.min(18, unit * 0.21);
-    box(c, a - 3.25 * sz, b - sz, sz * 6.5, sz * 2, sz, ink, "#fff8d7", 1.5);
-    box(c, a - 2.94 * sz, b - 0.35 * sz, sz * 0.7, sz * 0.7, sz, tints[i]);
-    text(c, districts[i], a + 0.37 * sz, b, sz, "#fffbdd");
-  }
-  if (overview) {
-    for (const [route, x, y] of [
-      ...(unit > 14
-        ? [
-            [roads[0], 18, 0.5],
-            [roads[2], 18, 27.5],
-            [roads[1], 31, 11.6],
-            [roads[3], 5, 11.6],
-          ]
-        : []),
-      [roads[4], 19, 10.65],
-      [roads[5], 17, 17.6],
-      [roads[6], 18, 15.1],
-    ]) {
-      const label = route.name + " · " + (route.path.length - 1) + " 步";
-      box(c, X(x) - 59, Y(y) - 10, 118, 20, 8, "#156675");
-      text(c, label, X(x), Y(y), 12, "white");
+  const time = reducedMotion.matches ? 0 : ts / 1000;
+  for (const [x, y] of [
+    [12.3, 10.7],
+    [22.8, 17.3],
+    [28.8, 5.8],
+    [7, 23.7],
+    [13.6, 11.85],
+    [24, 16],
+    [6.6, 5.9],
+    [28.9, 23.5],
+    [11, 30.3],
+    [1, 4],
+    [24, -1],
+    [33, 21],
+    [-2, 13],
+    [38, 17],
+    [11.6, -1.3],
+    [23, 30.5],
+  ]) {
+    const sx = X(x),
+      sy = Y(y);
+    if (sx < -unit || sy < -unit || sx > w + unit || sy > h + unit) continue;
+    for (let j = 1; j <= 3; j++) {
+      const offset = Math.sin(time * 1.8 + j + x);
+      ellipse(
+        c,
+        sx + (j - 2 + offset * 0.09) * unit * 0.42,
+        sy + unit * 0.06 * j,
+        unit * (0.14 + offset * 0.05),
+        unit * 0.014,
+        "#b1faffcc",
+      );
     }
+    ellipse(c, sx, sy, unit * 0.44, unit * 0.08, "#15658c77");
+    scenery(c, 8, sx, sy + Math.sin(time * 1.7 + x) * unit * 0.04, unit * 0.8);
   }
   const me = g.players[id],
     highlight = g.sale ? null : g.board[hover];
   const choices = availableExits();
   const preview = choices.includes(pointedExit) ? pointedExit : me.direction;
-  const shades = {
-    fork: "#a4dcf5",
-    start: "#ffc952",
-    park: "#cef19c",
-    plaza: "#bcf1f3",
-    fate: "#ffe2fc",
-
-    bank: "#b2e6f7",
-  };
-  for (const [i, t] of g.board.entries()) {
-    if (!t.plot) continue;
-    const x = X(t.plot.x),
-      y = Y(t.plot.y);
-    if (x < -unit * 1.2 || x > w + unit * 1.2 || y < -unit || y > h + unit)
-      continue;
-    const lit =
-      g.sale?.site === i ||
-      i === hover ||
-      (!inMotion() && i === parcel(me.pos)) ||
-      (highlight?.owner >= 0 &&
-        highlight.owner === t.owner &&
-        highlight.street === t.street);
-    c.save();
-    c.translate(x, y);
-    drawLot(c, t, unit, g.auctions[i], lit);
-    c.restore();
-  }
-  for (const [i, point] of tiles.entries()) {
-    const x = X(point.x),
-      y = Y(point.y);
-    if (x < -unit || x > w + unit || y < -unit || y > h + unit) continue;
-    const t = g.board[point.parcel],
-      here = !inMotion() && me.pos === i;
-    const lit = hover === point.parcel || here || me.direction === i;
-    const trim =
-      visibleOwner(g, t) >= 0
-        ? colors[visibleOwner(g, t)]
-        : t.big
-          ? "#e69726"
-          : tints[t.d];
-    c.save();
-    c.translate(x, y);
-    c.scale(unit / 100, unit / 100);
-    if (t.price) {
-      // Short matching tabs tie both road cells to their one roadside plot.
-      const horizontal =
-        Math.abs(t.plot.y - point.y) > Math.abs(t.plot.x - point.x);
-      const dx = horizontal ? 0 : Math.sign(t.plot.x - point.x);
-      const dy = horizontal ? Math.sign(t.plot.y - point.y) : 0;
-      box(
-        c,
-        dx * 39 - (dx ? 4 : 15),
-        dy * 39 - (dy ? 4 : 15),
-        dx ? 8 : 30,
-        dy ? 8 : 30,
-        3,
-        lit ? "#ff6034" : trim,
-      );
-      if (t.big) text(c, "★", 0, 0, 23, "#be8739");
-      else if (!t.office && !overview) {
-        box(c, -9, -8, 18, 18, 9, "#fff6d3");
-        box(c, -9, -10, 18, 18, 9, lit ? "#ffac42" : "#d4ad74");
-        box(c, -6, -6, 12, 12, 6, lit ? "#ff753a" : "#f9dfaa");
+  if (!ambient) {
+    const c = context(front, w, h);
+    // Connect each title sign to its frontage before painting the shared road surface.
+    for (const point of tiles) {
+      const t = g.board[point.parcel];
+      if (!t.plot) continue;
+      const dx = Math.max(-0.56, Math.min(0.56, point.x - t.plot.x));
+      c.beginPath();
+      c.moveTo(X(point.x), Y(point.y));
+      c.lineTo(X(t.plot.x + (t.big ? dx : 0)), Y(t.plot.y));
+      c.lineWidth = 0.19 * unit;
+      c.strokeStyle = ink;
+      c.stroke();
+      c.lineWidth = 0.13 * unit;
+      c.strokeStyle =
+        visibleOwner(g, t) >= 0
+          ? color(visibleOwner(g, t))
+          : t.big
+            ? "#e69726"
+            : tints[t.d];
+      c.stroke();
+    }
+    track(c, X, Y, unit);
+    for (const [i, [x, y]] of [
+      [13.35, 5.45],
+      [22.6, 5.1],
+      [13.35, 22.65],
+      [22.6, 22.85],
+    ].entries()) {
+      const a = X(x),
+        b = Y(y),
+        sz = overview ? 12 : Math.min(18, unit * 0.21);
+      box(c, a - 3.25 * sz, b - sz, sz * 6.5, sz * 2, sz, ink, "#fff8d7", 1.5);
+      box(c, a - 2.94 * sz, b - 0.35 * sz, sz * 0.7, sz * 0.7, sz, tints[i]);
+      text(c, districts[i], a + 0.37 * sz, b, sz, "#fffbdd");
+    }
+    if (overview) {
+      for (const [route, x, y] of [
+        ...(unit > 14
+          ? [
+              [roads[0], 18, 0.5],
+              [roads[2], 18, 27.5],
+              [roads[1], 31, 11.6],
+              [roads[3], 5, 11.6],
+            ]
+          : []),
+        [roads[4], 19, 10.65],
+        [roads[5], 17, 17.6],
+        [roads[6], 18, 15.1],
+      ]) {
+        const label = route.name + " · " + (route.path.length - 1) + " 步";
+        box(c, X(x) - 59, Y(y) - 10, 118, 20, 8, "#156675");
+        text(c, label, X(x), Y(y), 12, "white");
       }
-    } else if (t.base !== "blank") {
-      const kind = t.office || t.base;
-      box(c, -34, -34, 68, 68, 34, shades[kind], lit ? "#ff6435" : ink, 2);
-      c.drawImage(art(kind), -27, -28, 54, 42);
-      if (unit > 45 && !overview)
-        text(
-          c,
-          t.office
-            ? "银行"
-            : t.base === "fate"
-              ? "命运"
-              : t.base === "park"
-                ? "公园"
-                : t.name,
-          0,
-          19,
-          15,
-        );
     }
-    if (t.office && t.price) {
-      const key = t.office;
-      const label = { stock: "证券", market: "工厂", insurance: "保险" }[key];
-      const mark = {
-        stock: "#874caa",
-        market: "#096e66",
-        insurance: "#be4a36",
-      }[key];
-      const y = t.plot.y > point.y ? -16 : 16;
-      box(c, -41, y - 19, 82, 38, 12, mark, "#fffbdf", 3);
-      text(c, label, 0, y, 21, "white");
-    }
-    if (g.traps[i]) {
-      box(
-        c,
-        10,
-        -45,
-        44,
-        36,
-        8,
-        g.traps[i] === "mine" ? "#c73e35" : "#ed982c",
-        ink,
-        3,
-      );
-      text(c, g.traps[i] === "mine" ? "雷" : "挡", 32, -27, 23, "white");
-    }
-    if (g.boxes.includes(i)) {
+    const route = anim[id]?.route;
+    const step = route?.length
+      ? Math.floor((ts - anim[id].at) / anim[id].step)
+      : -1;
+    const shades = {
+      fork: "#a4dcf5",
+      start: "#ffc952",
+      park: "#cef19c",
+      plaza: "#bcf1f3",
+      fate: "#ffe2fc",
+
+      bank: "#b2e6f7",
+    };
+    for (const [i, t] of g.board.entries()) {
+      if (!t.plot) continue;
+      const x = X(t.plot.x),
+        y = Y(t.plot.y);
+      if (x < -unit * 1.2 || x > w + unit * 1.2 || y < -unit || y > h + unit)
+        continue;
+      const lit =
+        g.sale?.site === i ||
+        i === hover ||
+        (!inMotion() && i === parcel(me.pos)) ||
+        (highlight?.owner >= 0 &&
+          highlight.owner === t.owner &&
+          highlight.street === t.street);
       c.save();
-      c.translate(t.office ? 20 : 0, t.office ? -18 : 0);
-      box(c, -21, -14, 42, 33, 4, "#ff564d", ink, 3);
-      box(c, -24, -20, 48, 12, 3, "#f34c61", ink, 3);
-      box(c, -5, -20, 10, 38, 1, "#ffe96c");
-      for (const side of [-1, 1])
-        box(c, side * 8 - 8, -31, 16, 12, 6, "#ffd445", ink, 2);
+      c.translate(x, y);
+      const fx = changes.get(i),
+        age = fx ? (ts - fx.at) / 1000 : 2;
+      drawLot(c, t, unit, g.auctions[i], lit, fx?.build || !t.lv ? age : 2);
+      if (fx && !overview) {
+        c.scale(unit / 100, unit / 100);
+        effect(c, age, fx.build, t.big);
+      }
       c.restore();
     }
-    if (choices.includes(i)) {
-      box(c, -22, -19, 44, 44, 22, "#ac814a");
-      box(
-        c,
-        -22,
-        -22,
-        44,
-        44,
-        22,
-        i === preview ? "#eb653f" : "#154a60",
-        "#fffce5",
-        3,
-      );
-      text(c, arrow(me.pos, i), 0, 0, 24, "#fff");
-    }
-    c.restore();
-    if (overview && t.office) {
-      const label = offices[t.office],
-        w = label.length * 12 + 10;
-      box(c, x - w / 2, y - 10, w, 20, 7, "#173a50", "#ffed99", 1);
-      text(c, label, x, y, 12, "#ffefab");
-    } else if (overview && i < 4) {
-      box(c, x - 11, y - 11, 22, 22, 11, ink, "#fff", 1);
-      text(c, String(i + 1), x, y, 13, "#fff");
+    for (const [i, point] of tiles.entries()) {
+      const x = X(point.x),
+        y = Y(point.y);
+      if (x < -unit || x > w + unit || y < -unit || y > h + unit) continue;
+      const t = g.board[point.parcel],
+        here = !inMotion() && me.pos === i;
+      const lit =
+        hover === point.parcel ||
+        here ||
+        me.direction === i ||
+        (step >= 0 && route[step + 1] === i);
+      const trim =
+        visibleOwner(g, t) >= 0
+          ? color(visibleOwner(g, t))
+          : t.big
+            ? "#e69726"
+            : tints[t.d];
+      c.save();
+      c.translate(x, y);
+      c.scale(unit / 100, unit / 100);
+      if ((t.price && !t.office) || t.base === "blank") {
+        ellipse(c, 0, 3, 25, 17, "#383c55");
+        ellipse(c, 0, 0, 24, 16, lit ? "#ffc951" : "#f4cb8f", ink, 1.7);
+        ellipse(c, 0, -2, 23, 14, lit ? "#ffd870" : "#fff2d2", "#fffada", 1.7);
+        ellipse(c, 0, -2, 17, 10, lit ? "#ffdf97" : "#fff1d3", "#d9ae70", 1.25);
+        if (!t.big) ellipse(c, 0, -2, 3.5, 2.5, lit ? "#e87b24" : "#d5a56a");
+      }
+      if (t.price) {
+        // Short matching tabs tie both road cells to their one roadside plot.
+        const horizontal =
+          Math.abs(t.plot.y - point.y) > Math.abs(t.plot.x - point.x);
+        const dx = horizontal ? 0 : Math.sign(t.plot.x - point.x);
+        const dy = horizontal ? Math.sign(t.plot.y - point.y) : 0;
+        box(
+          c,
+          dx * 39 - (dx ? 4 : 15),
+          dy * 39 - (dy ? 4 : 15),
+          dx ? 8 : 30,
+          dy ? 8 : 30,
+          3,
+          lit ? "#ff6034" : trim,
+        );
+        if (t.big) text(c, "★", 0, 0, 23, "#be8739");
+      } else if (t.base !== "blank") {
+        const kind = t.office || t.base;
+        box(c, -34, -34, 68, 68, 34, shades[kind], lit ? "#ff6435" : ink, 2);
+        c.drawImage(art(kind), -27, -28, 54, 42);
+        if (unit > 45 && !overview)
+          text(
+            c,
+            t.office
+              ? "银行"
+              : t.base === "fate"
+                ? "命运"
+                : t.base === "park"
+                  ? "公园"
+                  : t.name,
+            0,
+            19,
+            15,
+          );
+      }
+      if (t.office && t.price) {
+        const key = t.office;
+        const label = { stock: "证券", market: "工厂", insurance: "保险" }[key];
+        const mark = {
+          stock: "#874caa",
+          market: "#096e66",
+          insurance: "#be4a36",
+        }[key];
+        const y = t.plot.y > point.y ? -16 : 16;
+        box(c, -41, y - 19, 82, 38, 12, mark, "#fffbdf", 3);
+        text(c, label, 0, y, 21, "white");
+      }
+      if (g.traps[i]) {
+        box(
+          c,
+          10,
+          -45,
+          44,
+          36,
+          8,
+          g.traps[i] === "mine" ? "#c73e35" : "#ed982c",
+          ink,
+          3,
+        );
+        text(c, g.traps[i] === "mine" ? "雷" : "挡", 32, -27, 23, "white");
+      }
+      if (g.boxes.includes(i)) {
+        c.save();
+        c.translate(t.office ? 20 : 0, t.office ? -18 : 0);
+        box(c, -21, -14, 42, 33, 4, "#ff564d", ink, 3);
+        box(c, -24, -20, 48, 12, 3, "#f34c61", ink, 3);
+        box(c, -5, -20, 10, 38, 1, "#ffe96c");
+        for (const side of [-1, 1])
+          box(c, side * 8 - 8, -31, 16, 12, 6, "#ffd445", ink, 2);
+        c.restore();
+      }
+      if (choices.includes(i)) {
+        box(c, -22, -19, 44, 44, 22, "#ac814a");
+        box(
+          c,
+          -22,
+          -22,
+          44,
+          44,
+          22,
+          i === preview ? "#eb653f" : "#154a60",
+          "#fffce5",
+          3,
+        );
+        text(c, arrow(me.pos, i), 0, 0, 24, "#fff");
+      }
+      c.restore();
+      if (overview && t.office) {
+        const label = offices[t.office],
+          w = label.length * 12 + 10;
+        box(c, x - w / 2, y - 10, w, 20, 7, "#173a50", "#ffed99", 1);
+        text(c, label, x, y, 12, "#ffefab");
+      } else if (overview && i < 4) {
+        box(c, x - 11, y - 11, 22, 22, 11, ink, "#fff", 1);
+        text(c, String(i + 1), x, y, 13, "#fff");
+      }
     }
   }
-  for (const [i, point] of points.entries()) {
-    const others = points.flatMap((q, j) => (q === point ? [j] : []));
-    const rank = others.indexOf(i),
-      row = Math.floor(rank / 3),
-      count = Math.min(3, others.length - row * 3);
-    const s = Math.max(14, unit * (others.length > 2 ? 0.37 : 0.55));
-    const x = X(point.x) + ((rank % 3) - (count - 1) / 2) * s * 1.03,
-      y = Y(point.y) + unit * (others.length > 3 ? -0.19 + row * 0.38 : 0);
-    if (i === id)
-      box(
-        c,
-        x - s * 0.61,
-        y - s * 0.61,
-        s * 1.22,
-        s * 1.22,
-        s * 0.46,
-        "#ffcb35",
-        ink,
-        1.5,
+  c.drawImage(front, 0, 0, w, h);
+  // Also group players following exactly the same route during simultaneous rolls.
+  const groups = new Map();
+  points.forEach((q, i) => {
+    const key = Math.round(q.x * 2) + "/" + Math.round(q.y * 2);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(i);
+  });
+  for (const group of groups.values())
+    group.forEach((i, rank) => {
+      const p = g.players[i],
+        q = points[i],
+        n = group.length;
+      const cols = n === 3 || n === 4 ? 2 : 3,
+        row = Math.floor(rank / cols),
+        count = Math.min(cols, n - row * cols);
+      const s = Math.max(
+        overview ? 16 : 26,
+        unit *
+          (n === 1
+            ? 0.82
+            : n === 2
+              ? 0.63
+              : n === 3
+                ? 0.53
+                : n === 4
+                  ? 0.5
+                  : 0.45),
       );
-    box(c, x - s / 2, y - s / 2 + 3, s, s, s * 0.38, ink);
-    box(
-      c,
-      x - s / 2,
-      y - s / 2,
-      s,
-      s,
-      s * 0.38,
-      colors[i],
-      i === id ? "#fff" : "#233d53",
-      2,
-    );
-    c.drawImage(art("pet" + i), x - s * 0.45, y - s * 0.45, s * 0.9, s * 0.9);
-    if (i === id && !overview) {
-      box(c, x - 4, y - s / 2 - 9, 8, 8, 4, ink);
-      box(c, x - 17, y - s / 2 - 26, 34, 21, 8, ink, "#ffda66", 1.5);
-      text(c, "我", x, y - s / 2 - 15, 13, "white");
-    }
-  }
+      const x = X(q.x) + ((rank % cols) - (count - 1) / 2) * s * 0.85;
+      const y = Y(q.y) + (n >= 3 ? (row - 0.5) * s * 0.83 : 0);
+      if (overview) {
+        box(
+          c,
+          x - 8,
+          y - 8,
+          16,
+          16,
+          8,
+          color(i),
+          i === id ? "white" : ink,
+          1.6,
+        );
+        c.drawImage(art("hero" + p.role), x - 8, y - 8, 16, 16);
+      } else {
+        const e = expressions.get(i),
+          mood = e && ts >= e.at && ts - e.at < 1150 ? e.kind : "idle";
+        pawn(
+          c,
+          p,
+          x,
+          y + s * (n === 1 ? 0.29 : 0.39),
+          s,
+          i === id,
+          q,
+          reducedMotion.matches ? 0 : ts,
+          mood,
+          n > 1 || unit < 57 || infoMode === 1,
+        );
+      }
+    });
   if (choices.includes(pointedExit) && !drag) {
     const q = tiles[pointedExit],
       tx = Math.max(133, Math.min(w - 133, X(q.x)));
@@ -798,7 +922,7 @@ function draw() {
     overviewButton.setAttribute("aria-pressed", String(overview));
     document.querySelector("#viewport").classList.toggle("overview", overview);
   }
-  if (!mini.hidden) {
+  if (!mini.hidden && !ambient) {
     const m = context(mini),
       mw = mini.clientWidth,
       mh = mini.clientHeight;
@@ -809,7 +933,7 @@ function draw() {
       const size = t.big ? 5 : Math.max(2, mw / width);
       m.fillStyle =
         visibleOwner(g, t) >= 0
-          ? colors[visibleOwner(g, t)]
+          ? color(visibleOwner(g, t))
           : t.big
             ? "#ffb426"
             : "#fff1cc";
@@ -866,12 +990,12 @@ function draw() {
         }
       if (!best) return;
       labels.push(best);
-      m.strokeStyle = colors[i];
+      m.strokeStyle = color(i);
       m.beginPath();
       m.moveTo(x, y);
       m.lineTo(best.x + tw / 2, best.y + 7);
       m.stroke();
-      box(m, best.x, best.y, tw, 14, 4, ink, colors[i], 1.5);
+      box(m, best.x, best.y, tw, 14, 4, ink, color(i), 1.5);
       m.fillStyle = "white";
       m.textAlign = "center";
       m.textBaseline = "middle";
@@ -885,7 +1009,7 @@ function draw() {
         7,
         7,
         4,
-        colors[i],
+        color(i),
         i === id ? "white" : ink,
         1,
       ),
@@ -894,8 +1018,27 @@ function draw() {
   const landed = inMotion() && ts >= anim[id].end;
   if (!inMotion() || ts >= anim[id].at) dice.hidden = true;
   for (const a of anim) if (a?.route?.length && ts >= a.end) a.route = [];
-  if (landed || transfers.length || anim.some((a) => a?.route?.length))
+  for (const [k, e] of changes) if (ts - e.at >= 1240) changes.delete(k);
+  for (const [k, e] of expressions)
+    if (ts - e.at >= 1150) expressions.delete(k);
+  if (
+    landed ||
+    transfers.length ||
+    changes.size ||
+    expressions.size ||
+    anim.some((a) => a?.route?.length)
+  )
     frame = requestAnimationFrame(draw);
+  else if (
+    !overview &&
+    !reducedMotion.matches &&
+    !document.hidden &&
+    !document.querySelector("#dialog").open
+  )
+    idleTimer = setTimeout(() => {
+      frame = requestAnimationFrame(() => draw(true));
+    }, 135);
+
   if (landed) map.dispatchEvent(new Event("arrived"));
 }
 let savedCamera = null;
@@ -909,7 +1052,7 @@ export function updateMap(newGame, me, reset) {
     focusId = id;
     overview = false;
     anim = [];
-    zoom = 0.82;
+    zoom = 1.03;
   }
   for (const p of g.players) {
     if (!p.route.length || reset) {
@@ -930,7 +1073,7 @@ export function updateMap(newGame, me, reset) {
       const local = p.id === id && anim[p.id]?.round !== g.round;
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
       const at = performance.now() + (local ? (reduced ? 330 : spinTime) : 0);
-      const step = reduced ? 30 : Math.min(130, 940 / p.roll);
+      const step = reduced ? 30 : Math.min(197, 1250 / p.roll);
       if (local) showDice(p);
       anim[p.id] = {
         at,
@@ -953,6 +1096,7 @@ export function updateMap(newGame, me, reset) {
     ({ focusId, center, overview, zoom } = savedCamera);
     savedCamera = null;
   }
+  captureLots(reset);
   collectPayments(reset);
   if (lastRound !== g.round || inMotion() || reset) {
     hover = -1;
@@ -964,10 +1108,15 @@ export function updateMap(newGame, me, reset) {
 export function camera(cmd, n) {
   if (g.sale) return;
   if (cmd === "labels") {
-    labels = !labels;
+    // Standard → scenery → ownership → standard.
+    infoMode = (infoMode + 1) % 3;
     const button = document.querySelector("#labels");
-    button.setAttribute("aria-pressed", String(labels));
-    button.querySelector("b").textContent = labels ? "地块信息" : "精简地图";
+    button.setAttribute("aria-pressed", String(infoMode !== 1));
+    button.querySelector("b").textContent = [
+      "地块信息",
+      "精简地图",
+      "资产地图",
+    ][infoMode];
   }
   if (cmd === "radar") {
     mini.hidden = !mini.hidden;
@@ -1101,4 +1250,13 @@ mini.onclick = (e) => {
   };
   draw();
 };
+document.querySelector("#dialog").addEventListener("close", () => draw());
+reducedMotion.addEventListener("change", () => draw());
+document.addEventListener("visibilitychange", draw);
 new ResizeObserver(draw).observe(map);
+
+document.querySelector("#dialog").addEventListener("close", () => draw());
+reducedMotion.addEventListener("change", () => draw());
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) draw();
+});

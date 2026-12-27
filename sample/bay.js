@@ -1,16 +1,5 @@
 import { points } from "./street.js";
-// x,y,w,h in coast.png. Rows are intentionally trimmed independently.
-export const cuts = [
-  [16, 45, 381, 363],
-  [441, 3, 366, 405],
-  [831, 42, 421, 359],
-  [39, 425, 344, 413],
-  [434, 412, 387, 423],
-  [866, 420, 370, 410],
-  [1, 887, 415, 350],
-  [431, 838, 389, 413],
-  [865, 847, 372, 404],
-];
+import { cuts } from "../public/atlas.js";
 const TAU = 2 * Math.PI,
   navy = "#15324c",
   chalk = "#fff9df";

@@ -55,7 +55,7 @@ export const btn = (text, cmd, cls = "", off = false) =>
   ">" +
   text +
   "</button>";
-const pet = (i) => '<canvas data-art="pet' + i + '"></canvas>';
+const avatar = (i) => '<canvas data-art="hero' + i + '"></canvas>';
 
 const fold = (id, title) =>
   `<button class="fold" data-cmd="fold:${id}" aria-label="展开或收起${title}" aria-expanded="${!$("#" + id).classList.contains("folded")}">${icon("down")}</button>`;
@@ -84,7 +84,7 @@ export function portfolio(g, q) {
     ...g.firms.map((f) => [f, f.id]),
     ...g.stocks.map((f, i) => [f, "s" + i]),
   ].filter(([, k]) => q.hold[k]);
-  return `<div class="profile" style="--color:${colors[q.id]}">${pet(q.id)}<b>${esc(q.name)}</b>净资产 <strong>${money(worth(g, q))}</strong></div>
+  return `<div class="profile" style="--color:${colors[q.role]}">${avatar(q.role)}<b>${esc(q.name)}</b>净资产 <strong>${money(worth(g, q))}</strong></div>
  ${breakdown(g, q)}
  ${q.loan ? "<p>第 " + q.loan.due + " 天还款 " + money(q.loan.amount) + "</p>" : ""}
  <details open><summary>地产 · ${lots.length} 块</summary>${lots.map((t) => btn(t.name + " · " + (t.lv ? t.lv + " 级" : "地皮"), "tile:" + t.parcel, "asset")).join("") || "<p>暂无地产</p>"}</details>
@@ -117,8 +117,8 @@ export function dashboard(g, p, code, seats) {
   html(
     "#wallet",
     `
- <div class="profile" style="--color:${colors[p.id]}">
- ${pet(p.id)}
+ <div class="profile" style="--color:${colors[p.role]}">
+ ${avatar(p.role)}
  <button class="summary" data-summary="${p.id}" data-cmd="portfolio:${p.id}">
  <small>我的净资产 ${icon("info")}</small><strong>${money(worth(g, p))}</strong></button>
  ${fold("wallet", "资产")}
@@ -146,8 +146,8 @@ export function dashboard(g, p, code, seats) {
                       ? "传送"
                       : q.roll + " 点"
                   : "";
-          return `<div class="rank ${q === p ? "self" : ""}" style="--color:${colors[q.id]};--score:${Math.max(0, score / lead) * 100}%">
- <button class="follow" data-summary="${q.id}" data-cmd="focus:${q.id}" aria-label="定位${esc(q.name)}"><em>${i === 0 ? icon("crown") : i + 1}</em>${pet(q.id)}<span>${esc(q.name)}${q === p ? " <small>我</small>" : ""}</span></button>
+          return `<div class="rank ${q === p ? "self" : ""}" style="--color:${colors[q.role]};--score:${Math.max(0, score / lead) * 100}%">
+ <button class="follow" data-summary="${q.id}" data-cmd="focus:${q.id}" aria-label="定位${esc(q.name)}"><em>${i === 0 ? icon("crown") : i + 1}</em>${avatar(q.role)}<span>${esc(q.name)}${q === p ? " <small>我</small>" : ""}</span></button>
  <small>${state}</small><button class="net" data-summary="${q.id}" data-cmd="portfolio:${q.id}" aria-label="${esc(q.name)}的资产明细">${fmt(score)}</button></div>`;
         })
         .join("") +

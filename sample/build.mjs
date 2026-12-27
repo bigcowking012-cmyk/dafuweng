@@ -17,7 +17,7 @@ const js = execFileSync(
 );
 const inline =
   'window.coastImage="' +
-  data("sample/coast.png", "image/png") +
+  data("public/coast.png", "image/png") +
   '";window.clips=' +
   JSON.stringify(clips) +
   ";" +

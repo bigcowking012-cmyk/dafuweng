@@ -1,3 +1,4 @@
+import { roles } from "./roles.js";
 import { play } from "./sound.js";
 import { eligible, minimum, sources } from "./auction.js";
 import { cards, deck, movement, discount } from "./deck.js";
@@ -101,6 +102,11 @@ function toast(text) {
 let lastPolicy = "",
   lastVisit = "",
   roomLimit = defaultDays;
+let soloRole = 0;
+try {
+  const saved = Number(localStorage.getItem("seaside-role"));
+  if (Number.isInteger(saved) && roles[saved]) soloRole = saved;
+} catch {}
 function solo(limit = defaultDays) {
   lastVisit = "";
   offset = 0;
@@ -113,7 +119,15 @@ function solo(limit = defaultDays) {
   resetMap = true;
   seenNotice = seenResult = 0;
   seenCall = "";
-  g = game(["小橘", "阿团", "可可", "桃桃"], limit);
+  const lineup = [
+    soloRole,
+    ...[2, 3, 1, 4, 5, 0].filter((i) => i !== soloRole),
+  ].slice(0, 4);
+  g = game(
+    lineup.map((i) => roles[i].name),
+    limit,
+    lineup,
+  );
   close();
   render();
 }
@@ -226,8 +240,9 @@ function join(id, key) {
     }
     if (m.error) {
       pendingTurn = "";
-      if (code && g) controls(player(), g.board[parcel(player().pos)]);
-      if (code && g) offer();
+      if (code && g && popup !== "lobby")
+        controls(player(), g.board[parcel(player().pos)]);
+      if (code && g && popup !== "lobby") offer();
       if (!code || key) {
         ws = null;
         socket.close();
@@ -293,7 +308,7 @@ function leave() {
   clearTimeout(reconnect);
   const old = ws;
   ws = null;
-  old?.close();
+  old?.close(4000);
   history.replaceState(null, "", location.pathname);
   solo();
 }
@@ -399,7 +414,7 @@ function offer() {
     building && !initial
       ? t.big
         ? String(t.kind + 2)
-        : "home" + (t.lv + 1)
+        : "villa" + t.d + (t.lv + 1)
       : "lot";
   html(
     "#offer",
@@ -838,7 +853,10 @@ receipt.oncancel = (e) => {
 function render() {
   let p = player(),
     t = g.board[parcel(p.pos)];
-  html("#mode", code ? "房间 " + code : "单人试玩");
+  html("#mode", code ? "房间 " + code : "单人 · 选角色");
+  $("#mode").disabled =
+    !!code || !!p.roll || g.round !== 1 || g.over || !!g.sale;
+  if (!code && $("#mode").disabled) html("#mode", "单人试玩");
   html("#friends", icon("friends") + (code ? "房间信息" : "好友联机"));
   updateMap(g, me, resetMap);
   resetMap = false;
@@ -1305,6 +1323,40 @@ function buildingPanel(p, free) {
     free,
   );
 }
+function picker(current, inRoom) {
+  const r = roles[current];
+  return (
+    '<div class="wardrobe"><div class="star" style="--tone:' +
+    r.color +
+    '"><canvas data-art="actor' +
+    current +
+    '"></canvas><b>' +
+    r.name +
+    "</b><small>" +
+    r.job +
+    '</small></div><div class="roleGrid">' +
+    roles
+      .map((role, i) => {
+        const taken = inRoom && seats.some((q, j) => j !== me && q.role === i);
+        return btn(
+          '<canvas data-art="hero' +
+            i +
+            '"></canvas>' +
+            role.name +
+            "<small>" +
+            (taken ? "已选用" : i === current ? "已选择" : "") +
+            "</small>",
+          "role:" + i,
+          i === current ? "picked" : "",
+          taken,
+        );
+      })
+      .join("") +
+    '</div></div><p class="quote">「' +
+    r.line +
+    "」</p>"
+  );
+}
 function refresh() {
   let p = player(),
     off = p?.ready || g.over || (code && grace);
@@ -1429,7 +1481,10 @@ function refresh() {
   if (popup === "help")
     panel(
       "玩法指南",
-      "<h3>每天一回合 · 按净资产排名</h3><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换地块信息。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
+      (!code && g.round === 1 && !p.roll
+        ? btn("选择角色", "mode", "full")
+        : "") +
+        "<h3>每天一回合 · 按净资产排名</h3><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角在地块信息、精简地图与资产地图间切换。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
         joinSeconds +
         " 秒内有对手报名则暗标 " +
         bidSeconds +
@@ -1493,6 +1548,11 @@ function refresh() {
       "单人离线版",
       "<p>好友联机需要运行 Node.js 房间服务。当前离线文件可以直接和三位电脑对手完成一局。</p>",
     );
+  if (popup === "characters")
+    panel(
+      "选择你的角色",
+      picker(soloRole, false) + btn("进入棋盘", "close", "gold full"),
+    );
   if (popup === "friends")
     panel(
       "好友联机",
@@ -1528,11 +1588,14 @@ function refresh() {
         "　" +
         seats.length +
         " / 6 人</p>" +
+        (popup === "lobby" ? picker(seats[me].role, true) : "") +
         seats
           .map(
             (s, i) =>
               "<p>" +
               esc(s.name) +
+              " · " +
+              roles[s.role].name +
               "　" +
               (s.online
                 ? i === host
@@ -1554,7 +1617,8 @@ function refresh() {
                 "开始游戏",
                 "start",
                 "ok full",
-                seats.length < 2 || seats.some((s, i) => i !== me && !s.ready),
+                seats.length < 2 ||
+                  seats.some((s, i) => !s.online || (i !== me && !s.ready)),
               )
             : btn(seats[me].ready ? "取消准备" : "准备", "prepare", "ok full")
           : "") +
@@ -1573,6 +1637,32 @@ function click(e) {
     n = Number(arg);
   hidePeek();
   if (cmd === "busy" || el.disabled) return;
+  if (cmd === "mode") {
+    open("characters");
+    return;
+  }
+  if (cmd === "role") {
+    if (code) {
+      if (popup === "lobby") action("role", n);
+      return;
+    }
+    if (g.round === 1 && !player().roll && roles[n]) {
+      const old = player().role,
+        other = g.players.find((q) => q.role === n);
+      if (other) {
+        other.role = old;
+        other.name = roles[old].name;
+      }
+      player().role = soloRole = n;
+      player().name = roles[n].name;
+      try {
+        localStorage.setItem("seaside-role", String(n));
+      } catch {}
+      render();
+      refresh();
+    }
+    return;
+  }
   if (cmd === "complete") {
     action("complete", n, player().project);
     return;

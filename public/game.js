@@ -73,10 +73,11 @@ export function balances(g, p) {
 }
 export const worth = (g, p) =>
   Object.values(balances(g, p)).reduce((sum, n) => sum + n, 0);
-export function game(names, limit = defaultDays) {
+export function game(names, limit = defaultDays, roles = []) {
   const players = names.map((name, id) => ({
     id,
     name,
+    role: roles[id] ?? id,
     pos: 0,
     from: null,
     direction: null,

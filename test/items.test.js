@@ -114,7 +114,10 @@ test("passing fate, two independent visitors, shared box, eligibility with no as
   assert(p.reward && !q.reward);
   assert.notEqual(p.fate.key, q.fate.key);
 });
-test("mine claims go into savings, shield and sweeper continue, roadblocks stop and land", () => {
+test("mine claims go into savings, shield and sweeper continue, roadblocks stop and land", (t) => {
+  // The sweeper uses a real die. Avoid landing on the park and collecting
+  // an unrelated cash reward on top of the insurance payment.
+  t.mock.method(Math, "random", () => 0.2);
   for (const mode of ["mine", "shield", "sweeper", "roadblock"]) {
     const { g, p, q } = setup();
     const trap = mode === "roadblock" ? mode : "mine";

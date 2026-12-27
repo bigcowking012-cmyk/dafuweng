@@ -1,3 +1,6 @@
+import { roles } from "./roles.js";
+import { portrait, cast } from "./actors.js";
+import { building, scenery } from "./atlas.js";
 // Original low-resolution illustrations. Draw at native resolution, then enlarge with nearest neighbour.
 let ctx, seed;
 const ink = "#293d53",
@@ -7,14 +10,7 @@ const ink = "#293d53",
   gold = "#ffbb36",
   brown = "#883f38",
   blue = "#3984bb";
-export const colors = [
-  "#ff754a",
-  "#3899ec",
-  "#22b88c",
-  "#ab79e4",
-  "#ee709c",
-  "#e5a920",
-];
+export const colors = roles.map((r) => r.color);
 function use(c, w, h) {
   c.width = w;
   c.height = h;
@@ -78,34 +74,6 @@ function block(x, y, w, h, c, shade, window) {
   for (let i = 3; i < h - 3; i += 5)
     for (let j = 2; j < w - 6; j += 4)
       rect(x + j, y - h + i, 2, 3, rng(5) ? window : "#ffedac");
-}
-function gull(x, y) {
-  for (const s of [-1, 1]) {
-    line(x, y, x + 3 * s, y - 3, ink);
-    line(x + 3 * s, y - 3, x + 6 * s, y - 3, ink);
-  }
-}
-function boat(x, y, k) {
-  line(x, y - 28 * k, x, y, ink, k);
-  for (let i = 0; i < 21 * k; i++) {
-    rect(
-      x + 2 * k,
-      y - 24 * k + i,
-      1 + Math.floor(i * 0.55),
-      1,
-      i > 15 * k ? red : white,
-    );
-    rect(
-      x - 2 * k - Math.floor(i * 0.43),
-      y - 24 * k + i,
-      1 + Math.floor(i * 0.43),
-      1,
-      light,
-    );
-  }
-  for (let j = 0; j < 5 * k; j++)
-    rect(x - 15 * k + j, y + j, 33 * k - 2 * j, 1, j < 2 * k ? white : ink);
-  rect(x - 10 * k, y + 6 * k, 22 * k, k, "#1e88a4");
 }
 function sea(c) {
   use(c, 700, 450);
@@ -281,7 +249,16 @@ function animal(i) {
 }
 export function draw(c) {
   const a = c.dataset.art;
-  if (a === "lot" || a.startsWith("home")) {
+  if (a.startsWith("hero")) {
+    use(c, 100, 100);
+    portrait(ctx, +a.slice(4), 0, 0, 100);
+  } else if (a.startsWith("actor")) {
+    use(c, 256, 288);
+    ctx.drawImage(cast[+a.slice(5)]("down", "happy"), 0, 0);
+  } else if (a.startsWith("villa")) {
+    use(c, 144, 144);
+    building(ctx, +a[5], +a[6], 72, 140, 140, 136);
+  } else if (a === "lot" || a.startsWith("home")) {
     const panel = sprite(a);
     use(c, panel.width, panel.height);
     ctx.drawImage(panel, 0, 0);
@@ -303,17 +280,6 @@ export function paint() {
   document.querySelectorAll("[data-art]").forEach(draw);
 }
 // Static city artwork, drawn once and cached under the interactive board.
-function palm(x, y) {
-  line(x, y, x + 4, y - 19, "#744938", 3);
-  line(x, y, x + 4, y - 19, "#ed9e59");
-  for (let i = -2; i <= 2; i++) {
-    let fx = x + 4 + 7 * i,
-      fy = y - 31 + Math.abs(i) * 6;
-    line(x + 4, y - 19, fx, fy - 4, "#197861", 4);
-    line(fx, fy - 4, fx + i, fy + 2, "#197861", 3);
-    line(x + 4, y - 20, fx, fy - 5, "#60c943", 3);
-  }
-}
 function home(x, y, hue) {
   rect(x - 12, y - 15, 26, 16, ink);
   rect(x - 11, y - 14, 23, 14, white);
@@ -357,8 +323,8 @@ function promenade(x, y, hue) {
   circle(x, y, 45, "#8fc563", 13);
   circle(x, y - 1, 41, "#f3c679", 12);
   circle(x, y - 2, 38, "#ffe7a1", 10);
-  palm(x - 34, y);
-  tree(x + 33, y + 1);
+  scenery(ctx, 5, x - 34, y, 35);
+  scenery(ctx, 6, x + 33, y + 1, 28);
   for (const [dx, dy] of [
     [-17, 1],
     [12, -5],
@@ -385,28 +351,32 @@ function promenade(x, y, hue) {
     rect(a - 6, b + 2, 2, 4, hue);
   }
 }
-// Pixel coastline plus independent neighbourhoods around the central bay.
+// Cached coastline plus independent neighbourhoods around the central bay.
 export function islands(c, world, roads, tiles) {
   const scale = 40,
     pad = 6;
   use(c, (world.width + 2 * pad) * scale, (world.height + 2 * pad) * scale);
+  ctx.imageSmoothingQuality = "high";
   // Shallow bands and glints are cached with the coastline, never redrawn per pawn.
-  for (let y = 0; y < c.height; y += 4) {
-    for (let x = 0; x < c.width; x += 4) {
-      const wave =
-        Math.sin((x + y) / 130) + Math.cos(y / 54) + Math.sin(x / 96 - y / 128);
-      rect(
-        x,
-        y,
-        4,
-        4,
-        ["#1da0c4", "#1da9ca", "#23b2cc", "#27bace", "#33c6d1", "#47cfd1"][
-          Math.min(5, Math.floor(3 + wave))
-        ],
-      );
-    }
+  const water = ctx.createLinearGradient(0, 0, 0, c.height);
+  for (const [t, col] of [
+    [0, "#239eca"],
+    [0.32, "#45ced1"],
+    [0.6, "#219dcc"],
+    [1, "#55dcd3"],
+  ])
+    water.addColorStop(t, col);
+  rect(0, 0, c.width, c.height, water);
+  for (let j = 0; j < 32; j++) {
+    const y = j * 52;
+    ctx.beginPath();
+    for (let x = 0; x < c.width + 6; x += 6)
+      ctx.lineTo(x, y + 19 * Math.sin(x / 94 + j) + 7 * Math.sin(x / 31));
+    ctx.lineWidth = 16 + (j % 4) * 8;
+    ctx.strokeStyle = j % 2 ? "#137cba18" : "#90ffeb1f";
+    ctx.stroke();
   }
-  for (let i = 0; i < 12000; i++) {
+  for (let i = 0; i < 5100; i++) {
     const x = rng(c.width),
       y = rng(c.height);
     rect(x, y, 2 + rng(10), 1, i % 3 ? "#86e4e2" : "#1aa3c2");
@@ -508,9 +478,8 @@ export function islands(c, world, roads, tiles) {
         rect(x, y, 3, 2, [white, "#81c75d", "#ffaf51", "#88cf60"][i % 4]);
     }
     if (kind === "palm") {
-      palm(-16, 1);
-      palm(2, 8);
-      tree(22, 4);
+      scenery(ctx, 5, -11, 7, 47);
+      scenery(ctx, 6, 17, 11, 32);
       ctx.restore();
       return;
     }
@@ -528,25 +497,19 @@ export function islands(c, world, roads, tiles) {
             Math.round(ry * 0.13 * Math.sin((x + cy * 21) / 50)) +
             (r ? 57 : -8) +
             rng(6);
-        if (kind === "city" || kind === "tech") {
-          const h = 22 + rng(r ? 20 : 49),
-            t =
-              kind === "tech"
-                ? ["#91ded6", white, "#a7ccf4"]
-                : [light, "#ffb597", white];
-          block(x - 13, y, 27, h, t[rng(3)], "#967365", "#4184a5");
-          rect(x - 14, y - h - 3, 29, 5, [red, blue, "#31999a"][rng(3)]);
-          if (h > 46) flag(x, y - h - 15, 13);
-        } else if (kind === "old" || i % 3 !== 0)
-          home(x, y, [red, blue, "#ed9045"][rng(3)]);
-        else palm(x, y);
+        const d = ["city", "coast", "old", "tech"].indexOf(kind);
+        if ((i + r) % 3 === 0) scenery(ctx, d === 1 ? 5 : 6, x, y, 32);
+        else building(ctx, d, 1 + rng(r ? 2 : 4), x, y, 34, 48, i % 2 === 0);
       }
     }
-    for (let i = 0; i < rx / 7; i++) {
-      const x = rng(Math.floor(rx * 1.54)) - rx * 0.77;
-      const y = (i % 2 ? 22 : 68) + rng(9);
-      if (kind === "coast" && i % 3 === 0) palm(x, y);
-      else tree(x, y, i % 3 === 0 ? 2 : 1);
+    for (let i = -3; i <= 3; i++) {
+      scenery(
+        ctx,
+        kind === "coast" ? 5 : 6,
+        i * 32,
+        (i % 2 === 0 ? 26 : 80) + rng(8),
+        20 + rng(6),
+      );
     }
     if (rx > 160) {
       promenade(0, -ry * 0.61, kind === "old" || kind === "coast" ? red : blue);
@@ -555,8 +518,7 @@ export function islands(c, world, roads, tiles) {
           const x = dir * (57 + j * 13),
             y = -ry * 0.55 + 3 * j + rng(9);
           circle(x, y, 8, "#7ab654", 3);
-          if (j === 2) palm(x, y);
-          else tree(x, y, j === 1 ? 2 : 1);
+          if (j % 2 === 0) scenery(ctx, j === 2 ? 5 : 6, x, y, 28);
         }
       }
     }
@@ -565,7 +527,7 @@ export function islands(c, world, roads, tiles) {
       ctx.save();
       ctx.translate(-rx * 0.48, 54);
       ctx.scale(1.65, 1.65);
-      tower(0, 0);
+      scenery(ctx, 7, 0, 0, 39);
       ctx.restore();
     }
     for (let i = 0; i < 10; i++) {
@@ -592,26 +554,20 @@ export function islands(c, world, roads, tiles) {
     [18, 29.4],
   ])
     island(x, y, 1.34, 0.81, "palm");
-  for (const [x, y] of [
-    [6.6, 5.9],
-    [13.6, 11.85],
-    [18, 14],
-    [24, 16],
-    [7, 23.7],
-    [28.9, 23.5],
-    [3.6, 19.3],
-    [28.8, 5.8],
-    [11, 30.3],
-    [1, 4],
-    [24, -1],
-    [33, 24],
-    [-2, 13],
-    [38, 17],
-    [11.6, -1.3],
-    [23, 30.5],
-  ]) {
-    boat(x * scale, y * scale, 1 + rng(2));
-    gull(x * scale + 31, y * scale - 50);
+  function lamp(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    circle(1, 1, 6, "#24625188", 2);
+    rect(-2, -22, 4, 23, ink);
+    rect(0, -19, 1, 18, "#86adb1");
+    rect(-4, -3, 8, 4, ink);
+    rect(-6, -27, 12, 10, ink);
+    rect(-4, -26, 8, 7, "#ffbc49");
+    rect(-3, -25, 5, 5, "#ffffcf");
+    rect(-7, -29, 14, 3, ink);
+    rect(-4, -31, 8, 2, ink);
+    circle(0, -32, 2, gold);
+    ctx.restore();
   }
   for (const [j, t] of ring.entries()) {
     const prev = ring[(j + ring.length - 1) % ring.length],
@@ -621,9 +577,37 @@ export function islands(c, world, roads, tiles) {
     const side = j % 2 ? 1 : -1;
     const x = t.x * scale + side * Math.sin(a) * 34,
       y = t.y * scale - side * Math.cos(a) * 34 + 6;
-    if (j % 7 === 1) palm(x - 3, y);
-    else tree(x, y);
+    if (
+      tiles.some(
+        (a) =>
+          a.plot &&
+          Math.abs(a.plot.x * scale - x) < 26 &&
+          Math.abs(a.plot.y * scale - y + 12) < 24,
+      )
+    )
+      continue;
+    if (j % 3 === 0) lamp(x, y);
+    else scenery(ctx, t.d === 1 ? 5 : 6, x, y, 25);
   }
+  // Blend open water into the margins of wide overview displays.
+  ctx.save();
+  ctx.resetTransform();
+  ctx.globalCompositeOperation = "destination-in";
+  for (const [x, y] of [
+    [c.width, 0],
+    [0, c.height],
+  ]) {
+    const fade = ctx.createLinearGradient(0, 0, x, y);
+    for (const [t, color] of [
+      [0, "transparent"],
+      [0.07, ink],
+      [0.93, ink],
+      [1, "transparent"],
+    ])
+      fade.addColorStop(t, color);
+    rect(0, 0, c.width, c.height, fade);
+  }
+  ctx.restore();
   return pad;
 }
 export function sprite(key) {

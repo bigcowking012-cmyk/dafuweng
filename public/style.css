@@ -1743,3 +1743,80 @@ dialog .companies {
     padding: 3px 5px;
   }
 }
+/* Shared cast on the board, in the lobby and in the financial panels. */
+#mode {
+  box-shadow: none;
+  min-height: 0;
+  white-space: nowrap;
+}
+#mode:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#mode:enabled {
+  color: #ffe279;
+  border-color: #cfac58;
+}
+canvas[data-art^="hero"],
+canvas[data-art^="actor"],
+canvas[data-art^="villa"],
+#city {
+  image-rendering: auto;
+}
+.wardrobe {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  gap: 12px;
+}
+.star {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  background: linear-gradient(0deg, #fff4cc, var(--tone));
+  border: 2px solid #173956;
+  border-radius: 17px;
+  padding: 5px;
+}
+.star canvas {
+  width: 100%;
+  max-width: 142px;
+}
+.star small {
+  font-size: 12px;
+  text-align: center;
+}
+.roleGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.roleGrid button {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+  padding: 4px;
+  gap: 2px;
+}
+.roleGrid button.picked {
+  background: #ffdc76;
+}
+.roleGrid small {
+  font-size: 11px;
+  min-height: 15px;
+}
+.roleGrid canvas {
+  width: 47px;
+  height: 47px;
+}
+.quote {
+  color: #14565a;
+  text-align: center;
+}
+#dialog[data-page="lobby"] p {
+  margin: 6px 0;
+}
+#dialog[data-page="lobby"] .star canvas {
+  width: 90%;
+}

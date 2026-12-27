@@ -1,3 +1,4 @@
+import { freeRole, roles } from "./public/roles.js";
 import { parcel } from "./public/city.js";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
@@ -14,6 +15,7 @@ import {
 } from "./public/game.js";
 
 const types = {
+  png: "image/png",
   mp3: "audio/mpeg",
   js: "text/javascript",
   css: "text/css",
@@ -26,6 +28,12 @@ const server = http.createServer(async (req, res) => {
     ![
       "index.html",
       "app.js",
+      "actors.js",
+      "roles.js",
+      "atlas.js",
+      "neighborhood.js",
+      "coast.png",
+      "districts.png",
       "auction.js",
       "sound.js",
       "bay.mp3",
@@ -72,6 +80,7 @@ function send(ws, obj) {
 function sync(r) {
   const seats = r.people.map((p) => ({
     name: p.name,
+    role: p.role,
     online: !!p.ws,
     ready: p.ready,
   }));
@@ -158,16 +167,24 @@ function progress(r, force = false) {
   } else schedule(r);
   sync(r);
 }
-function detach(ws) {
+function releaseSeat(r, p) {
+  if (p.ws || r.g) return;
+  const host = r.people[r.host];
+  r.people = r.people.filter((q) => q !== p);
+  r.host = r.people.indexOf(host);
+  if (r.host < 0) r.host = r.people.findIndex((q) => q.ws);
+  sync(r);
+}
+function detach(ws, explicit) {
   const r = ws.room,
     p = ws.player;
   if (!r || p?.ws !== ws) return;
   p.ws = null;
   ws.room = null;
   if (!r.g) {
-    const host = r.people[r.host];
-    r.people = r.people.filter((x) => x !== p);
-    r.host = r.people.indexOf(host);
+    // Reload keeps the same lobby credential, character and ready state.
+    if (explicit) releaseSeat(r, p);
+    else p.release = setTimeout(() => releaseSeat(r, p), 10000);
   }
   if (!r.people[r.host]?.ws) r.host = r.people.findIndex((x) => x.ws);
   if (r.host === -1) {
@@ -186,7 +203,7 @@ wss.on("connection", (ws, req) => {
   )
     return ws.close();
   ws.on("error", () => ws.terminate());
-  ws.on("close", () => detach(ws));
+  ws.on("close", (code) => detach(ws, code === 4000));
   ws.on("message", (raw) => {
     let a;
     try {
@@ -227,9 +244,15 @@ wss.on("connection", (ws, req) => {
         if (r.g) return err("游戏已经开始");
         if (r.people.length >= 6) return err("房间已满");
         if (r.people.some((x) => x.name === name)) return err("昵称已使用");
-        p = { name, key: crypto.randomUUID(), ready: false };
+        p = {
+          name,
+          role: freeRole(r.people, a.role),
+          key: crypto.randomUUID(),
+          ready: false,
+        };
         r.people.push(p);
       }
+      clearTimeout(p.release);
       if (p.ws) p.ws.close(4001);
       ws.room = r;
       ws.player = p;
@@ -244,6 +267,15 @@ wss.on("connection", (ws, req) => {
     if (p.ws !== ws) return;
     const host = r.people[r.host] === p;
     if (!r.g) {
+      if (a.op === "role") {
+        if (
+          !Number.isInteger(a.n) ||
+          !roles[a.n] ||
+          r.people.some((q) => q !== p && q.role === a.n)
+        )
+          return err("该角色已被选用");
+        p.role = a.n;
+      }
       if (a.op === "prepare") p.ready = !p.ready;
       if (
         host &&
@@ -254,6 +286,7 @@ wss.on("connection", (ws, req) => {
         r.g = game(
           r.people.map((x) => x.name),
           r.limit,
+          r.people.map((x) => x.role),
         );
         startRound(r);
       }
