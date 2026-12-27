@@ -80,7 +80,7 @@ test("same-street earnings sum to money received, including half price and free 
   const houses = g.board.filter((a) => a.street === t.street);
   for (const a of houses) Object.assign(a, { owner: 0, lv: 3, price: 1240 });
   p.pos = t.parcel;
-  const before = owner.cash,
+  const before = owner.bank,
     total = rent(t, g);
   land(g, p);
   assert.equal(t.history.income, fee(t));
@@ -93,10 +93,10 @@ test("same-street earnings sum to money received, including half price and free 
   give(p, cards.free_pass);
   land(g, p);
   resolveRent(g, p, true);
-  assert.equal(owner.cash - before, total + discount(total));
+  assert.equal(owner.bank - before, total + discount(total));
   assert.equal(
     houses.reduce((v, a) => v + a.history.income, 0),
-    owner.cash - before,
+    owner.bank - before,
   );
   assert(houses.every((a) => a.history.receipts === 2 && a.history.last === 1));
 });

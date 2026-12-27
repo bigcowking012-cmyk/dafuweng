@@ -15,6 +15,7 @@ const music = tracks.bay;
 music.loop = true;
 let unlocked = false;
 function apply() {
+  cueVolume();
   for (const [id, clip] of Object.entries(tracks)) {
     clip.volume = Math.max(
       0,
@@ -47,6 +48,7 @@ function save() {
   apply();
 }
 function unlock(e) {
+  enableCues();
   if (unlocked || e.target.closest("#audioButton")) return;
   unlocked = true;
   apply();
@@ -70,7 +72,7 @@ controls.addEventListener("click", (e) => {
     save();
   }
 });
-apply();
+
 export function play(key) {
   if (
     !unlocked ||
@@ -84,3 +86,59 @@ export function play(key) {
   clip.currentTime = 0;
   clip.play().catch(() => {});
 }
+
+// Two local UI transients. Keep the short tap clear of the daybreak swell.
+let context,
+  level,
+  nextStart = 0;
+function enableCues() {
+  if (!window.AudioContext) return;
+  try {
+    if (!context) {
+      context = new AudioContext();
+      level = context.createGain();
+      level.connect(context.destination);
+      cueVolume();
+    }
+    if (context.state === "suspended") context.resume().catch(() => {});
+  } catch {
+    /* Audio is optional on restricted desktops. */
+  }
+}
+function cueVolume() {
+  if (level)
+    level.gain.value =
+      settings.mute || document.hidden ? 0 : settings.effects / 100;
+}
+export function turnSound(type) {
+  if (!context || !level?.gain.value || !unlocked) return;
+  const tap = type === "end";
+  const start = Math.max(context.currentTime, nextStart);
+  const duration = tap ? 0.115 : 0.32;
+  nextStart = start + duration;
+  for (const [frequency, strength] of tap
+    ? [
+        [380, 0.066],
+        [819, 0.03],
+        [1254, 0.012],
+      ]
+    : [
+        [485, 0.048],
+        [970, 0.009],
+      ]) {
+    const osc = context.createOscillator(),
+      gain = context.createGain();
+    osc.frequency.setValueAtTime(frequency, start);
+    osc.frequency.exponentialRampToValueAtTime(
+      frequency * (tap ? 0.78 : 1.26),
+      start + duration * 0.75,
+    );
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(strength, start + (tap ? 0.006 : 0.045));
+    gain.gain.exponentialRampToValueAtTime(0.00005, start + duration);
+    osc.connect(gain).connect(level);
+    osc.start(start);
+    osc.stop(start + duration);
+  }
+}
+apply();

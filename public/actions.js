@@ -14,7 +14,7 @@ import {
   random,
 } from "./city.js";
 import { openBox, insureFree } from "./encounters.js";
-import { reserve } from "./economy.js";
+import { spendable } from "./economy.js";
 import { advance } from "./visits.js";
 
 export function targets(g, p, id) {
@@ -81,7 +81,7 @@ export function available(g, p, c) {
     return false;
   if (["mine", "roadblock"].includes(id))
     return Object.keys(g.traps).length < 4 && !g.traps[p.pos];
-  if (id === "emergency_withdrawal") return p.bank > reserve(g, p);
+  if (id === "emergency_withdrawal") return spendable(g, p) > 0;
   return targets(g, p, id)?.length !== 0;
 }
 export function useCard(g, p, n, k) {
@@ -141,7 +141,7 @@ export function useCard(g, p, n, k) {
       detail = "其他玩家明天走 1 步";
       break;
     case "emergency_withdrawal":
-      if (!Number.isSafeInteger(k) || k < 1 || k > p.bank - reserve(g, p))
+      if (!Number.isSafeInteger(k) || k < 1 || k > spendable(g, p))
         return false;
       post(g, p, k, -k, "应急取款", "转账");
       detail = "提取 " + k;

@@ -1,4 +1,14 @@
-import { post, receipt, proceeds, account } from "./ledger.js";
+import {
+  post,
+  receipt,
+  proceeds,
+  account,
+  stocksOnly,
+  reserve,
+  spendable,
+  buyCuts,
+  trimBuys,
+} from "./ledger.js";
 import {
   capacity,
   clamp,
@@ -83,50 +93,44 @@ export const stocks = () =>
     risk: i ? 8 : 4,
     news: "挂牌上市",
   }));
-const stocksOnly = (g) => g.stocks.map((f, i) => ["s" + i, f]);
+
+export { reserve, spendable };
 export const assets = (g) => [
   ...g.firms.map((f) => [f.id, f]),
   ...stocksOnly(g),
 ];
 export const held = (g, k) =>
   g.players.reduce((sum, p) => sum + (p.hold[k] || 0), 0);
-export const reserve = (g, p) =>
-  stocksOnly(g).reduce(
-    (v, [k, f]) => v + Math.max(0, p.orders[k] || 0) * f.price,
-    0,
+// Positive transfer means deposit. A visit never borrows from the opposite account.
+export const needsCorrection = (p) =>
+  (p.cash < 0 && p.bank > 0) || (p.bank < 0 && p.cash > 0);
+export function bankNeed(g, p, lockedCash = 0) {
+  const deposit = p.bank < 0;
+  const gap = Math.max(0, deposit ? -p.bank : -p.cash);
+  const need = Math.min(
+    gap,
+    Math.max(0, deposit ? p.cash - lockedCash : p.bank),
   );
-// Keep unaffected orders. Release whole shares only until the minimum is available.
-export function bankNeed(g, p) {
-  const gap = Math.max(0, -p.cash),
-    need = Math.min(gap, p.bank),
-    available = p.bank - reserve(g, p);
-  let short = need - available;
-  const cuts = [];
-  const buys = stocksOnly(g)
-    .filter(([k]) => p.orders[k] > 0)
-    .sort(([a, f], [b, h]) => p.orders[b] * h.price - p.orders[a] * f.price);
-  for (const [k, f] of buys) {
-    if (short <= 0) break;
-    const n = Math.min(p.orders[k], Math.ceil(short / f.price));
-    cuts.push({ k, name: f.name, n });
-    short -= n * f.price;
-  }
-  return { gap, need, available, cuts };
+  const transfer = deposit ? need : -need;
+  return {
+    deposit,
+    gap,
+    need,
+    transfer,
+    available: spendable(g, p),
+    cuts: deposit ? [] : buyCuts(g, p, need),
+  };
 }
 export function releaseBuys(g, p) {
-  const { cuts } = bankNeed(g, p);
-  for (const { k, n, name } of cuts) {
-    p.orders[k] -= n;
-    p.notes.push("取款周转 · 撤销 " + name + " 买入 " + n + " 份");
-  }
-  return !!cuts.length;
+  return trimBuys(p, bankNeed(g, p).cuts, "取款周转");
 }
-export function coverDebt(g, p) {
-  if (p.cash >= 0 || !p.bank) return;
-  releaseBuys(g, p);
-  const amount = Math.min(-p.cash, p.bank);
-  post(g, p, amount, -amount, "银行自动补欠", "转账");
-  p.notes.push("自动取款补欠 " + amount);
+export function coverDebt(g, p, lockedCash = 0) {
+  const { transfer, cuts } = bankNeed(g, p, lockedCash);
+  if (!transfer) return;
+  trimBuys(p, cuts, "取款周转");
+  const label = transfer > 0 ? "自动存入补欠" : "自动取款补欠";
+  post(g, p, -transfer, transfer, label, "转账");
+  p.notes.push(label + " " + Math.abs(transfer));
 }
 export const factoryLimit = (passing) => (passing ? 2 : 4);
 export function factoryQuota(g, p) {
@@ -155,11 +159,9 @@ export function factoryError(g, p, { k, n, price, serial, round }) {
   if (Math.abs(n) > free) return "本次到访还可交易 " + free + " 份";
   if (n > left) return "可购份额已变化，当前仅余 " + left + " 份";
   if (-n > (p.hold[k] || 0)) return "当前可卖 " + (p.hold[k] || 0) + " 份";
-  if (n * f.price > p.bank - reserve(g, p))
+  if (n > 0 && n * f.price > spendable(g, p))
     return (
-      "可用存款不足，最多买入 " +
-      Math.floor((p.bank - reserve(g, p)) / f.price) +
-      " 份"
+      "可用存款不足，最多买入 " + Math.floor(spendable(g, p) / f.price) + " 份"
     );
   return "";
 }
@@ -191,7 +193,8 @@ function fill(g, p, k, f, want, n, notes) {
       (want < 0 ? " 卖出 " : " 买入 ") +
       Math.abs(n) +
       (want === n ? "" : "/" + want) +
-      " 份",
+      " 份" +
+      (value ? " · 存款 " + (value > 0 ? "+" : "") + value : ""),
   );
 }
 export function factoryTrade(g, p, a) {
@@ -217,7 +220,7 @@ export function order(g, p, k, n) {
   )
     return false;
   const delta = Math.max(0, n) - Math.max(0, p.orders[k] || 0);
-  if (reserve(g, p) + delta * pair[1].price > p.bank) return false;
+  if (reserve(g, p) + delta * pair[1].price > Math.max(0, p.bank)) return false;
   p.orders[k] = n;
   return true;
 }
@@ -395,7 +398,7 @@ export function economy(g, log, notes) {
             f.name +
               " · " +
               stages[f.stage] +
-              " · 周分红 +" +
+              " · 存款周分红 +" +
               div +
               " · 新价 " +
               next,

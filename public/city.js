@@ -1,4 +1,4 @@
-import { post } from "./ledger.js";
+import { post, operatingDebit } from "./ledger.js";
 import { discount, take, cards, drawCard, rarity, choose } from "./deck.js";
 export { powers } from "./deck.js";
 export const districts = [
@@ -512,8 +512,8 @@ function payOwner(g, p, t, amount, label, parts = [[t.parcel, amount]]) {
   }
   const owner = g.players[t.owner];
   post(g, p, -amount, 0, t.name + " · 支付" + label, "地产");
-  post(g, owner, amount, 0, t.name + " · 收到" + p.name + "的" + label, "地产");
-  owner.notes.push(t.name + " " + label + " +" + amount);
+  post(g, owner, 0, amount, t.name + " · 收到" + p.name + "的" + label, "地产");
+  owner.notes.push(t.name + " " + label + " · 存款 +" + amount);
   g.payments.push({
     id: ++g.paymentId,
     round: g.round,
@@ -576,7 +576,7 @@ function visit(g, p, t) {
   const coupon = !self && take(p, "consumption_coupon");
   const price = self ? 0 : coupon ? Math.floor(fee(t) / 2) : fee(t);
   if (price) payOwner(g, p, t, price, feeNames[k]);
-  post(g, owner, -cost, 0, t.name + " · 经营成本", "地产");
+  operatingDebit(g, owner, cost, t.name + " · 经营成本");
   let result = "",
     prize = 0;
   if (k === 0) {
@@ -596,20 +596,20 @@ function visit(g, p, t) {
     result = "施工委托 · 第 " + (g.round + wait) + " 天交付";
   } else if (k === 4) {
     prize = self ? 0 : random(7) * unit;
-    post(g, owner, -prize, 0, "游乐园派彩", "地产");
+    operatingDebit(g, owner, prize, "游乐园派彩");
     post(g, p, prize, 0, "游乐园奖金", "地产");
     result = self
       ? "业主游玩，净额 0"
-      : "奖金 +" + prize + " · 游客净额 " + (prize - price);
+      : "现金奖金 +" + prize + " · 游客净额 " + (prize - price);
   } else if (k === 5) {
     p.bonus += bonus;
     result = "下次普通骰 +" + bonus;
   }
   const ledger =
     cost || k === 4
-      ? " · 业主实收 " +
+      ? " · 业主存款实收 " +
         price +
-        (cost ? " · 运营成本 " + cost : " · 支付奖金 " + prize) +
+        (cost ? " · 存款扣运营成本 " + cost : " · 存款支付奖金 " + prize) +
         " · 净额 " +
         (price - prize - cost)
       : "";
@@ -620,7 +620,9 @@ function visit(g, p, t) {
     p,
     (coupon ? "消费券 · " : "") +
       businesses[k][0] +
-      (self ? " · 业主免服务费" : " −" + price) +
+      (self
+        ? " · 业主免服务费"
+        : " · 现金 −" + price + "，业主存款 +" + price) +
       " · " +
       result +
       ledger,
@@ -655,9 +657,11 @@ export function resolveRent(g, p, use) {
       g,
       p,
       (reduced ? "减租券 · " : "") +
-        "付给 " +
+        "过路费 · 现金 −" +
+        amount +
+        "，" +
         g.players[t.owner].name +
-        " " +
+        " 存款 +" +
         amount,
     );
   }

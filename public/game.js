@@ -24,6 +24,8 @@ import {
   factoryQuote,
   factoryTrade,
   bankNeed,
+  needsCorrection,
+  spendable,
   releaseBuys,
   coverDebt,
   assets,
@@ -184,7 +186,7 @@ function commitSale(g, i, a) {
     if (q === winner) {
       const back = Math.min(best, Math.max(1000, Math.floor(best / 2)));
       post(g, q, back, 0, t.name + " · 购地补贴", "地产");
-      record(g, q, "购地补贴 +" + back);
+      record(g, q, "购地补贴 · 现金 +" + back);
     } else {
       give(q, cards.buy_coupon);
       record(g, q, "落标退回购地补贴卡");
@@ -197,7 +199,7 @@ function commitSale(g, i, a) {
     if (id !== winner.id) {
       const loser = g.players[id];
       post(g, loser, a.price, 0, t.name + " · 竞购退款", "地产");
-      record(g, loser, "落标 · 退回 " + a.price);
+      record(g, loser, "落标 · 退回现金 " + a.price);
     }
   record(
     g,
@@ -205,7 +207,7 @@ function commitSale(g, i, a) {
     "购入 " +
       t.name +
       (t.lv ? " · 保留 " + t.lv + " 级" : t.big ? "地皮" : "") +
-      " −" +
+      " · 现金 −" +
       best,
   );
   if (a.members.length > 1)
@@ -292,9 +294,15 @@ export function act(g, p, a, now = Date.now()) {
   if (!p || g.over || a.round !== g.round) return false;
   const { op, n, k } = a;
   if (g.sale) return bidPublic(g, p, a, now);
-  if (p.visit === "bank" && p.cash < 0 && p.bank > 0) {
+  if (p.visit === "bank" && needsCorrection(p)) {
     if (op === "releaseBuys") return !p.ready && releaseBuys(g, p);
-    if (op !== "transfer" || !(n < 0) || bankNeed(g, p).cuts.length)
+    const due = bankNeed(g, p, locked(g, p));
+    if (
+      op !== "transfer" ||
+      !due.need ||
+      Math.sign(n) !== Math.sign(due.transfer) ||
+      due.cuts.length
+    )
       return false;
   }
   if (p.project != null) return op === "complete" && completeJob(g, p, n, k);
@@ -417,7 +425,7 @@ export function act(g, p, a, now = Date.now()) {
       amount: auction.price,
     };
     p.managed = true;
-    record(g, p, "认购 " + t.name + " · 已扣 " + salePrice(g, t));
+    record(g, p, "认购 " + t.name + " · 已扣现金 " + salePrice(g, t));
   } else if (op === "build" && upgradeOpen(g, p)) {
     const amount = coupon ? discount(cost(t)) : cost(t);
     if (p.cash < amount) return false;
@@ -446,14 +454,13 @@ export function act(g, p, a, now = Date.now()) {
     history.spent = (history.spent || 0) + amount;
     p.deal = { seq: (p.deal?.seq ?? 0) + 1, site: t.parcel, op, amount };
     p.managed = true;
-    record(g, p, t.name + " 升至 " + t.lv + " 级 −" + amount);
+    record(g, p, t.name + " 升至 " + t.lv + " 级 · 现金 −" + amount);
   } else if (!Number.isSafeInteger(n)) return false;
   else if (
     op === "transfer" &&
     p.visit === "bank" &&
     n &&
-    (n < 0 || p.cash - locked(g, p) >= n) &&
-    p.bank + n >= reserve(g, p)
+    (n > 0 ? p.cash - locked(g, p) >= n : -n <= spendable(g, p))
   ) {
     post(g, p, -n, n, n > 0 ? "存入银行" : "提取现金", "转账");
   } else if (op === "factoryTrade") return factoryTrade(g, p, a);
@@ -469,7 +476,7 @@ export function autoFinish(g, p, now = Date.now()) {
   autoProjects(g, p);
   if (p.hotelDay === g.round) return;
   if (!p.roll) act(g, p, { op: "roll", round: g.round }, now);
-  if (p.visit === "bank") coverDebt(g, p);
+  if (p.visit === "bank") coverDebt(g, p, locked(g, p));
   if (p.visit === "navigate") p.nav = false;
   if (p.remaining) advance(g, p, now, true);
   resolveRent(g, p, false);
@@ -493,9 +500,10 @@ export function bot(g, p, now = Date.now()) {
   else play("roll");
   do {
     route.push(...p.route);
-    if (p.visit === "bank" && p.cash < 0) coverDebt(g, p);
+    if (p.visit === "bank" && (p.cash < 0 || p.bank < 0))
+      coverDebt(g, p, locked(g, p));
     else if (p.visit === "bank" && p.cash < 6000)
-      play("transfer", -Math.min(3000, p.bank - reserve(g, p)));
+      play("transfer", -Math.min(3000, spendable(g, p)));
     if (p.visit === "market" && g.firms.length) {
       const f = g.firms[random(g.firms.length)];
       act(

@@ -114,6 +114,7 @@ export function bidPublic(g, p, { op, n, k }, now) {
     n > p.cash
   )
     return false;
+  if (!(s.bidders ??= []).includes(p.id)) s.bidders.push(p.id);
   Object.assign(s, { leader: p.id, high: n, calls: 0, next: now + callMs });
   return true;
 }
@@ -127,7 +128,7 @@ export function beginSale(g, now) {
         owner = g.players[s.owner];
       const why =
         s.source === "debt_purchase" ? "财务困难收购补偿" : "征收补偿";
-      post(g, owner, s.base, 0, t.name + " · " + why, "地产");
+      post(g, owner, 0, s.base, t.name + " · " + why, "地产");
       delete t.acquired;
       delete t.changed;
       t.owner = -1;
@@ -135,8 +136,10 @@ export function beginSale(g, now) {
       t.boom = false;
       t.ask = s.base;
       s.paid = true;
-      owner.notes.push(t.name + " " + why + " +" + s.base);
-      g.live.unshift(t.name + " 收归系统 · " + owner.name + " 补偿 +" + s.base);
+      owner.notes.push(t.name + " " + why + " · 存款 +" + s.base);
+      g.live.unshift(
+        t.name + " 收归系统 · " + owner.name + " 存款补偿 +" + s.base,
+      );
     }
   const s = batch.shift();
   if (!batch.length) g.queue.shift();
@@ -146,6 +149,7 @@ export function beginSale(g, now) {
     high: 0,
     calls: 0,
     passed: [],
+    bidders: [],
     preparing: true,
     next: now + previewMs,
   };
@@ -179,7 +183,7 @@ export function tickSale(g, now) {
   delete t.queued;
   if (buyer) {
     post(g, buyer, -s.high, 0, t.name + " · 竞拍购入", "地产");
-    if (!s.seized) post(g, seller, s.high, 0, t.name + " · 拍卖成交", "地产");
+    if (!s.seized) post(g, seller, 0, s.high, t.name + " · 拍卖成交", "地产");
     t.owner = buyer.id;
     t.history = { price: s.high };
     delete t.ask;
@@ -190,10 +194,10 @@ export function tickSale(g, now) {
     " · 三次落槌 · " +
     (buyer
       ? buyer.name +
-        " 以 " +
+        " 以现金 " +
         s.high +
         " 成交，款付" +
-        (s.seized ? "系统" : seller.name)
+        (s.seized ? "系统" : seller.name + "的存款账户")
       : "流拍，" + (s.seized ? "系统暂持" : seller.name + " 保留产权"));
   if (s.source === "debt_purchase")
     g.closing.stories.push(
@@ -202,7 +206,7 @@ export function tickSale(g, now) {
         t.name +
         " 估值 " +
         s.value +
-        "，75% 补偿 " +
+        "，75% 补偿入存款 " +
         s.base +
         " · " +
         result,

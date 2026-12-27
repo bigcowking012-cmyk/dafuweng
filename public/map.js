@@ -324,11 +324,36 @@ function context(el, w = el.clientWidth, h = el.clientHeight) {
   c.clearRect(0, 0, w, h);
   return c;
 }
+// Sample each Bezier once per move. Time tracks distance, including curved corners.
+const samples = 24;
+function walk(route, at, reduced) {
+  const distances = [0];
+  let length = 0,
+    prev = tiles[route[0]];
+  for (let i = 1; i < route.length; i++) {
+    for (let j = 1; j <= samples; j++) {
+      const point = roadPoint(route[i - 1], route[i], j / samples);
+      length += Math.hypot(point.x - prev.x, point.y - prev.y);
+      distances.push(length);
+      prev = point;
+    }
+  }
+  const pace = reduced ? 24 : 156 / motion.speed;
+  return { route, at, distances, pace, end: at + length * pace };
+}
+function progress(a, ts) {
+  if (ts < a.at || ts >= a.end) return -1;
+  const d = (ts - a.at) / a.pace;
+  const j = a.distances.findIndex((v) => v > d);
+  if (j < 1) return -1;
+  const start = a.distances[j - 1];
+  return (j - 1 + (d - start) / (a.distances[j] - start)) / samples;
+}
 function position(p, ts) {
   const a = anim[p.id];
   if (a?.route?.length) {
     if (ts < a.at) return tiles[a.route[0]];
-    const f = (ts - a.at) / a.step,
+    const f = progress(a, ts),
       i = Math.floor(f);
     if (i >= 0 && i < a.route.length - 1) {
       const t = f - i,
@@ -337,7 +362,7 @@ function position(p, ts) {
         x: point.x,
         y: point.y,
         dir: heading(a.route[i], a.route[i + 1], t),
-        frame: Math.floor(f * 6) % 6,
+        frame: Math.floor(((ts - a.at) / a.pace) * 5) % 6,
         moving: true,
       };
     }
@@ -532,7 +557,8 @@ function notifyPayment(e) {
   const node = document.createElement("div");
   node.className = income ? "income" : "outgoing";
   const amount = document.createElement("strong");
-  amount.textContent = (income ? "+" : "−") + e.amount.toLocaleString("en-US");
+  amount.textContent =
+    (income ? "存款 +" : "现金 −") + e.amount.toLocaleString("en-US");
   const who = income
     ? "收到 " + g.players[e.payer].name + " 的"
     : "向 " + g.players[e.owner].name + " 支付";
@@ -610,10 +636,11 @@ function drawPayments(c, points, X, Y, ts) {
       const point = income ? points[who] : tiles[e.pos];
       const row = rows.get(point) || 0;
       rows.set(point, row + 1);
-      const value = (income ? "+" : "−") + e.amount.toLocaleString("en-US");
+      const value =
+        (income ? "存款 +" : "现金 −") + e.amount.toLocaleString("en-US");
       const x = X(point.x),
         y = Y(point.y) - unit * 0.32 - 34 - 28 * f - row * 30;
-      const w = value.length * 13 + 18;
+      const w = value.length * 13 + 32;
       box(
         c,
         x - w / 2,
@@ -770,9 +797,7 @@ function draw(ambient = false) {
       }
     }
     const route = anim[id]?.route;
-    const step = route?.length
-      ? Math.floor((ts - anim[id].at) / anim[id].step)
-      : -1;
+    const step = route?.length ? Math.floor(progress(anim[id], ts)) : -1;
     const shades = {
       fork: "#a4dcf5",
       start: "#ffc952",
@@ -1318,15 +1343,13 @@ export function updateMap(newGame, me, reset) {
       const at =
         performance.now() +
         (local ? (reduced ? 260 : spinTime / motion.speed) : 0);
-      const step = reduced ? 30 : Math.min(197, 1250 / p.roll) / motion.speed;
+
       if (local) showDice(p);
       anim[p.id] = {
-        at,
-        step,
-        end: at + step * p.route.length,
+        ...walk([p.segmentStart, ...p.route], at, reduced),
         remaining: p.remaining,
         round: g.round,
-        route: [p.segmentStart, ...p.route],
+
         pos: p.pos,
       };
     }

@@ -87,10 +87,10 @@ test("shop and lab: one reward, exact tier boundaries, owner pays even on failur
         for (const p of [a, b]) {
           p.cards = [];
           give(p, cards.consumption_coupon);
-          const before = a.cash;
+          const before = a.bank;
           land(g, p);
           assert.equal(p.cards[cards.consumption_coupon], p === a ? 1 : 0);
-          assert.equal(a.cash, before + (p === a ? 0 : fee(t) / 2) - lv * 100);
+          assert.equal(a.bank, before + (p === a ? 0 : fee(t) / 2) - lv * 100);
           assert.equal(
             p.cards.reduce((v, n) => v + n, 0),
             (p === a ? 1 : 0) + (expected >= 0 ? 1 : 0),
@@ -132,13 +132,14 @@ test("amusement payout comes from owner, coupon does not discount prize, food ca
     const { g, a, b, t } = setup(4, lv);
     give(b, cards.consumption_coupon);
     give(a, cards.consumption_coupon);
-    a.cash = -100;
+    a.bank = -100;
     land(g, a);
-    assert.equal(a.cash, -100);
+    assert.equal(a.bank, -100);
     assert.equal(a.cards[cards.consumption_coupon], 1);
     land(g, b);
-    assert.equal(a.cash, -100 + fee(t) / 2 - 6 * (58 + lv * 2));
-    assert.equal(a.cash + b.cash, 14900);
+    assert.equal(a.bank, -100 + fee(t) / 2 - 6 * (58 + lv * 2));
+    assert.equal(a.bank + b.cash, 14900);
+    assert.equal(a.cash, 15000);
     t.kind = 5;
     land(g, a);
     assert.equal(a.bonus, lv < 4 ? 2 : 3);
@@ -223,7 +224,7 @@ test("public transfer: ascending price, reservations, refusal, 3 calls, reconnec
   assert.equal(t.owner, 2);
   assert.equal(t.lv, 4);
   assert.equal(t.kind, 1);
-  assert.equal(a.cash, 15500 + base);
+  assert.equal(a.bank, 12500 + base);
   assert.equal(c.cash, 14500 - base);
   assert(!g.sale);
   settle(g, 30001);
@@ -240,19 +241,19 @@ test("whole-city batch pays all first, keeps unsold levels and resells system pr
   beginSale(g, 0);
   assert.equal(t.owner, -1);
   assert.equal(house.owner, -1);
-  assert.equal(a.cash, 15000 + price);
-  assert.equal(b.cash, 15000 + refund);
+  assert.equal(a.bank, 12000 + price);
+  assert.equal(b.bank, 12000 + refund);
   assert.equal(g.sale.owner, 0);
   land(g, b);
   assert(!g.payments.length);
   tickSale(g, 20000);
   assert.equal(g.sale.owner, 1);
-  assert.equal(a.cash, 15000 + price);
+  assert.equal(a.bank, 12000 + price);
   assert(g.sale.preparing);
   tickSale(g, 25000);
   assert(send(b, "raisePublic", refund, g.sale.id, 25010));
   tickSale(g, 40010);
-  assert.equal(b.cash, 15000);
+  assert.equal(b.cash, 15000 - refund);
   assert.equal(house.owner, 1);
   b.pos = road[6];
   b.roll = 1;
@@ -263,7 +264,7 @@ test("whole-city batch pays all first, keeps unsold levels and resells system pr
   assert(!t.ask);
   assert.equal(t.lv, 5);
   assert.equal(t.kind, 3);
-  assert.equal(b.cash, 15000 - price);
+  assert.equal(b.cash, 15000 - refund - price);
   assert(!upgradeOpen(g, b));
 });
 test("auction card excludes self, refuses invalid target, bot bids, forced sale can fail", () => {
@@ -295,4 +296,36 @@ test("crossing former travel threshold does not pay a bonus", () => {
   assert(send(b, "roll", 1));
   assert.equal(b.cash, 15000);
   assert(!g.live.join("").includes("环游"));
+});
+
+test("public participants track actual bids until withdrawal, and sale proceeds use deposits", () => {
+  const { g, a, b, c, t, send } = setup();
+  const amount = valueOfLot(t);
+  enqueue(g, "auction_card", b);
+  beginSale(g, 0);
+  tickSale(g, 5000);
+  assert(!send(b, "raisePublic", amount - 1));
+  assert.deepEqual(g.sale.bidders, []);
+  assert(send(b, "raisePublic", amount));
+  assert(send(c, "raisePublic", amount + 100));
+  assert.deepEqual(view(g, 0).sale.bidders, [1, 2]);
+  assert(send(b, "drop"));
+  assert.deepEqual(view(g, 0).sale.passed, [1]);
+  tickSale(g, 20000);
+  assert(!g.sale);
+  assert.deepEqual(
+    [a.cash, a.bank, c.cash, c.bank],
+    [15000, 12100 + amount, 14900 - amount, 12000],
+  );
+  assert.equal(a.ledger[0].bank, -c.ledger[0].cash);
+  assert.equal(a.ledger[0].cash, 0);
+});
+test("single expropriation compensates the original owner in deposits once", () => {
+  const { g, a, t } = setup();
+  const amount = Math.floor(valueOfLot(t) / 2);
+  enqueue(g, "city_expropriation", a);
+  beginSale(g, 0);
+  tickSale(g, 20000);
+  assert.deepEqual([a.cash, a.bank, t.owner], [15000, 12000 + amount, -1]);
+  assert.equal(a.ledger.filter((r) => r.bank === amount).length, 1);
 });

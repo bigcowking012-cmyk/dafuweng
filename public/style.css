@@ -3898,3 +3898,80 @@ html:not(.calm) .chart12 polyline {
     padding-block: 5px;
   }
 }
+
+/* Keep rapid clicks and map drags from selecting gameplay labels. */
+body,
+dialog,
+button,
+[popover] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+[contenteditable="true"],
+#mode:disabled,
+#dialog:is([data-page="info"], [data-page="lobby"]) h2,
+a[href] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+dialog[data-guarded] button {
+  opacity: 0.68;
+  cursor: default;
+}
+dialog[data-guarded] button.ok {
+  background-image: linear-gradient(#ffffff66, #ffffff66);
+  background-repeat: no-repeat;
+  animation: readTime 1.5s linear forwards;
+}
+@keyframes readTime {
+  from {
+    background-size: 100% 100%;
+  }
+  to {
+    background-size: 0 100%;
+  }
+}
+.bidSummary {
+  background: #ffefc7;
+  border-left: 4px solid #e29021;
+  padding: 5px 9px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #76380a;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+}
+.rank .bidding {
+  color: #843807;
+  background: #ffdf81;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 800;
+  padding: 3px;
+  gap: 2px;
+}
+.bidding svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+html.guides:not(.calm) .bidding {
+  animation: biddingGlow 1.5s ease-in-out infinite alternate;
+}
+@keyframes biddingGlow {
+  to {
+    background: #ffbd52;
+    box-shadow: 0 0 7px #ec861574;
+  }
+}
+html.calm dialog[data-guarded] button.ok {
+  animation: none;
+}

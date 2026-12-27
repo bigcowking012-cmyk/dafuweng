@@ -85,8 +85,19 @@ test("every fate is reachable in its own tier, resolves just once and records it
     const before = structuredClone(p);
     fate(g, p);
     assert.deepEqual(p, before);
-    if (["fall", "crash"].includes(event.id)) assert.equal(p.cash, 15000);
-    if (event.id === "investment_subsidy") assert.equal(p.cash, 15096);
+    if (["fall", "crash"].includes(event.id)) {
+      const n = event.id === "fall" ? 300 : 800;
+      assert.equal(p.cash, 15000 - n);
+      assert.equal(p.bank, 12000 + n);
+      assert.deepEqual(
+        p.ledger.slice(0, 2).map((r) => [r.cash, r.bank]),
+        [
+          [0, n],
+          [-n, 0],
+        ],
+      );
+    }
+    if (event.id === "investment_subsidy") assert.equal(p.bank, 12096);
     if (event.id === "renovation") assert.equal(home.lv, 3);
     if (event.id === "property_damage") assert.equal(home.lv, 1);
     if (event.id === "lost_card") assert.equal(p.cards[0], 0);
@@ -154,8 +165,8 @@ test("rent prompt preempts coupon, times out once, and uses original street char
     else assert(send(g, p, "rent", choice));
     assert(!send(g, p, "rent", 1));
     assert.equal(p.cards[2], Number(choice === 1));
-    assert.equal(q.cash, 15000 + (choice ? 0 : discount(amount)));
-    assert.equal(q.cash + p.cash, 30000);
+    assert.equal(q.bank, 12000 + (choice ? 0 : discount(amount)));
+    assert.equal(q.bank + p.cash, 27000);
   }
 });
 test("double-frontage marker is provisional, bid coupon refunds loser and final price governs subsidy", () => {
@@ -333,7 +344,7 @@ test("pickup does not move, worker cannot upgrade twice, consumption discount pr
   add(r, "consumption_coupon");
   land(g, r);
   assert.equal(r.cash, 14850);
-  assert.equal(p.cash, 15150);
+  assert.equal(p.bank, 12150);
   assert.equal(r.bonus, 2);
 });
 test("turn follows entry, parity respects slow, acceleration keeps face and turtle overrides", (t) => {

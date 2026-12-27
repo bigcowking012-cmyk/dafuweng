@@ -1,9 +1,17 @@
-import { opening, newspaper, dayChange, paperReady } from "./notices.js";
+import {
+  opening,
+  newspaper,
+  dayChange,
+  paperReady,
+  paperShown,
+  protect,
+} from "./notices.js";
 import { inspect, upgradeQuote } from "./inspection.js";
 import { preferences, enabled } from "./motion.js";
 import { feedback, readBag, getBag } from "./feedback.js";
 import { roles } from "./roles.js";
-import { play } from "./sound.js";
+import { post } from "./ledger.js";
+import { play, turnSound } from "./sound.js";
 import { eligible, minimum, sources } from "./auction.js";
 import { give, cards, deck, movement, discount } from "./deck.js";
 import { inventory, selectCard, announce } from "./panels.js";
@@ -123,6 +131,8 @@ try {
   if (Number.isInteger(saved) && roles[saved]) soloRole = saved;
 } catch {}
 function solo(limit = defaultDays) {
+  interrupted = null;
+  soloAck = "";
   diceGranted = false;
   lastVisit = "";
   offset = 0;
@@ -151,6 +161,7 @@ let pendingTurn = "",
   lastTurn = 0;
 function cue(op, p = player()) {
   financeAck(op, p);
+  if (op === "ready") turnSound("end");
   if (["build", "complete"].includes(op)) play("build");
   if (["buy", "transfer", "loan", "insure", "factoryTrade"].includes(op))
     play("money");
@@ -339,6 +350,8 @@ function leave() {
 }
 // The instant action stays in the control bar. Only the optional prompt waits
 // for the local pawn, and never interrupts another player's actions.
+let interrupted = null;
+const awaitingPurchase = (p) => purchaseOpen(g, p, serverTime()) && !p.declined;
 let dismissed = "",
   offerSignature = "";
 const serverTime = () => Date.now() + (code ? offset : 0);
@@ -555,7 +568,7 @@ function controls(p, t) {
         : "");
   const hotel = p.hotelDay === g.round;
   const waiting = !!pendingTurn || inMotion();
-  const blocked = purchaseOpen(g, p, serverTime()) && !p.declined;
+  const blocked = awaitingPurchase(p);
   let main = "",
     extras = "";
   if (g.over) main = btn("查看排名", "result", "gold");
@@ -615,7 +628,7 @@ function controls(p, t) {
         "gold roll",
       );
     } else {
-      if (p.visit)
+      if (p.visit && !blocked)
         extras += btn(
           p.visit === "insurance" ? "投保" : offices[p.visit],
           p.visit,
@@ -676,7 +689,8 @@ function controls(p, t) {
       '等待地产交易 · <b data-time="' +
       Math.max(...Object.values(g.auctions).map((a) => a.end)) +
       '"></b>';
-  if (p.remaining) hint = "办理或跳过后继续移动";
+  if (p.remaining)
+    hint = mandatory(p) ? "请先在银行补欠" : "办理或跳过后继续移动";
   if (p.reward?.day === g.round)
     hint = "礼盒 · " + powers[p.reward.kind] + " +1　" + hint;
   if (hotel && !p.ready) {
@@ -728,10 +742,10 @@ function auctionPanel() {
   panel(
     "暗标竞价 · " + t.name,
     "<p>参与者 " +
-      a.members.length +
-      ' 人 · 剩余 <b data-time="' +
+      a.members.map((i) => esc(g.players[i].name)).join("、") +
+      ' · 剩余 <b data-time="' +
       a.end +
-      '"></b></p><div class="detail">已扣底价 ' +
+      '"></b></p><div class="detail">现金已扣底价 ' +
       money(salePrice(g, t)) +
       "，可加价 " +
       money(p.cash) +
@@ -811,17 +825,18 @@ function showReceipts() {
       next.name +
       "</p><div class='detail'>" +
       (next.won
-        ? "已付底价 " +
+        ? "现金已付底价 " +
           money(next.base) +
           "，补扣 " +
           money(next.price - next.base) +
           "。合计扣款 " +
           money(next.price)
-        : "已退回底价 " + money(next.base)) +
+        : "已退回底价至现金 " + money(next.base)) +
       "</div>" +
       btn("知道了", "ack", "ok full"),
   );
   if (!receipt.open) receipt.showModal();
+  protect(receipt);
 }
 function acknowledge() {
   if (code) sessionStorage.setItem("seenBid" + code, receipt.dataset.key);
@@ -848,7 +863,6 @@ function render() {
   calendar(g, p);
   dayChange(g, p, fresh, arrivalDelay());
   controls(p, t);
-  visitPrompt();
   offer();
   const a = g.auctions[parcel(p.pos)];
 
@@ -860,6 +874,7 @@ function render() {
       open("auction");
     } else if (popup === "auction") auctionPanel();
   } else if (popup === "auction") close();
+  visitPrompt();
   clock();
   dashboard(g, p, code, seats);
   feedback(g, p, fresh, arrivalDelay(), playerPoint);
@@ -873,7 +888,7 @@ function render() {
     toast(
       "保险骰 " +
         p.policy.die +
-        " 点 · 保费 " +
+        " 点 · 现金保费 " +
         p.policy.premium +
         " · 保至第 " +
         p.cover +
@@ -982,7 +997,7 @@ function salePanel() {
           btn("放弃", "drop") +
           "</div>";
   el.innerHTML = `<small>公开拍卖 · ${sources[s.source]}</small><h3>${t.name} · ${t.big ? (t.lv ? businesses[t.kind][0] : "大型地皮") : levels[t.lv]} ${t.lv} 级</h3>
- <p>${s.source === "debt_purchase" ? "75% 收购 · " + owner + " 已获 " + money(s.base) + "，款付系统" : s.seized ? "系统持有 · " + owner + " 获补偿 " + s.base + "，款付系统" : "业主 " + owner + " 获全部成交款"}<br>估值 ${fmt(s.value)} · 起拍 ${fmt(s.base)}</p>
+ <p>${s.source === "debt_purchase" ? "75% 收购 · " + owner + " 存款已收 " + money(s.base) + "，款付系统" : s.seized ? "系统持有 · " + owner + " 存款获补偿 " + s.base + "，款付系统" : "业主 " + owner + " 存款收取全部成交款"}<br>估值 ${fmt(s.value)} · 起拍 ${fmt(s.base)}</p>
  <div class="high">${s.high ? esc(g.players[s.leader].name) + " 领先" : "等待首价"}<strong>${money(s.high || s.base)}</strong></div>
  <p>${["等待叫价", "一次", "两次"][s.calls]} · <b data-time="${s.next}"></b> 后${s.calls === 2 ? "三次落槌" : "叫价"}<br>可用现金 ${fmt(cash)} · 最低报价 ${fmt(price)}</p>${bid}`;
   if ($("#publicPrice")) {
@@ -1037,20 +1052,39 @@ setInterval(() => {
     Object.keys(g.auctions).length
   )
     return;
-  if ((!dlg.open || popup === "result") && paperReady(g)) open("paper");
+  if ((!dlg.open || popup === "result") && paperReady(g, player()))
+    open("paper");
 }, 250);
 function close() {
   popup = "";
   dlg.close();
 }
-function open(type, k, tab = "") {
-  if (financePage(type)) beginFinance(type, tab, tab === "company" ? k : null);
+function open(type, k, tab = "", restore = false) {
+  const p = player();
+  if (
+    (financePage(type) || type === "insurance") &&
+    p.visit &&
+    awaitingPurchase(p)
+  ) {
+    toast("请先购买或取消购地");
+    return;
+  }
+  if (type === "auction" && popup === p.visit && financePage(popup)) {
+    interrupted = { key: landingKey() + "/" + p.visit, sel };
+  }
+  delete dlg.dataset.guarded;
+  if (!restore && financePage(type))
+    beginFinance(type, tab, tab === "company" ? k : null);
   hidePeek();
   if (k != null) sel = k;
   if (popup !== type) dlg.scrollTop = 0;
   popup = type;
   refresh();
   if (!dlg.open) dlg.showModal();
+  if (["news", "paper"].includes(type)) {
+    protect(dlg);
+    if (dlg.querySelector(".paper")) paperShown(g, p);
+  }
 }
 function panel(title, body, lock = false) {
   dlg.dataset.page = popup;
@@ -1080,14 +1114,35 @@ function visitPrompt() {
     if (popup !== "rent") open("rent");
     return;
   }
-  if (!p.visit || p.ready || g.over || grace) return;
   const key = landingKey() + "/" + p.visit;
+  if (
+    interrupted &&
+    (key !== interrupted.key || p.ready || g.over || grace || g.sale)
+  )
+    interrupted = null;
+  if (
+    !p.visit ||
+    p.ready ||
+    g.over ||
+    grace ||
+    g.sale ||
+    popup === "auction" ||
+    awaitingPurchase(p)
+  )
+    return;
+  if (interrupted) {
+    const saved = interrupted;
+    interrupted = null;
+    lastVisit = key;
+    open(p.visit, saved.sel, "", true);
+    return;
+  }
   if (mandatory(p) && popup !== "bank") {
     lastVisit = key;
     open("bank");
     return;
   }
-  if (lastVisit === key || popup === "auction") return;
+  if (lastVisit === key) return;
   lastVisit = key;
   open(p.visit, 0);
 }
@@ -1104,16 +1159,7 @@ function visitFooter(p, type) {
         "gold full",
       )
     );
-  const a = g.auctions[parcel(p.pos)];
-  return (
-    '<div class="pair">' +
-    choices(p) +
-    btn("返回棋盘", "close", "ok") +
-    "</div>" +
-    (a?.phase === "join"
-      ? '<p>竞购报名剩余 <b data-time="' + a.end + '"></b></p>'
-      : "")
-  );
+  return btn("返回棋盘", "close", "ok full");
 }
 function buildingPanel(p, free) {
   const t = g.board[free ? p.project : parcel(p.pos)];
@@ -1328,11 +1374,11 @@ function refresh() {
         (!code && g.round === 1 && !p.roll
           ? btn("选择角色", "mode", "full")
           : "") +
-        "<h3>每天一回合 · 按净资产排名</h3><p>每周结算后展示海湾周报，开局前 12 周每人每周获得 1,000 元现金补贴。负现金到访银行先取款补欠。周末结算后现金加存款仍为负，系统按估值的 75% 随机收购一处地产并公开拍卖。竞拍有 5 秒准备期，之后正式计时。</p><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换精简、租金与资产地图。按住 Tab 临时看租金，点地产查看档案和街道。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
+        "<h3>每天一回合 · 按净资产排名</h3><p>每周结算后展示海湾周报，开局前 12 周每人每周获得 1,000 元现金补贴。到银行时用另一账户正余额尽量补欠。周末结算后现金加存款仍为负，系统按估值的 75% 随机收购一处地产并公开拍卖。竞拍有 5 秒准备期，之后正式计时。</p><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换精简、租金与资产地图。按住 Tab 临时看租金，点地产查看档案和街道。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
         joinSeconds +
         " 秒内有对手报名则暗标 " +
         bidSeconds +
-        " 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>沿道路行走，点击路旁地块查看详情。地皮上的头像代表业主。普通住宅地从空地起收租，最高五级。大型地产临街两格，购地不选建筑。再次停在任一格可选业态并首次建设，开业前免费，最高五级，改建需使用改建卡。暂允许负现金。</p><h3>公共拍卖</h3><p>命运或拍卖卡可让已建房产进入日末拍卖。公开报价至少加 100 元，每次出价重置叫价，连续三次无人加价后成交。强制拍卖款给原主，征收先补偿原主一半估值，成交款给系统。</p><h3>投资与联机</h3><p>经过交易所用存款买卖工厂或股票，每份 5%。工厂交易所途经限 2 份，停留限 4 份，跨厂买卖合计，确认即成交且不能撤单，按分红日开盘持股计算分红。股票委托可修改或撤单，日末撮合。工厂每天经营，每 7 天分红和重估，连续亏损存在破产风险。银行按日均存款每周结息 " +
+        " 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>沿道路行走，点击路旁地块查看详情。地皮上的头像代表业主。普通住宅地从空地起收租，最高五级。大型地产临街两格，购地不选建筑。再次停在任一格可选业态并首次建设，开业前免费，最高五级，改建需使用改建卡。访客现金支付，业主存款收支。保险理赔进入存款。</p><h3>公共拍卖</h3><p>命运或拍卖卡可让已建房产进入日末拍卖。公开报价至少加 100 元，每次出价重置叫价，连续三次无人加价后成交。强制拍卖款存入原主银行账户，征收先补偿原主一半估值，成交款给系统。</p><h3>投资与联机</h3><p>经过交易所用存款买卖工厂或股票，每份 5%。工厂交易所途经限 2 份，停留限 4 份，跨厂买卖合计，确认即成交且不能撤单，按分红日开盘持股计算分红。股票委托可修改或撤单，日末撮合。工厂每天经营，每 7 天分红和重估，连续亏损存在破产风险。银行按日均存款每周结息 " +
         tuning.bankRate * 100 +
         "%。东南路口办理银行业务。停在海湾保险必须投保。金融设施不影响同格住宅业务。净资产扣除应还贷款。单人局有三位电脑对手，联机可选倒计时，超时自动掷骰。</p>" +
         btn(
@@ -1500,9 +1546,10 @@ dlg.addEventListener("submit", (e) => {
   }
   diceGranted = true;
   give(player(), cards.remote_dice, 99);
+  post(g, player(), 90000, 0, "单人调试奖励");
   close();
   render();
-  if (!enabled("items")) toast("已领取 99 枚遥控骰 · 本局有效");
+  toast("已领取 99 枚遥控骰 · 现金 +90,000");
 });
 bindFinance(dlg, refresh);
 function click(e) {

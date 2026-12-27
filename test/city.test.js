@@ -227,20 +227,20 @@ test("each large business triggers only on landing, no periodic payments or prod
     b.from = roads[0].path[3];
     b.roll = 0;
     b.cards[0] = 1;
-    const start = a.cash;
+    const start = a.bank;
     send(g, 1, "roll", 3);
-    assert.equal(a.cash, start);
+    assert.equal(a.bank, start);
     send(g, 2, "roll", 5);
-    assert.equal(a.cash, start + [400, 320, 0, 400, 470, 300][k]);
+    assert.equal(a.bank, start + [400, 320, 0, 400, 470, 300][k]);
     if (k === 3)
       assert.equal(
         c.cards.reduce((n, v) => n + v, 0),
         1,
       );
-    const amounts = g.players.map((p) => [p.cash, ...p.cards]);
+    const amounts = g.players.map((p) => [p.cash, p.bank, ...p.cards]);
     settle(g);
     assert.deepEqual(
-      g.players.map((p) => [p.cash, ...p.cards]),
+      g.players.map((p) => [p.cash, p.bank, ...p.cards]),
       amounts,
     );
   }
@@ -265,14 +265,14 @@ test("builder defers an upgrade across districts and waives the fee without a pr
   deliver(g, p);
   assert.equal(other.lv, 1);
   assert.equal(p.cash, 14350);
-  assert.equal(g.players[1].cash, 15650);
+  assert.equal(g.players[1].bank, 12650);
 });
 test("owner pays for research, cannot directly rebuild, cannot place a lab on residential lot", () => {
   const g = setup(),
     p = g.players[0];
   Object.assign(g.board[mall], { kind: 3, owner: 0, lv: 1 });
   send(g, 0, "roll", 5);
-  assert.equal(p.cash, 14900);
+  assert.equal(p.bank, 11900);
   assert(!send(g, 0, "build", 0, 4));
   assert(!send(g, 0, "build", 0, 5));
   assert.equal(g.board[mall].kind, 3);
@@ -432,7 +432,7 @@ test("payments are actual transfers, one event per landing after street aggregat
       [2, 2, 0, reduced],
     ],
   );
-  assert.equal(owner.cash, 15000 + full + reduced);
+  assert.equal(owner.bank, 12000 + full + reduced);
   assert.equal(other.cash, 15000 - reduced);
   assert.deepEqual(view(g, 0).payments, view(g, 2).payments);
   send(g, 0, "roll", 1);

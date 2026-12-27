@@ -227,16 +227,18 @@ test("insurance only on landing, with rent, renewal, event and tool payouts, no 
   settle(g);
   assert(extend(g, 300));
   const cash = p.cash,
+    bank = p.bank,
     prior = g.insurance.claims;
   g.round = p.cover;
   hurt(g, p, "bomb", 1);
   hurt(g, p, "bomb", 1);
   hurt(g, p, "fall", 2);
-  assert.equal(p.cash, cash);
+  assert.equal(p.cash, cash - 900);
+  assert.equal(p.bank, bank + 900);
   assert.equal(g.insurance.claims - prior, 900);
   g.round++;
   hurt(g, p, "crash", 3);
-  assert.equal(p.cash, cash - 800);
+  assert.equal(p.cash, cash - 1700);
   const h = make();
   approach(h, "insurance", 2);
   assert.equal(h.insurance.premiums, 0);

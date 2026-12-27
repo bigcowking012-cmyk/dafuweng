@@ -1,3 +1,4 @@
+import { eligible } from "./auction.js";
 import { draw, colors } from "./art.js";
 import { balances, worth } from "./game.js";
 import { parcel, districts } from "./city.js";
@@ -68,7 +69,7 @@ export function calendar(g, p) {
   html(
     "#bar",
     `<span>${icon("sun")} 第 <strong>${String(g.round).padStart(2, "0")}</strong> / ${g.limit || "∞"} 天</span>
- <span class="week" tabindex="0" data-tip="第 ${g.round + left} 天结束后，银行按日均存款结息，工厂按原持股分红。">
+ <span class="week" tabindex="0" data-tip="第 ${g.round + left} 天结束后，银行按每日正存款的均值结息，工厂按原持股分红。">
  <i>${Array.from({ length: tuning.week }, (_, j) => '<i class="' + (j < current ? "on" : "") + '"></i>').join("")}</i>${left ? left + " 天后周报" : "今日周报"}</span>
  <span>${icon("clock")}<b id="clock"></b></span>
  ${p.cover >= g.round ? "<span>保至 " + p.cover + " 天</span>" : ""}`,
@@ -113,7 +114,39 @@ export function report(g, p, all) {
   );
 }
 
+function auctionStatus(g) {
+  const sale = g.sale;
+  const lots = sale
+    ? [
+        [
+          sale.site,
+          (sale.bidders || []).filter((i) => !sale.passed.includes(i)),
+        ],
+      ]
+    : Object.entries(g.auctions)
+        .filter(([, a]) => a.phase !== "join")
+        .map(([i, a]) => [i, a.members]);
+  const active = new Map();
+  const summary = lots
+    .map(([i, ids]) => {
+      const name = g.board[i].name;
+      ids.forEach((id) => active.set(id, name));
+      return `<div class="bidSummary">${sale ? "公开拍卖" : "等待竞拍"} · ${name}<br>${ids.map((id) => esc(g.players[id].name)).join("、") || (sale?.preparing ? "即将开始" : "等待首次出价")}</div>`;
+    })
+    .join("");
+  return {
+    summary,
+    status(id) {
+      if (active.has(id))
+        return `<small class="bidding" title="${active.get(id)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 1l8 8-4 4-8-8zM8 10l-6 6m8 2h8"/></svg>拍卖中</small>`;
+      if (sale)
+        return `<small>${!eligible(sale, id) ? "旁观" : sale.passed.includes(id) ? "已放弃" : "未出价"}</small>`;
+      return "";
+    },
+  };
+}
 export function dashboard(g, p, code, seats) {
+  const bids = auctionStatus(g);
   const sorted = [...g.players].sort((a, b) => worth(g, b) - worth(g, a));
   const lead = Math.max(1, worth(g, sorted[0]));
   html(
@@ -132,7 +165,7 @@ export function dashboard(g, p, code, seats) {
   );
   html(
     "#ranks",
-    `<div class="line"><b>${icon("trophy")}财富排行</b><small>已结束 ${sorted.filter((q) => q.ready).length}/${sorted.length}</small>${fold("ranks", "排行")}</div><div class="list">` +
+    `<div class="line"><b>${icon("trophy")}财富排行</b><small>已结束 ${sorted.filter((q) => q.ready).length}/${sorted.length}</small>${fold("ranks", "排行")}</div>${bids.summary}<div class="list">` +
       sorted
         .map((q, i) => {
           const score = worth(g, q);
@@ -152,7 +185,7 @@ export function dashboard(g, p, code, seats) {
                     : "";
           return `<div class="rank ${q === p ? "self" : ""}" style="--color:${colors[q.role]};--score:${Math.max(0, score / lead) * 100}%">
  <button class="follow" data-summary="${q.id}" data-cmd="focus:${q.id}" aria-label="定位${esc(q.name)}"><em>${i === 0 ? icon("crown") : i + 1}</em>${avatar(q.role)}<span>${esc(q.name)}${q === p ? " <small>我</small>" : ""}</span></button>
- <small>${state}</small><button class="net" data-summary="${q.id}" data-cmd="portfolio:${q.id}" aria-label="${esc(q.name)}的资产明细">${fmt(score)}</button></div>`;
+ ${bids.status(q.id) || `<small>${state}</small>`}<button class="net" data-summary="${q.id}" data-cmd="portfolio:${q.id}" aria-label="${esc(q.name)}的资产明细">${fmt(score)}</button></div>`;
         })
         .join("") +
       "</div>",
@@ -167,7 +200,7 @@ export function dashboard(g, p, code, seats) {
     market: "工厂交易所 · 途中可买卖 2 份，停留 4 份。现在可查看行情和周报。",
     stock: "证券交易所 · 查看股价和浮盈，经过或停留时可交易。",
     bank:
-      "港口银行 · 经过可存取，停留可贷款。周利率 " +
+      "港口银行 · 到访先补欠，经过可存取，停留可贷款。周利率 " +
       tuning.bankRate * 100 +
       "%。",
     items:

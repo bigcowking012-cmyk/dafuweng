@@ -80,7 +80,13 @@ export function insure(g, p) {
   record(
     g,
     p,
-    "保险骰 " + die + " 点 · 保费 −" + premium + " · 保至第 " + p.cover + " 天",
+    "保险骰 " +
+      die +
+      " 点 · 保费扣现金 −" +
+      premium +
+      " · 保至第 " +
+      p.cover +
+      " 天",
   );
   return true;
 }

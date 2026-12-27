@@ -2,7 +2,7 @@ import { post, entry } from "./ledger.js";
 import { enqueue, candidates } from "./auction.js";
 import { choose, rarity, take, drawCard, powers, fates } from "./deck.js";
 import { record, canImprove, improve, damage } from "./city.js";
-import { assets, reserve } from "./economy.js";
+import { assets, spendable } from "./economy.js";
 
 const accidents = {
   fall: ["意外摔伤", 300],
@@ -22,25 +22,15 @@ export function hurt(g, p, type, id) {
     p.accident = { id, covered: p.cover >= g.round, value };
     const covered = p.cover >= g.round;
     if (covered) {
-      post(
-        g,
-        p,
-        type === "mine" ? 0 : value,
-        type === "mine" ? value : 0,
-        "保险赔付 · " + name,
-      );
+      post(g, p, 0, value, "保险赔付 · " + name);
       g.insurance.claims += value;
     }
     result =
       name +
-      " −" +
+      " · 现金 −" +
       value +
       (covered
-        ? " · 赔付" +
-          (type === "mine" ? "入存款" : "现金") +
-          " +" +
-          value +
-          " · 净损失 0"
+        ? " · 赔付入存款" + " +" + value + " · 净损失 0"
         : " · 净损失 " + value);
   }
   record(g, p, result);
@@ -72,7 +62,7 @@ function effects(g, p, key) {
   const held = p.cards.flatMap((n, i) => Array(n).fill(i));
   const interest = portion(p.bank, 5),
     tax = portion(p.cash, 3),
-    charge = Math.min(p.bank - reserve(g, p), portion(p.bank, 3, 1000));
+    charge = Math.min(spendable(g, p), portion(p.bank, 3, 1000));
   const value = assets(g).reduce(
     (s, [i, f]) => s + (p.hold[i] || 0) * f.price,
     0,
@@ -89,7 +79,13 @@ function effects(g, p, key) {
         p.bank += interest;
         return "存款 +" + interest;
       }),
-    investment_subsidy: value > 0 && cash(portion(value, 5)),
+    investment_subsidy:
+      value > 0 &&
+      (() => {
+        const award = portion(value, 5);
+        p.bank += award;
+        return "存款 +" + award;
+      }),
     renovation:
       up.length &&
       (() => {

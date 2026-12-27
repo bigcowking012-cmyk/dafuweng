@@ -6,6 +6,8 @@ import {
   held,
   reserve,
   bankNeed,
+  needsCorrection,
+  spendable,
   assets,
   factoryQuota,
   factoryQuote,
@@ -49,7 +51,7 @@ export function beginFinance(type, tab = "", focus = null) {
 }
 export const financePage = (type) => ["bank", "market", "stock"].includes(type);
 export const mandatory = (p) =>
-  p.visit === "bank" && p.cash < 0 && p.bank > 0 && !p.ready;
+  p.visit === "bank" && needsCorrection(p) && !p.ready;
 function ledger(p) {
   const list = (p.ledger || []).filter(
     (x) =>
@@ -117,9 +119,13 @@ function paint(typing = false) {
   ui.paint(n, typing);
 }
 function banking(g, p, active) {
-  const { gap, need, available, cuts } = bankNeed(g, p),
+  const { gap, need, transfer, deposit, available, cuts } = bankNeed(
+      g,
+      p,
+      locked(g, p),
+    ),
     cash = Math.max(0, p.cash - locked(g, p)),
-    reserved = p.bank - available;
+    reserved = reserve(g, p);
   const force = mandatory(p),
     day = nextWeek(g);
   const tab = force ? "move" : ui.tab || (active ? "move" : "interest");
@@ -135,7 +141,7 @@ function banking(g, p, active) {
         const lock = id === "credit" && !p.loan && (!active || p.remaining);
         const why =
           force && id !== "move"
-            ? "请先取款补足现金"
+            ? "请先处理负余额"
             : lock
               ? "准确停在银行才可贷款"
               : id === "move" && !active
@@ -160,7 +166,7 @@ function banking(g, p, active) {
   } else if (tab === "interest") {
     const done = tuning.week - 1 - (day - g.round);
     const estimate = Math.floor(
-      (((p.daysBalance || 0) + p.bank * (tuning.week - done)) *
+      (((p.daysBalance || 0) + Math.max(0, p.bank) * (tuning.week - done)) *
         tuning.bankRate) /
         tuning.week +
         (p.fraction || 0) +
@@ -182,7 +188,7 @@ function banking(g, p, active) {
         "上周实收 " + signed(p.interest || 0),
       ) +
       hint(
-        "按每日期末存款的平均值计息，零头结转，到账后自动复利。预计金额假定余下各日余额不变。",
+        "按每日期末正存款的平均值计息，零头结转，到账后自动复利。预计金额假定余下各日余额不变。",
       ) +
       row(
         "人身保险",
@@ -193,10 +199,9 @@ function banking(g, p, active) {
   } else {
     const blocked = force && cuts.length;
     const tip = force
-      ? `<div class="finWarning">欠现金 ${M(gap)} · 可取 ${M(available)} · 需取 ${M(need)}　
- ${blocked ? cuts.map((c) => "撤回 " + c.name + " " + c.n + " 份买单").join("、") + btn("释放必要预留", "releaseBuys", "gold", ui.pending) : btn(need === gap ? "一键补足现金" : "全部取出后离开", "coverCash", "gold", ui.pending)}</div>`
-      : p.cash < 0
-        ? hint("已无可取存款，仍可离开银行")
+      ? `<div class="finWarning"><b>${deposit ? "存款欠款 · 必须存入" : "现金欠款 · 必须提款"}</b>　缺口 ${M(gap)} · 最低 ${M(need)}　${blocked ? cuts.map((c) => "撤回 " + c.name + " " + c.n + " 份买单").join("、") + btn("释放必要预留", "releaseBuys", "gold", ui.pending) : btn(deposit ? "一键存入" : "一键取出", "coverCash", "gold", ui.pending || !need)}<br>按最低额办理后　现金 ${M(p.cash - transfer)}　存款 ${M(p.bank + transfer)}</div>`
+      : p.cash < 0 || p.bank < 0
+        ? hint("余额不足，剩余欠款可后续偿还 · 现在可离开银行")
         : "";
     body = tip;
     if (!blocked) {
@@ -497,7 +502,7 @@ function ticket(g, p, k, f, stock, m) {
     order = p.orders[k] || 0,
     quota = stock ? null : factoryQuota(g, p);
   const free = 20 - held(g, k),
-    avail = p.bank - reserve(g, p) + Math.max(0, order) * f.price,
+    avail = spendable(g, p) + Math.max(0, order) * f.price,
     cap = quota?.free ?? 20;
   ui.lo = -Math.min(cap, own);
   ui.hi = Math.min(cap, free, Math.floor(avail / f.price));
@@ -566,7 +571,7 @@ function ticket(g, p, k, f, stock, m) {
         " 份</b>";
     $(".impact13").innerHTML = invalid
       ? "当前最多可买 " + ui.hi + " 份、卖 " + -ui.lo + " 份，请重新调整"
-      : `<span>${sell ? "预计到账" : stock ? "委托预留" : "预计支出"} <b>${M(net)}</b>${sell ? "　手续费 " + M(abs * f.price - net) : ""}</span><span>${stock ? "全额成交后" : "成交后"}可用存款 <b>${M(avail + (sell ? net : -net))}</b></span>`;
+      : `<span>${sell ? "存款到账" : stock ? "存款预留" : "存款支出"} <b>${M(net)}</b>${sell ? "　手续费 " + M(abs * f.price - net) : ""}</span><span>${stock ? "全额成交后" : "成交后"}可用存款 <b>${M(avail + (sell ? net : -net))}</b></span>`;
     const ok = $(".commit13");
     ok.disabled = invalid || n === order || !!ui.pending;
     ok.classList.toggle("buy", n > 0);
@@ -650,7 +655,7 @@ function exchange(g, p, stock, active) {
             : factoryView(g, f, p, k, m);
   return (
     stats(
-      metric("可用存款", M(p.bank - reserve(g, p))),
+      metric("可用存款", M(spendable(g, p))),
       metric("股票委托预留", M(reserve(g, p))),
       metric("持仓市值", M(total)),
       stock
@@ -834,7 +839,7 @@ export function financeClick(g, p, cmd, arg, action, refresh) {
       if (ui.paint && !ui.invalid && ui.draft) send("transfer", ui.draft);
       return true;
     case "coverCash":
-      send("transfer", -bankNeed(g, p).need);
+      send("transfer", bankNeed(g, p, locked(g, p)).transfer);
       return true;
     case "borrowNow":
       send("loan");

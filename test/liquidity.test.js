@@ -100,8 +100,10 @@ test("weekly batch pays every seller before the first bid, retains levels and pu
   for (const [player, lot] of [
     [p, a],
     [q, b],
-  ])
-    assert.equal(player.cash, -9000 + Math.floor(0.75 * valueOfLot(lot)));
+  ]) {
+    assert.equal(player.cash, -9000);
+    assert.equal(player.bank, Math.floor(0.75 * valueOfLot(lot)));
+  }
   assert(!eligible(g.sale, 0));
   assert(eligible(g.sale, 1));
   assert(!view(g, 0).closing);
@@ -170,4 +172,75 @@ test("partial fills book actual cost, net sale receipts and private bounded ledg
   assert.equal(p.investments.s0.returned, Math.floor(price * 0.95));
   for (const k of ["orders", "ledger", "fills", "basis", "investments"])
     assert(!(k in view(g, 1).players[0]));
+});
+
+import { operatingDebit, spendable } from "../public/ledger.js";
+import { order } from "../public/economy.js";
+import { interest } from "../public/industry.js";
+test("a bank visit covers overdrawn deposits only to the extent positive cash permits", () => {
+  for (const [cash, n] of [
+    [3000, 800],
+    [800, 800],
+    [500, 500],
+    [0, 0],
+    [-100, 0],
+  ]) {
+    const { g, p, send } = arrive(-800);
+    p.cash = cash;
+    assert.equal(bankNeed(g, p).need, n);
+    if (n) {
+      assert(!send("ready"));
+      assert(!send("loan"));
+      assert(!send("transfer", -1));
+      assert(!send("transfer", cash + 1));
+      assert(send("transfer", n - 1));
+      assert(!send("ready"));
+      assert(send("transfer", 1));
+    }
+    assert.deepEqual([p.cash, p.bank], [cash - n, n - 800]);
+    assert(!send("transfer", -1));
+    assert(send("ready"));
+  }
+});
+test("bank pass, timeout and restored snapshot settle negative deposits once", () => {
+  for (const manual of [true, false]) {
+    const { g, p, pos, send } = arrive(-800, 2);
+    p.cash = 3000;
+    assert(!send("resume", pos));
+    assert.equal(bankNeed(g, p, 2600).need, 400);
+    if (manual) {
+      assert(send("transfer", 1000));
+      assert(send("resume", pos));
+    } else autoFinish(g, p, 125);
+    const restored = view(g, 0).players[0];
+    assert.equal(restored.bank, manual ? 200 : 0);
+    assert.equal(restored.ledger.filter((x) => x.group === "转账").length, 1);
+    assert(!send("resume", pos));
+  }
+});
+test("required operating charges release only affected buy reservations and negative days earn nothing", () => {
+  const g = game(["甲", "乙"]),
+    p = g.players[0];
+  Object.assign(p, {
+    bank: 5000,
+    orders: { s1: 4, s0: -1 },
+    hold: { s0: 1 },
+    visit: "stock",
+  });
+  operatingDebit(g, p, 2000, "经营");
+  assert.deepEqual(p.orders, { s1: 3, s0: -1 });
+  assert.equal(spendable(g, p), 0);
+  operatingDebit(g, p, 3200, "奖金");
+  assert.deepEqual(p.orders, { s1: 0, s0: -1 });
+  assert.deepEqual([p.cash, p.bank, spendable(g, p)], [15000, -200, 0]);
+  assert(!order(g, p, "s1", 1));
+  assert(order(g, p, "s0", -1));
+  interest(g, p);
+  assert.equal(p.daysBalance, 0);
+  trade(
+    g,
+    "s0",
+    g.players.map((q) => q.notes),
+  );
+  assert.equal(p.bank, -200 + Math.floor(0.95 * g.stocks[0].price));
 });

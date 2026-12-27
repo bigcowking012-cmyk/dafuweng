@@ -1,3 +1,4 @@
+import { turnSound } from "./sound.js";
 import { $, html, esc, money, btn, icon } from "./hud.js";
 import { eligible, sources } from "./auction.js";
 import { districts, levels, businesses, parcel } from "./city.js";
@@ -19,6 +20,24 @@ const reasons = {
   citywide_expropriation: "市政征收每位有合适建筑的玩家各一栋，逐栋拍卖",
   forced_auction: "命运事件随机选中一栋建筑强制出售",
 };
+// Guard user dismissals only. Timed phase changes always remain authoritative.
+
+export function protect(el) {
+  el.dataset.guarded = String(performance.now() + 1500);
+  const key = el.dataset.guarded;
+  setTimeout(() => {
+    if (el.dataset.guarded === key) delete el.dataset.guarded;
+  }, 1500);
+}
+function ignoreEarly(e) {
+  const dialog = e.target.closest?.("dialog[data-guarded]");
+  if (!dialog || performance.now() >= Number(dialog.dataset.guarded)) return;
+  if (e.type === "keydown" && !["Escape", "Enter", " "].includes(e.key)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}
+for (const type of ["click", "cancel", "keydown"])
+  document.addEventListener(type, ignoreEarly, true);
 export function opening(g, p) {
   const s = g.sale,
     a = g.auctions[parcel(p.pos)];
@@ -50,7 +69,7 @@ export function opening(g, p) {
       " 人同时购买 · " +
       a.members.map((i) => esc(g.players[i].name)).join("、");
   const text = pub
-    ? `原业主 ${esc(g.players[s.owner].name)}　估值 ${money(s.value)}<br>${s.source === "debt_purchase" ? "收购补偿已付 75% · " + money(s.base) + "。原业主不能竞拍，成交款归系统。" : s.seized ? "已征收并补偿 " + money(s.base) + "，成交款归系统。原业主可参与。" : "未征收，原业主不可出价，成交款全额付给原业主。"}`
+    ? `原业主 ${esc(g.players[s.owner].name)}　估值 ${money(s.value)}<br>${s.source === "debt_purchase" ? "收购补偿已存入银行 ·  75% · " + money(s.base) + "。原业主不能竞拍，成交款归系统。" : s.seized ? "已征收，补偿入存款 " + money(s.base) + "，成交款归系统。原业主可参与。" : "未征收，原业主不可出价，成交款全额存入原业主银行账户。"}`
     : `暗标限时 ${bidSeconds} 秒，每人秘密报价一次。高价成交，同价抽签。超时按底价，未中标全额退回预付底价。`;
   html(
     "#intro",
@@ -59,19 +78,16 @@ export function opening(g, p) {
  <p>${text}</p><strong>${label}</strong><p>即将开始${pub ? "公开加价拍卖" : "暗标竞价"} · <b data-time="${pub ? s.next : a.end}"></b></p>${btn("知道了", "introAck", "ok full")}`,
   );
   if (!intro.open) intro.showModal();
+  protect(intro);
 }
 export function newspaper(g, p, full) {
   const w = g.paper,
     r = p.weeklyIncome;
   if (!w || w.day !== r?.day) return "";
-  if (full && pendingPaper === w.day) {
-    lastPaper = w.day;
-    pendingPaper = 0;
-  }
   return `<div class="paper"><div class="paperKicker">晴港市　/　第 ${w.week} 周　·　第 ${w.day - tuning.week + 1}～${w.day} 天</div>
  ${r.subsidy ? `<div class="aid"><b>城市扶持补贴　+${money(r.subsidy)}</b><span>现金已到账 · 第 ${w.week}/${aid.weeks} 周${w.week === aid.weeks ? " · 扶持期结束" : ""}</span></div>` : ""}
  <h3>本周关注</h3>${w.stories.map((s) => "<p>" + esc(s) + "</p>").join("")}
- <div class="figures"><div>工厂分红<strong>+${money(r.dividend)}</strong></div><div>银行利息<strong>+${money(r.interest)}</strong></div></div>
+ <div class="figures"><div>工厂分红 · 存款<strong>+${money(r.dividend)}</strong></div><div>银行利息 · 存款<strong>+${money(r.interest)}</strong></div></div>
  ${full && w.featured != null && !g.over ? btn("查看周报企业", "firm:" + w.featured, "full") : ""}${full ? r.detail.map((s) => "<p>" + esc(s) + "</p>").join("") : btn("查看周报与快讯", "news", "full") + btn("知道了", "close", "ok full")}</div>`;
 }
 function schedule(fn, delay) {
@@ -102,6 +118,7 @@ export function dayChange(g, p, reset, delay) {
   } else {
     if (day > lastDay) {
       clearDay();
+      turnSound("day");
       $("#bar").classList.add("newDay");
       schedule(() => $("#bar").classList.remove("newDay"), 1400);
       flash("第 " + day + " 天 · 新的一天", "第 " + lastDay + " 天结束", 1350);
@@ -131,8 +148,10 @@ export function dayChange(g, p, reset, delay) {
   lastDay = day;
   hotel = p.hotelDay;
 }
-export function paperReady(g) {
+export function paperReady(g, p) {
   if (
+    document.hidden ||
+    p.weeklyIncome?.day !== pendingPaper ||
     !pendingPaper ||
     pendingPaper !== g.paper?.day ||
     intro.open ||
@@ -143,7 +162,15 @@ export function paperReady(g) {
     $("#bar").classList.contains("newDay")
   )
     return false;
-  lastPaper = pendingPaper;
-  pendingPaper = 0;
   return true;
+}
+export function paperShown(g, p) {
+  if (
+    pendingPaper &&
+    pendingPaper === g.paper?.day &&
+    pendingPaper === p.weeklyIncome?.day
+  ) {
+    lastPaper = pendingPaper;
+    pendingPaper = 0;
+  }
 }

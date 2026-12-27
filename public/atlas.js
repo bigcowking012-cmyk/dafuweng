@@ -55,21 +55,51 @@ export function scenery(c, index, x, y, width) {
   const clip = cuts[index];
   return stamp(c, coast, clip, x, y, width, (width * clip[3]) / clip[2]);
 }
+// Cache only powers of two, never a new bitmap for every wheel tick.
+const levels = new Map();
+function house(img, clip, pixels) {
+  if (!img?.naturalWidth) return null;
+  let chain = levels.get(clip);
+  if (!chain) {
+    const [, , w, h] = clip;
+    const source = document.createElement("canvas");
+    source.width = w;
+    source.height = h;
+    source.getContext("2d").drawImage(img, ...clip, 0, 0, w, h);
+    chain = [source];
+    levels.set(clip, chain);
+  }
+  let layer = chain[0];
+  for (let i = 1; layer.width >= 2 * Math.max(16, pixels); i++) {
+    if (!chain[i]) {
+      const smaller = document.createElement("canvas");
+      smaller.width = Math.ceil(layer.width / 2);
+      smaller.height = Math.ceil(layer.height / 2);
+      const ctx = smaller.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(layer, 0, 0, smaller.width, smaller.height);
+      chain.push(smaller);
+    }
+    layer = chain[i];
+  }
+  return layer;
+}
 export function building(c, d, lv, x, y, w, h, flip = false) {
   const clip = neighborhoods[d][lv - 1];
   const width = Math.min(w, (h * clip[2]) / clip[3]);
+  const bitmap = house(
+    d === 1 ? coast : districts,
+    clip,
+    width * Math.abs(c.getTransform().a),
+  );
+  if (!bitmap) return false;
+  const height = (width * clip[3]) / clip[2];
   c.save();
   c.translate(x, y);
   if (flip) c.scale(-1, 1);
-  const shown = stamp(
-    c,
-    d === 1 ? coast : districts,
-    clip,
-    0,
-    0,
-    width,
-    (width * clip[3]) / clip[2],
-  );
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = "high";
+  c.drawImage(bitmap, -width / 2, -height, width, height);
   c.restore();
-  return shown;
+  return true;
 }

@@ -1,7 +1,7 @@
 import { deck, movement } from "./deck.js";
 import { available, targets } from "./actions.js";
 import { tiles, businesses, districts } from "./city.js";
-import { reserve } from "./economy.js";
+import { spendable } from "./economy.js";
 
 export function inventory(g, p, btn) {
   const items = deck.filter((c) => p.cards[c.index]);
@@ -74,7 +74,7 @@ export function selectCard(g, p, i, btn, site) {
   const use = (label, k) => btn(label, "use:" + k, "full");
   const choices = targets(g, p, id) || [];
   if (id === "emergency_withdrawal") {
-    const max = p.bank - reserve(g, p);
+    const max = spendable(g, p);
     content =
       "<label>可提取 " +
       max +

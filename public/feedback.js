@@ -314,9 +314,9 @@ export function feedback(g, p, reset, landing, position) {
   if (isSettlement) {
     const labels = [];
     if (prev.round % tuning.week === 0 && p.interest)
-      labels.push("利息 +" + amount(p.interest));
+      labels.push("利息 · 存款 +" + amount(p.interest));
     if (p.dividendPaid) {
-      labels.push("分红 +" + amount(p.dividendPaid));
+      labels.push("分红 · 存款 +" + amount(p.dividendPaid));
       coins({ x: origin.x - 110, y: origin.y + 100 }, origin);
     }
     for (const r of (p.fills || [])
@@ -349,12 +349,17 @@ export function feedback(g, p, reset, landing, position) {
     if ([...trades].some((k) => (prev.held[k] || 0) !== (p.hold[k] || 0)))
       labels.push("持仓更新");
     if (labels.length) note(labels.join(" · "), origin, "positive", 1630);
-  } else if (diff && diff === prev.cash - p.cash && cash) {
+  } else if (
+    diff &&
+    diff === prev.cash - p.cash &&
+    cash &&
+    p.ledger?.[0]?.group === "转账"
+  ) {
     const a = at(cash);
     coins(diff > 0 ? a : origin, diff > 0 ? origin : a);
   } else if (p.loan && !prev.loan) note("贷款到账", origin);
   else if (p.cover > prev.cover)
     note("保障至第 " + p.cover + " 天", origin, "used");
   if (p.accident && prev.accident !== p.accident.id && p.accident.covered)
-    note("保险赔付 +" + amount(p.accident.value), origin);
+    note("保险赔付 · 存款 +" + amount(p.accident.value), origin);
 }
