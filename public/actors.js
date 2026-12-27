@@ -93,7 +93,10 @@ export function pose(
   }
   function arm(k) {
     const bag = role !== 3 && k === (back || dir === "left" ? 1 : -1);
-    const raised = happy && !bag;
+    const raised =
+      (happy && (!bag || [0, 1, 5].includes(role))) ||
+      (mood === "roll" && !bag) ||
+      (mood === "wait" && k === 1);
     let x = side ? k * 4 : k * 17,
       y = -46;
     const hx = raised
@@ -101,7 +104,13 @@ export function pose(
         : side
           ? k * 6 - step * k * 17
           : k * (25 + (happy ? 7 : 0)),
-      hy = raised ? -63 : -26 - Math.abs(step) * 4 - (happy ? 7 : 0);
+      hy = raised
+        ? mood === "wait"
+          ? -42
+          : bag
+            ? -57
+            : -63
+        : -26 - Math.abs(step) * 4 - (happy ? 7 : 0);
     const joint = [(hx + x) / 2 + (side ? -4 : k * 4), raised ? -40 : -36];
     limb([x, y], joint, 10, shadow);
     limb(joint, [hx, hy], 10, gold);
@@ -188,7 +197,19 @@ export function pose(
   if (!side) arm(1);
   arm(-1);
   c.translate(side ? 3 : 0, -80 + (sad ? 6 : 0));
-  c.rotate(sad ? 0.13 : walk ? 0.026 * step : happy ? -0.08 : 0);
+  c.rotate(
+    mood === "sleep"
+      ? 0.24
+      : mood === "wait"
+        ? 0.09
+        : sad
+          ? 0.13
+          : walk
+            ? 0.026 * step
+            : happy
+              ? -0.08
+              : 0,
+  );
   // Tousled pompadour, ears and rounded gold spectacles.
   if (role === 1) path("M-32 -9Q-40 9 -37 25Q0 36 38 25L33 -9Z", hair);
   if (role === 3)
@@ -226,7 +247,7 @@ export function pose(
         oval(x, 4, w, 10.9, null, role === 2 ? "#122a46" : "#ffb414", 1.9);
       }
       if (role === 2) line([x - 5, 10], [x + 4, -4], "#64ddeb", 3);
-      else if (blink || happy || sad)
+      else if (blink || happy || sad || mood === "sleep")
         path("M" + (x - 5) + " 5 q5 " + (sad ? 5 : -7) + " 10 0", null, ink, 3);
       else {
         oval(x + 1, 4, 3.8, 5.6, dark, null);

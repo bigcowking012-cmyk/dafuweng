@@ -29,6 +29,8 @@ const server = http.createServer(async (req, res) => {
       "index.html",
       "app.js",
       "actors.js",
+      "feedback.js",
+      "motion.js",
       "roles.js",
       "atlas.js",
       "neighborhood.js",

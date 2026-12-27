@@ -391,6 +391,12 @@ export function act(g, p, a, now = Date.now()) {
     auction.members.push(p.id);
 
     p.cash -= salePrice(g, t);
+    p.deal = {
+      seq: (p.deal?.seq ?? 0) + 1,
+      site: t.parcel,
+      op,
+      amount: auction.price,
+    };
     p.managed = true;
     record(g, p, "认购 " + t.name + " · 已扣 " + salePrice(g, t));
   } else if (op === "build" && upgradeOpen(g, p)) {
@@ -417,6 +423,7 @@ export function act(g, p, a, now = Date.now()) {
     }
     improve(g, t);
     p.cash -= amount;
+    p.deal = { seq: (p.deal?.seq ?? 0) + 1, site: t.parcel, op, amount };
     p.managed = true;
     record(g, p, t.name + " 升至 " + t.lv + " 级 −" + amount);
   } else if (!Number.isSafeInteger(n)) return false;
@@ -501,6 +508,7 @@ export function view(g, id) {
       if (i === id) return p;
       const {
         cards,
+        cardFX,
         warnings,
         orders,
         basis,

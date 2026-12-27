@@ -1820,3 +1820,389 @@ canvas[data-art^="villa"],
 #dialog[data-page="lobby"] .star canvas {
   width: 90%;
 }
+
+/* Shared action cues. Use painted rings so buttons never move their neighbours. */
+:root {
+  --beat: 1s;
+  --ink: #203b50;
+  --paper: #fff8e9;
+}
+#controls button,
+#offer button,
+.pair button,
+#audioControls button {
+  border-radius: 14px;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+}
+.gold {
+  background: linear-gradient(#ffea92 0%, #ffcc46 48%, #ffb12b);
+  box-shadow:
+    inset 0 3px #fff3b2,
+    0 3px #de7424,
+    0 5px var(--edge);
+}
+.ok,
+#friends {
+  background: linear-gradient(#15968d, #08766e);
+  box-shadow:
+    inset 0 2px #ffffff4a,
+    0 3px #0b5354,
+    0 5px var(--edge);
+}
+#offer,
+#dialog,
+#receipt {
+  border-radius: 21px;
+  border: 2px solid #173e54;
+  box-shadow:
+    0 4px #dbb789,
+    0 6px #173e54,
+    0 13px 29px #0a2a4761;
+}
+#offer {
+  background: linear-gradient(#fffdf1, #fff4d7);
+  padding: 18px 22px 23px;
+}
+#offer .offerhead {
+  align-items: center;
+}
+#offer .prices {
+  background-color: #f4e8ce;
+  border: 0;
+  border-radius: 10px;
+  padding: 9px 6px;
+}
+#dialog .head {
+  align-items: center;
+}
+#dialog .head .x {
+  display: grid;
+  place-content: center;
+}
+#dialog .head h2 {
+  line-height: 1.35;
+}
+#ranks .follow em {
+  font-variant-numeric: tabular-nums;
+  display: inline-grid;
+  place-items: center;
+}
+.balances b,
+.summary strong,
+.rank strong,
+.prices b {
+  font-variant-numeric: tabular-nums;
+}
+#motionButton {
+  margin: 14px auto 5px;
+}
+.motionGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0;
+}
+#dialog[data-page="motion"] label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: flex-start;
+  cursor: pointer;
+}
+.motionGrid label {
+  padding: 10px;
+  background: #f4ecd4;
+  border-radius: 10px;
+  margin: 0;
+}
+#dialog[data-page="motion"] input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--teal);
+  margin: 0;
+}
+#dialog[data-page="motion"] p {
+  font-size: 14px;
+  color: #446074;
+}
+#dialog[data-page="motion"] select {
+  width: auto;
+}
+.debug {
+  border-top: 1px dashed #b6a386;
+  padding: 14px 0 4px;
+}
+.debug summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+#debugDice div {
+  display: flex;
+  gap: 10px;
+  padding-bottom: 10px;
+}
+#debugDice div button {
+  flex: none;
+}
+#debugDice small {
+  color: #ac421d;
+}
+#controls [data-cmd="items"] {
+  position: relative;
+}
+.unread:after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -5px;
+  width: 12px;
+  height: 12px;
+  background: #ff5547;
+  border: 2px solid #fff9e5;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #b63228;
+}
+.fresh {
+  outline: 3px solid #ffbf3d;
+  outline-offset: -3px;
+}
+@keyframes invite {
+  0%,
+  100% {
+    outline: 0px solid transparent;
+    filter: brightness(1);
+  }
+  50% {
+    outline: 4px solid var(--glow, #ffdb6999);
+    filter: brightness(1.11) drop-shadow(0 0 7px var(--glow, #ffd14ecc));
+  }
+}
+@keyframes wiggle {
+  0%,
+  68%,
+  100% {
+    rotate: 0deg;
+  }
+  74%,
+  86% {
+    rotate: 10deg;
+  }
+  80%,
+  92% {
+    rotate: -10deg;
+  }
+}
+@keyframes pop {
+  0% {
+    scale: 0.88;
+    opacity: 0;
+  }
+  70% {
+    scale: 1.025;
+  }
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes dealIn {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+.guides
+  body:not(
+    :has(dialog[open], #offer:not([hidden]), #audioControls:popover-open)
+  )
+  #controls
+  .primary
+  button:enabled:not(:hover),
+.guides body:not(:has(dialog[open])) #offer .gold:enabled:not(:hover),
+.guides
+  dialog[open]
+  :is(
+    [data-cmd^="bid:"],
+    [data-cmd^="resume:"],
+    [data-cmd="extend"],
+    [data-cmd="insure"],
+    [data-cmd^="confirmPay:0"]
+  ):enabled:not(:hover) {
+  animation: invite calc(1.65 * var(--beat)) ease-in-out infinite;
+}
+.guides #controls [data-cmd="ready"] {
+  --glow: #47deba99;
+}
+.guides #controls .primary .pulse {
+  --glow: #ffba36cc;
+  animation-duration: calc(1.28 * var(--beat)) !important;
+}
+.guides #controls.lastPlayer .primary .pulse {
+  animation-duration: calc(1 * var(--beat)) !important;
+  --glow: #ff9836cc;
+}
+.guides #controls.urgent .primary button:enabled {
+  --glow: #ff5b35cc;
+  animation-duration: calc(0.82 * var(--beat)) !important;
+}
+.guides body:not(:has(dialog[open])) .roll:not(:hover) .die {
+  animation: wiggle calc(3 * var(--beat)) infinite;
+}
+html:not(.guides) .pulse,
+#controls .pulse:hover,
+body:has(dialog[open], #offer:not([hidden])) #controls .pulse {
+  animation: none;
+}
+html:not(.calm) #offer:not([hidden]),
+html:not(.calm) #dialog[open] {
+  animation: pop calc(0.2 * var(--beat)) ease-out;
+}
+html:not(.calm) #dialog[data-page="result"] .rank {
+  animation: dealIn calc(0.38 * var(--beat)) both;
+}
+#dialog[data-page="result"] .rank:nth-child(1) {
+  animation-delay: 0.45s;
+}
+#dialog[data-page="result"] .rank:nth-child(2) {
+  animation-delay: 0.3s;
+}
+#dialog[data-page="result"] .rank:nth-child(3) {
+  animation-delay: 0.15s;
+}
+.calm * {
+  animation: none !important;
+  transition: none !important;
+}
+.floating {
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  overflow: visible;
+  z-index: 1500;
+  font-weight: 900;
+}
+.flyingCard,
+.floatNote {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: #106659;
+  border: 2px solid #fff6ca;
+  box-shadow:
+    0 3px #0b2e42,
+    0 6px 13px #112c5070;
+  color: #fff9d4;
+  border-radius: 16px;
+  padding: 7px 14px;
+}
+.flyingCard {
+  font-size: 18px;
+  padding: 9px 14px 9px 8px;
+  --gem: #42bca8;
+  background: #16405b;
+  border-color: var(--gem);
+  box-shadow:
+    0 3px #092541,
+    0 0 20px var(--gem);
+}
+.flyingCard b {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--gem);
+  color: white;
+  border: 2px solid #ffffffc9;
+  font-size: 23px;
+}
+.reward1 {
+  --gem: #9663e5;
+}
+.reward2,
+.milestone {
+  --gem: #ffc841;
+  background: #773d21;
+  color: #fff4ac;
+}
+.floatNote.used {
+  background: #164568;
+}
+.flyingCoin {
+  height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #fff799 28%, #ffd21b 31%, #f59a15);
+  border: 3px solid #ffde5e;
+  box-shadow:
+    0 0 0 1px #9c5417,
+    0 3px #c47a19;
+}
+.balances b.rolling {
+  position: relative;
+  color: transparent !important;
+}
+.rolling:after {
+  content: attr(data-shown);
+  position: absolute;
+  inset: 0;
+  white-space: nowrap;
+  color: #037b58;
+}
+.rolling.down:after {
+  color: #b73629;
+}
+#controls .primary button:disabled {
+  animation: none !important;
+}
+.sparkle {
+  font-size: 22px;
+  filter: drop-shadow(0 1px 2px #684225);
+  background: transparent;
+  border: 0;
+}
+.halo {
+  width: 96px;
+  height: 96px;
+  border: 4px solid #f0ffff;
+  border-radius: 50%;
+  background: radial-gradient(transparent 40%, #52e5ffa8);
+  box-shadow: 0 0 18px #83faff;
+}
+.stamp {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  font-size: 26px;
+  color: #fff4d2;
+  background: #e76632;
+  border: 3px solid #632727;
+  border-radius: 9px;
+}
+.champion {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  color: #58351e;
+  font-size: 20px;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #fff0ab, #ffbf44, #ffe08a);
+}
+.champion canvas {
+  width: 70px;
+  height: 79px;
+  animation: wiggle calc(2.1 * var(--beat)) ease-in-out infinite;
+}
+#dice .cube {
+  animation-duration: calc(0.47 * var(--beat));
+}
+#dice strong {
+  animation-duration: calc(0.45 * var(--beat));
+}

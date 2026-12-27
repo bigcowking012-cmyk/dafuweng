@@ -1,7 +1,9 @@
+import { preferences, enabled } from "./motion.js";
+import { feedback, readBag, getBag } from "./feedback.js";
 import { roles } from "./roles.js";
 import { play } from "./sound.js";
 import { eligible, minimum, sources } from "./auction.js";
-import { cards, deck, movement, discount } from "./deck.js";
+import { give, cards, deck, movement, discount } from "./deck.js";
 import { inventory, selectCard, announce, factoryInfo } from "./panels.js";
 import { factoryQuota } from "./economy.js";
 import { stages, tuning } from "./industry.js";
@@ -25,7 +27,13 @@ import {
   arrow,
   signpost,
 } from "./city.js";
-import { updateMap, camera, inMotion } from "./map.js";
+import {
+  playerPoint,
+  arrivalDelay,
+  updateMap,
+  camera,
+  inMotion,
+} from "./map.js";
 let extra = 0,
   activeAuction = "",
   offset = 0;
@@ -102,12 +110,14 @@ function toast(text) {
 let lastPolicy = "",
   lastVisit = "",
   roomLimit = defaultDays;
+let diceGranted = false;
 let soloRole = 0;
 try {
   const saved = Number(localStorage.getItem("seaside-role"));
   if (Number.isInteger(saved) && roles[saved]) soloRole = saved;
 } catch {}
 function solo(limit = defaultDays) {
+  diceGranted = false;
   lastVisit = "";
   offset = 0;
   clearTimeout(timer);
@@ -665,6 +675,11 @@ function controls(p, t) {
       row +
       "</div>",
   );
+  getBag();
+  $("#controls").classList.toggle(
+    "lastPlayer",
+    !!remind && finished === g.players.length - 1,
+  );
 }
 
 function auctionPanel() {
@@ -858,6 +873,7 @@ function render() {
     !!code || !!p.roll || g.round !== 1 || g.over || !!g.sale;
   if (!code && $("#mode").disabled) html("#mode", "单人试玩");
   html("#friends", icon("friends") + (code ? "房间信息" : "好友联机"));
+  const fresh = resetMap;
   updateMap(g, me, resetMap);
   resetMap = false;
   calendar(g, p);
@@ -875,6 +891,7 @@ function render() {
   } else if (popup === "auction") close();
   clock();
   dashboard(g, p, code, seats);
+  feedback(g, p, fresh, arrivalDelay(), playerPoint);
   if (
     (popup === "insurance" && !p.visit) ||
     (grace && ["stock", "market", "bank"].includes(popup))
@@ -989,7 +1006,24 @@ function salePanel() {
   }
   clock();
 }
+let warnedRound = "";
 function clock() {
+  const urgent = !!(
+    code &&
+    seconds &&
+    g &&
+    !g.sale &&
+    !g.over &&
+    !player()?.ready &&
+    until > Date.now() &&
+    until - Date.now() <= 5000
+  );
+  $("#controls").classList.toggle("urgent", urgent);
+  if (urgent && warnedRound !== code + "/" + g.round) {
+    warnedRound = code + "/" + g.round;
+    if (enabled("guides")) play("item");
+  }
+
   for (const el of document.querySelectorAll("[data-time]"))
     el.textContent =
       (Math.max(0, +el.dataset.time - serverTime()) / 1000).toFixed(1) + " 秒";
@@ -1401,7 +1435,12 @@ function refresh() {
           )
           .join(""),
     );
-  if (popup === "items") panel("我的道具", inventory(g, p, btn));
+  if (popup === "motion")
+    panel("动态效果", preferences(!code && !ws && !g.over, diceGranted));
+  if (popup === "items") {
+    panel("我的道具", inventory(g, p, btn));
+    readBag();
+  }
   if (popup === "pick") panel(deck[sel].name, selectCard(g, p, sel, btn, site));
   if (popup === "rent" && p.rentDue)
     panel(
@@ -1481,9 +1520,10 @@ function refresh() {
   if (popup === "help")
     panel(
       "玩法指南",
-      (!code && g.round === 1 && !p.roll
-        ? btn("选择角色", "mode", "full")
-        : "") +
+      btn("动态效果与调试", "motion", "full") +
+        (!code && g.round === 1 && !p.roll
+          ? btn("选择角色", "mode", "full")
+          : "") +
         "<h3>每天一回合 · 按净资产排名</h3><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角在地块信息、精简地图与资产地图间切换。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
         joinSeconds +
         " 秒内有对手报名则暗标 " +
@@ -1514,6 +1554,7 @@ function refresh() {
         btn("无限回合", "endless", "full"),
     );
   if (popup === "result") {
+    const winner = [...g.players].sort((a, b) => worth(g, b) - worth(g, a))[0];
     let actions =
       !code || host === me
         ? g.final
@@ -1530,7 +1571,13 @@ function refresh() {
         : "<p>等待房主选择</p>";
     panel(
       "第 " + g.round + " 天 · " + (g.final ? "最终排名" : "阶段排名"),
-      "<h3>净资产排名</h3>" +
+      '<div class="champion">' +
+        icon("crown") +
+        '<canvas data-art="actor' +
+        winner.role +
+        '"></canvas><b>' +
+        esc(winner.name) +
+        " · 净资产第一</b></div>" +
         $("#ranks .list").innerHTML +
         '<div class="detail"><b>我的资产</b><br>' +
         Object.entries(balances(g, p))
@@ -1626,7 +1673,34 @@ function refresh() {
       popup === "lobby",
     );
 }
+$("#motionButton").addEventListener("click", () => {
+  $("#audioControls").hidePopover();
+  open("motion");
+});
+dlg.addEventListener("submit", (e) => {
+  if (e.target.id !== "debugDice") return;
+  e.preventDefault();
+  if (
+    code ||
+    ws ||
+    g.over ||
+    diceGranted ||
+    popup !== "motion" ||
+    !$("#debugEnable").checked
+  )
+    return;
+  if ($("#passphrase").value.trim().toUpperCase() !== "DICE99") {
+    $("#debugDice small").textContent = "密令不正确";
+    return;
+  }
+  diceGranted = true;
+  give(player(), cards.remote_dice, 99);
+  close();
+  render();
+  if (!enabled("items")) toast("已领取 99 枚遥控骰 · 本局有效");
+});
 function click(e) {
+  if (e.target.closest("#debugDice")) return;
   const el = e.target.closest("button");
   if (!el) {
     const r = e.target.closest("[data-focus]");

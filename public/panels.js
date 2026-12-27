@@ -21,7 +21,9 @@ export function inventory(g, p, btn) {
           : "静止时";
     const label = passive || manual ? timing : usable ? "使用" : "暂不可用";
     return (
-      '<article class="item tier' +
+      '<article data-card="' +
+      c.index +
+      '" class="item tier' +
       c.tier +
       '"><header><b><i>' +
       ["◆", "✦", "♛"][c.tier] +

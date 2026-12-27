@@ -18,6 +18,7 @@ export function hurt(g, p, type, id) {
   const blocked = take(p, "shield");
   if (!blocked) {
     p.cash -= value;
+    p.accident = { id, covered: p.cover >= g.round, value };
     const covered = p.cover >= g.round;
     if (covered) {
       p[type === "mine" ? "bank" : "cash"] += value;

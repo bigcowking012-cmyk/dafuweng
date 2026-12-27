@@ -277,6 +277,7 @@ function newEntrants(g, m, log) {
 }
 export function economy(g, log, notes) {
   const m = market(g);
+  for (const p of g.players) p.dividendPaid = 0;
   if (tuning.enabled.commerce) commerce(g, m, goods, log);
   for (const f of g.firms) {
     const k = f.id;
@@ -296,6 +297,7 @@ export function economy(g, log, notes) {
             );
           const div = f.dividend * p.hold[k];
           p.bank += div;
+          p.dividendPaid += div;
           notes[p.id].push(
             f.name +
               " · " +

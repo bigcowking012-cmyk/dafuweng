@@ -305,15 +305,23 @@ export function rarity(a, b) {
   const roll = Math.random() * 100;
   return roll < a ? 0 : roll < a + b ? 1 : 2;
 }
+// A bounded, private receipt list preserves gains and uses even in the same snapshot.
+function cardReceipt(p, index, count) {
+  const list = (p.cardFX ??= []);
+  list.push({ seq: (list.at(-1)?.seq ?? 0) + 1, index, count });
+  if (list.length > 12) list.shift();
+}
 export function take(p, id) {
   const i = cards[id];
   if (!p.cards[i]) return false;
   p.cards[i]--;
+  cardReceipt(p, i, -1);
   return true;
 }
 export function give(p, i, count = 1) {
   while (p.cards.length <= i) p.cards.push(0);
   p.cards[i] += count;
+  cardReceipt(p, i, count);
   return powers[i];
 }
 export function drawCard(p, tier = rarity(60, 34)) {

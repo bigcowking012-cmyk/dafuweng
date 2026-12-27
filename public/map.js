@@ -1,5 +1,14 @@
+import { fx as motion, enabled, quiet } from "./motion.js";
+import { coins, note } from "./feedback.js";
 import { loadAtlas, scenery } from "./atlas.js";
-import { garden, ellipse, pawn, effect } from "./neighborhood.js";
+import {
+  exitButton,
+  label,
+  garden,
+  ellipse,
+  pawn,
+  effect,
+} from "./neighborhood.js";
 import { play } from "./sound.js";
 import { colors, islands, sprite } from "./art.js";
 import {
@@ -29,7 +38,7 @@ loadAtlas(() => {
   islands(back, world, roads, tiles);
   draw();
 });
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
 const changes = new Map(),
   expressions = new Map();
 let idleTimer;
@@ -37,29 +46,122 @@ const previous = [];
 function color(i) {
   return colors[g.players[i].role];
 }
-function reaction(who, kind, at) {
-  if (!reducedMotion.matches) expressions.set(who, { kind, at });
+const lastDeals = [],
+  accidents = [],
+  completed = new Set();
+const actorPoints = [];
+export function playerPoint(who = id) {
+  const pos = actorPoints[who],
+    b = map.getBoundingClientRect();
+  if (pos && pos.x > 0 && pos.y > 0 && pos.x < b.width && pos.y < b.height)
+    return { x: b.left + pos.x, y: b.top + pos.y };
+  const face = document
+    .querySelector('#ranks [data-cmd="focus:' + who + '"] canvas')
+    ?.getBoundingClientRect();
+  if (face?.width)
+    return { x: face.x + face.width / 2, y: face.y + face.height / 2 };
+  return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+}
+export function arrivalDelay() {
+  return Math.max(0, (anim[id]?.end || 0) - performance.now());
+}
+function reaction(who, kind, at, message = "", double = false) {
+  if (who !== id && !motion.others) return;
+  if (enabled("actors")) expressions.set(who, { kind, at, message, double });
 }
 function captureLots(reset) {
   const now = performance.now();
   if (reset) {
     changes.clear();
     expressions.clear();
+    completed.clear();
   }
-  for (const t of g.board) {
-    if (!t.plot) continue;
-    const old = previous[t.parcel];
-    if (!reset && old && !reducedMotion.matches && t.owner >= 0) {
-      const build = t.owner === old.owner && t.lv > old.lv;
-      if (build || t.owner !== old.owner) {
-        changes.set(t.parcel, { at: now, build });
-        reaction(t.owner, "happy", now);
+  const at = (who) => Math.max(now, anim[who]?.end || 0);
+  const bought = new Map();
+  for (const p of g.players) {
+    const d = p.deal;
+    if (!reset && d && d.seq !== lastDeals[p.id]) {
+      bought.set(d.site, d);
+      if (d.op === "buy") {
+        reaction(
+          p.id,
+          "happy",
+          at(p.id),
+          "−" + d.amount.toLocaleString("en-US"),
+        );
+        if (enabled("building") && (motion.others || p.id === id))
+          changes.set(d.site, { at: at(p.id), build: false });
       }
     }
-    previous[t.parcel] = { owner: t.owner, lv: t.lv };
+    lastDeals[p.id] = d?.seq;
+    if (
+      !reset &&
+      p.id === id &&
+      p.warnings?.some((w) => w.includes("破产清算")) &&
+      lastRound !== g.round
+    )
+      reaction(id, "sad", now, "工厂清算");
+    if (!reset && p.accident && p.accident.id !== accidents[p.id]) {
+      reaction(
+        p.id,
+        "hurt",
+        at(p.id),
+        p.accident.covered ? "已理赔" : "−" + p.accident.value,
+      );
+    }
+    accidents[p.id] = p.accident?.id;
+  }
+  const streets = new Map();
+  for (const t of g.board) {
+    if (!t.plot) continue;
+    const old = previous[t.parcel],
+      owner = t.owner;
+    // Confirmation only changes the title. The purchase already played at debit.
+    if (!reset && old && owner >= 0 && owner === old.owner && t.lv > old.lv) {
+      const special = t.lv === 5 || (t.big && old.lv === 0);
+      const cost = bought.get(t.parcel)?.amount;
+      const gain = fee(t) - fee({ ...t, lv: old.lv });
+      if (enabled("building") && (motion.others || owner === id))
+        changes.set(t.parcel, { at: at(owner), build: true, special, gain });
+      reaction(
+        owner,
+        "happy",
+        at(owner),
+        cost ? "−" + cost.toLocaleString("en-US") : "免费升级",
+        special,
+      );
+    }
+    previous[t.parcel] = { owner, lv: t.lv };
+    if (!t.big) {
+      const same = streets.get(t.street);
+      streets.set(t.street, same == null || same === owner ? owner : -1);
+    }
+  }
+  for (const [street, owner] of streets) {
+    if (owner < 0) {
+      completed.delete(street);
+      continue;
+    }
+    if (!reset && !completed.has(street) && (owner === id || motion.others)) {
+      const b = map.getBoundingClientRect();
+      note(
+        g.players[owner].name + " · 集齐" + g.streets[street].name,
+        { x: b.left + b.width / 2, y: b.top + 100 },
+        "milestone",
+        2150,
+      );
+      if (enabled("building"))
+        for (const t of g.board)
+          if (t.plot && t.street === street)
+            changes.set(t.parcel, {
+              at: now + t.number * 80,
+              build: false,
+              special: true,
+            });
+    }
+    completed.add(street);
   }
 }
-
 const width = world.width + 3,
   height = world.height + 5;
 const dice = document.querySelector("#dice");
@@ -206,11 +308,7 @@ function box(c, x, y, w, h, r, fill, stroke = null, width = 2) {
   }
 }
 function text(c, value, x, y, size, color = ink) {
-  c.fillStyle = color;
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.font = "bold " + size + 'px "Noto Sans CJK SC",sans-serif';
-  c.fillText(value, x, y);
+  label(c, String(value), x, y, size, color, Infinity);
 }
 function context(el, w = el.clientWidth, h = el.clientHeight) {
   const dpr = Math.min(devicePixelRatio, 2);
@@ -410,10 +508,18 @@ function collectPayments(reset) {
   for (const event of g.payments) {
     if (event.id <= seenPayment) continue;
     const move = anim[event.payer];
-    const at =
-      move?.round === event.round && move.end ? move.end : performance.now();
+    const at = Math.max(
+      performance.now(),
+      move?.round === event.round ? move.end || 0 : 0,
+    );
     transfers.push({ ...event, at });
-    reaction(event.owner, "happy", at);
+    reaction(
+      event.owner,
+      "happy",
+      at,
+      "",
+      event.amount > g.players[event.owner].cash * 0.1,
+    );
     reaction(event.payer, "sad", at);
     seenPayment = event.id;
   }
@@ -446,7 +552,9 @@ function notifyPayment(e) {
   }, 3100);
 }
 function drawPayments(c, points, X, Y, ts) {
-  transfers = transfers.filter((e) => !e.shown || ts - e.at < 1650);
+  transfers = transfers.filter(
+    (e) => !e.shown || ts - e.at < 1650 / motion.speed,
+  );
   const rows = new Map();
   for (const e of transfers) {
     if (ts < e.at) continue;
@@ -454,8 +562,29 @@ function drawPayments(c, points, X, Y, ts) {
       e.shown = true;
       e.at = ts;
       notifyPayment(e);
+      if (e.owner === id || e.payer === id || motion.others) {
+        const from = playerPoint(e.payer),
+          to = playerPoint(e.owner);
+        const ratio =
+          e.amount / Math.max(1, g.players[e.payer].cash + e.amount);
+        coins(
+          from,
+          to,
+          ratio > 0.25 ? 8 : ratio > 0.1 ? 5 : ratio > 0.02 ? 3 : 1,
+        );
+        if (enabled("shake") && e.payer === id && ratio > 0.25)
+          map.animate(
+            [
+              { translate: "0" },
+              { translate: "4px" },
+              { translate: "-4px" },
+              { translate: "0" },
+            ],
+            200,
+          );
+      }
     }
-    const f = (ts - e.at) / 1650;
+    const f = (ts - e.at) / (1650 / motion.speed);
     const t = g.board[e.site],
       lot = t.plot;
     c.save();
@@ -533,7 +662,7 @@ function draw(ambient = false) {
     (world.width + 2 * pad) * unit,
     (world.height + 2 * pad) * unit,
   );
-  const time = reducedMotion.matches ? 0 : ts / 1000;
+  const time = enabled("water") ? ts / 1000 : 0;
   for (const [x, y] of [
     [12.3, 10.7],
     [22.8, 17.3],
@@ -566,6 +695,13 @@ function draw(ambient = false) {
         "#b1faffcc",
       );
     }
+    if (!overview && time) {
+      const r = unit * (0.024 + 0.018 * Math.cos(time * 2 + y));
+      const gx = sx + unit * 0.58,
+        gy = sy + unit * 0.2;
+      ellipse(c, gx, gy, r, r * 0.22, "#e8ffff");
+      ellipse(c, gx, gy, r * 0.18, r, "#e8ffff");
+    }
     ellipse(c, sx, sy, unit * 0.44, unit * 0.08, "#15658c77");
     scenery(c, 8, sx, sy + Math.sin(time * 1.7 + x) * unit * 0.04, unit * 0.8);
   }
@@ -583,17 +719,20 @@ function draw(ambient = false) {
       c.beginPath();
       c.moveTo(X(point.x), Y(point.y));
       c.lineTo(X(t.plot.x + (t.big ? dx : 0)), Y(t.plot.y));
-      c.lineWidth = 0.19 * unit;
-      c.strokeStyle = ink;
+      for (const [k, color] of [
+        [0.235, "#946341"],
+        [0.2, "#fff4cd"],
+        [0.17, "#e9bc8a"],
+      ]) {
+        c.lineWidth = k * unit;
+        c.strokeStyle = color;
+        c.stroke();
+      }
+      c.setLineDash([unit * 0.014, unit * 0.13]);
+      c.lineWidth = unit * 0.195;
+      c.strokeStyle = "#fff9dd";
       c.stroke();
-      c.lineWidth = 0.13 * unit;
-      c.strokeStyle =
-        visibleOwner(g, t) >= 0
-          ? color(visibleOwner(g, t))
-          : t.big
-            ? "#e69726"
-            : tints[t.d];
-      c.stroke();
+      c.setLineDash([]);
     }
     track(c, X, Y, unit);
     for (const [i, [x, y]] of [
@@ -657,11 +796,11 @@ function draw(ambient = false) {
       c.save();
       c.translate(x, y);
       const fx = changes.get(i),
-        age = fx ? (ts - fx.at) / 1000 : 2;
+        age = fx && ts >= fx.at ? ((ts - fx.at) * motion.speed) / 1000 : 2;
       drawLot(c, t, unit, g.auctions[i], lit, fx?.build || !t.lv ? age : 2);
       if (fx && !overview) {
         c.scale(unit / 100, unit / 100);
-        effect(c, age, fx.build, t.big);
+        effect(c, age, fx.build, t.big, fx.special, fx.gain);
       }
       c.restore();
     }
@@ -686,11 +825,20 @@ function draw(ambient = false) {
       c.translate(x, y);
       c.scale(unit / 100, unit / 100);
       if ((t.price && !t.office) || t.base === "blank") {
-        ellipse(c, 0, 3, 25, 17, "#383c55");
-        ellipse(c, 0, 0, 24, 16, lit ? "#ffc951" : "#f4cb8f", ink, 1.7);
-        ellipse(c, 0, -2, 23, 14, lit ? "#ffd870" : "#fff2d2", "#fffada", 1.7);
-        ellipse(c, 0, -2, 17, 10, lit ? "#ffdf97" : "#fff1d3", "#d9ae70", 1.25);
-        if (!t.big) ellipse(c, 0, -2, 3.5, 2.5, lit ? "#e87b24" : "#d5a56a");
+        const r = t.big ? 19 : 15;
+        ellipse(c, 0, 2, r, r * 0.74, "#192d435c");
+        ellipse(
+          c,
+          0,
+          0,
+          r,
+          r * 0.75,
+          lit ? "#ffd462" : "#dfb276",
+          "#fff3cb",
+          2.5,
+        );
+        ellipse(c, 0, -1, r * 0.76, r * 0.54, lit ? "#ffdf6a" : "#ffeed0");
+        if (!t.big) ellipse(c, 0, -1, 4, 3, "#b67f40");
       }
       if (t.price) {
         // Short matching tabs tie both road cells to their one roadside plot.
@@ -763,21 +911,6 @@ function draw(ambient = false) {
           box(c, side * 8 - 8, -31, 16, 12, 6, "#ffd445", ink, 2);
         c.restore();
       }
-      if (choices.includes(i)) {
-        box(c, -22, -19, 44, 44, 22, "#ac814a");
-        box(
-          c,
-          -22,
-          -22,
-          44,
-          44,
-          22,
-          i === preview ? "#eb653f" : "#154a60",
-          "#fffce5",
-          3,
-        );
-        text(c, arrow(me.pos, i), 0, 0, 24, "#fff");
-      }
       c.restore();
       if (overview && t.office) {
         const label = offices[t.office],
@@ -791,6 +924,43 @@ function draw(ambient = false) {
     }
   }
   c.drawImage(front, 0, 0, w, h);
+  // Only trace forced continuations. The next junction remains random.
+  if (choices.includes(preview)) {
+    let from = me.pos,
+      to = preview;
+    for (let j = 0; j < 3; j++) {
+      for (const fraction of [0.38, 0.57, 0.76]) {
+        const pt = roadPoint(from, to, fraction);
+        const radius =
+          unit *
+          (enabled("guides")
+            ? 0.042 + 0.012 * Math.cos(ts * 0.006 - 3 * j - fraction * 4)
+            : 0.045);
+        ellipse(c, X(pt.x), Y(pt.y), radius, radius, "#ffe27c", "#874a23", 1.2);
+      }
+      const next = exits({ pos: to, from });
+      if (next.length !== 1) break;
+      from = to;
+      to = next[0];
+    }
+  }
+  for (const i of choices) {
+    const a = tiles[i];
+    c.save();
+    c.translate(X(a.x), Y(a.y));
+    const scale = unit / 100;
+    c.scale(scale, scale);
+    const pulse =
+      enabled("guides") &&
+      !document.querySelector(
+        "dialog[open],#offer:not([hidden]),#audioControls:popover-open",
+      ) &&
+      preview == null
+        ? 0.5 - 0.5 * Math.cos(ts * 0.004 * motion.speed)
+        : 0;
+    exitButton(c, arrow(me.pos, i), i === preview, pulse);
+    c.restore();
+  }
   // Also group players following exactly the same route during simultaneous rolls.
   const groups = new Map();
   points.forEach((q, i) => {
@@ -799,58 +969,134 @@ function draw(ambient = false) {
     groups.get(key).push(i);
   });
   for (const group of groups.values())
-    group.forEach((i, rank) => {
-      const p = g.players[i],
-        q = points[i],
-        n = group.length;
-      const cols = n === 3 || n === 4 ? 2 : 3,
-        row = Math.floor(rank / cols),
-        count = Math.min(cols, n - row * cols);
-      const s = Math.max(
-        overview ? 16 : 26,
-        unit *
-          (n === 1
-            ? 0.82
-            : n === 2
-              ? 0.63
-              : n === 3
-                ? 0.53
-                : n === 4
-                  ? 0.5
-                  : 0.45),
-      );
-      const x = X(q.x) + ((rank % cols) - (count - 1) / 2) * s * 0.85;
-      const y = Y(q.y) + (n >= 3 ? (row - 0.5) * s * 0.83 : 0);
-      if (overview) {
-        box(
-          c,
-          x - 8,
-          y - 8,
-          16,
-          16,
-          8,
-          color(i),
-          i === id ? "white" : ink,
-          1.6,
+    group
+      .sort((a, b) => Number(a === id) - Number(b === id))
+      .forEach((i, rank) => {
+        const p = g.players[i],
+          q = points[i],
+          n = group.length;
+        const cols = n === 3 || n === 4 ? 2 : 3,
+          row = Math.floor(rank / cols),
+          count = Math.min(cols, n - row * cols);
+        const s = Math.max(
+          overview ? 16 : 26,
+          unit *
+            (n === 1
+              ? 0.82
+              : n === 2
+                ? 0.63
+                : n === 3
+                  ? 0.53
+                  : n === 4
+                    ? 0.5
+                    : 0.45),
         );
-        c.drawImage(art("hero" + p.role), x - 8, y - 8, 16, 16);
-      } else {
-        const e = expressions.get(i),
-          mood = e && ts >= e.at && ts - e.at < 1150 ? e.kind : "idle";
-        pawn(
-          c,
-          p,
-          x,
-          y + s * (n === 1 ? 0.29 : 0.39),
-          s,
-          i === id,
-          q,
-          reducedMotion.matches ? 0 : ts,
-          mood,
-          n > 1 || unit < 57 || infoMode === 1,
-        );
-      }
-    });
+        const x = X(q.x) + ((rank % cols) - (count - 1) / 2) * s * 0.98;
+        const y = Y(q.y) + (n >= 3 ? (row - 0.5) * s * 1.02 : 0);
+        actorPoints[i] = { x, y };
+        if (
+          !overview &&
+          q.moving &&
+          enabled("actors") &&
+          (i === id || motion.others)
+        ) {
+          const angle =
+            (["right", "down", "left", "up"].indexOf(q.dir) * Math.PI) / 2;
+          if (p.moveId === "acceleration" || p.moveId === "sweeper") {
+            c.save();
+            c.translate(x, y);
+            c.rotate(angle);
+            if (p.moveId === "sweeper") {
+              box(
+                c,
+                s * 0.24,
+                -s * 0.13,
+                s * 0.33,
+                s * 0.26,
+                5,
+                "#ffba3b",
+                ink,
+                2,
+              );
+              ellipse(c, s * 0.58, 0, s * 0.09, s * 0.2, "#bcebf4", ink, 2);
+            } else
+              for (let k = -1; k <= 1; k++)
+                box(
+                  c,
+                  -s * (0.78 + 0.03 * q.frame),
+                  s * k * 0.11,
+                  s * (k === 0 ? 0.47 : 0.35),
+                  3,
+                  2,
+                  "#fff2a2",
+                );
+            c.restore();
+          }
+        }
+        if (overview) {
+          box(
+            c,
+            x - 8,
+            y - 8,
+            16,
+            16,
+            8,
+            color(i),
+            i === id ? "white" : ink,
+            1.6,
+          );
+          c.drawImage(art("hero" + p.role), x - 8, y - 8, 16, 16);
+        } else {
+          const e = enabled("actors") && expressions.get(i);
+          const age = e ? (ts - e.at) * motion.speed : Infinity;
+          const live = age >= 0 && age < 1150;
+          const mood = live
+            ? e.kind
+            : !enabled("actors")
+              ? "idle"
+              : p.hotelDay === g.round
+                ? "sleep"
+                : p.ready
+                  ? "wait"
+                  : anim[i]?.at > ts
+                    ? "roll"
+                    : "idle";
+          pawn(
+            c,
+            p,
+            x,
+            y + s * (n === 1 ? 0.29 : 0.39),
+            s,
+            i === id,
+            q,
+            enabled("actors") ? ts : 0,
+            mood,
+            n > 1 || unit < 57 || infoMode === 1,
+            age,
+            e?.double,
+          );
+          if (live && e.message) {
+            const value = e.message;
+            const ty = y - s * 0.86 - 27 - 30 * (age / 1150);
+            c.save();
+            c.globalAlpha = Math.min(1, (1150 - age) / 260);
+            const w = Math.max(75, value.length * 13);
+            box(
+              c,
+              x - w / 2,
+              ty - 14,
+              w,
+              28,
+              13,
+              value.startsWith("−") ? "#bb4934" : "#116655",
+              "#fff5cb",
+              2,
+            );
+            text(c, value, x, ty, 16, "white");
+            c.restore();
+          }
+        }
+      });
   if (choices.includes(pointedExit) && !drag) {
     const q = tiles[pointedExit],
       tx = Math.max(133, Math.min(w - 133, X(q.x)));
@@ -1018,9 +1264,10 @@ function draw(ambient = false) {
   const landed = inMotion() && ts >= anim[id].end;
   if (!inMotion() || ts >= anim[id].at) dice.hidden = true;
   for (const a of anim) if (a?.route?.length && ts >= a.end) a.route = [];
-  for (const [k, e] of changes) if (ts - e.at >= 1240) changes.delete(k);
+  for (const [k, e] of changes)
+    if ((ts - e.at) * motion.speed >= 1450) changes.delete(k);
   for (const [k, e] of expressions)
-    if (ts - e.at >= 1150) expressions.delete(k);
+    if ((ts - e.at) * motion.speed >= 1150) expressions.delete(k);
   if (
     landed ||
     transfers.length ||
@@ -1031,13 +1278,18 @@ function draw(ambient = false) {
     frame = requestAnimationFrame(draw);
   else if (
     !overview &&
-    !reducedMotion.matches &&
+    (enabled("water") ||
+      enabled("actors") ||
+      (enabled("guides") && choices.length)) &&
     !document.hidden &&
     !document.querySelector("#dialog").open
   )
-    idleTimer = setTimeout(() => {
-      frame = requestAnimationFrame(() => draw(true));
-    }, 135);
+    idleTimer = setTimeout(
+      () => {
+        frame = requestAnimationFrame(() => draw(true));
+      },
+      choices.length && enabled("guides") ? 60 : 130,
+    );
 
   if (landed) map.dispatchEvent(new Event("arrived"));
 }
@@ -1047,6 +1299,7 @@ export function updateMap(newGame, me, reset) {
   g = newGame;
   id = me;
   if (reset) {
+    actorPoints.length = 0;
     drag = null;
     hover = -1;
     focusId = id;
@@ -1071,9 +1324,11 @@ export function updateMap(newGame, me, reset) {
         hover = -1;
       }
       const local = p.id === id && anim[p.id]?.round !== g.round;
-      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const at = performance.now() + (local ? (reduced ? 330 : spinTime) : 0);
-      const step = reduced ? 30 : Math.min(197, 1250 / p.roll);
+      const reduced = quiet();
+      const at =
+        performance.now() +
+        (local ? (reduced ? 260 : spinTime / motion.speed) : 0);
+      const step = reduced ? 30 : Math.min(197, 1250 / p.roll) / motion.speed;
       if (local) showDice(p);
       anim[p.id] = {
         at,
@@ -1142,7 +1397,17 @@ export function camera(cmd, n) {
 }
 function availableExits() {
   const p = g.players[id];
-  if (overview || inMotion() || g.over || p.ready || p.remaining || p.rentDue)
+  if (
+    overview ||
+    inMotion() ||
+    g.over ||
+    g.sale ||
+    p.ready ||
+    p.remaining ||
+    p.rentDue ||
+    p.hotelDay === g.round ||
+    p.project != null
+  )
     return [];
   const choices = exits(p);
   return choices.length > 1 ? choices : [];
@@ -1154,7 +1419,7 @@ function arrowHit(e) {
   const y = (e.clientY - b.top - b.height / 2) / unit + center.y;
   return (
     availableExits().find(
-      (i) => Math.hypot(x - tiles[i].x, y - tiles[i].y) <= 0.25,
+      (i) => Math.hypot(x - tiles[i].x, y - tiles[i].y) <= 0.29,
     ) ?? null
   );
 }
@@ -1251,12 +1516,12 @@ mini.onclick = (e) => {
   draw();
 };
 document.querySelector("#dialog").addEventListener("close", () => draw());
-reducedMotion.addEventListener("change", () => draw());
+document.addEventListener("baymotion", () => {
+  if (quiet()) {
+    changes.clear();
+    expressions.clear();
+  }
+  draw();
+});
 document.addEventListener("visibilitychange", draw);
 new ResizeObserver(draw).observe(map);
-
-document.querySelector("#dialog").addEventListener("close", () => draw());
-reducedMotion.addEventListener("change", () => draw());
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) draw();
-});
