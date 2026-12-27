@@ -1,0 +1,173 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { game, act, expire, settle, autoFinish, view } from "../public/game.js";
+import { tiles, neighbors } from "../public/city.js";
+import { eligible, valueOfLot } from "../public/auction.js";
+import { bankNeed, trade } from "../public/economy.js";
+
+function arrive(bank, steps = 1) {
+  const g = game(["甲", "乙"]);
+  g.boxes = [];
+  const p = g.players[0],
+    pos = tiles.findIndex((t) => t.office === "bank");
+  Object.assign(p, {
+    bank,
+    cash: -2000,
+    pos: neighbors[pos][0],
+    from: null,
+    direction: pos,
+    cards: [1, 0, 0],
+  });
+  const send = (op, n) => act(g, p, { op, n, round: g.round }, 100);
+  assert(send("roll", steps));
+  assert.equal(p.visit, "bank");
+  return { g, p, send, pos };
+}
+test("bank stop cannot close or borrow until cash is covered, or deposit is exhausted", () => {
+  const { p, send } = arrive(5000);
+  assert(!send("ready"));
+  assert(!send("loan"));
+  assert(!send("transfer", 1));
+  assert(send("transfer", -500));
+  assert(!send("ready"));
+  assert(send("transfer", -1500));
+  assert.equal(p.cash, 0);
+  assert(send("loan"));
+  for (const bank of [0, 800]) {
+    const { p, send } = arrive(bank);
+    if (bank) {
+      assert(!send("ready"));
+      assert(send("transfer", -bank));
+    }
+    assert.equal(p.cash, bank - 2000);
+    assert(send("ready"));
+  }
+});
+test("transit releases a necessary buy unit only and timeout takes the minimum exactly once", () => {
+  for (const manual of [true, false]) {
+    const { g, p, send, pos } = arrive(5000, 2);
+    p.orders = { 0: 2, s0: -1 };
+    p.hold.s0 = 1;
+    assert.equal(bankNeed(g, p).cuts[0].n, 1);
+    assert(!send("resume", pos));
+    assert(!send("transfer", -500));
+    if (manual) {
+      assert(send("releaseBuys"));
+      assert(!send("releaseBuys"));
+      assert(send("transfer", -2000));
+      assert(send("resume", pos));
+    } else autoFinish(g, p, 110);
+    assert.deepEqual(p.orders, { 0: 1, s0: -1 });
+    assert.equal(p.bank, 3000);
+    assert.equal(p.ledger.filter((e) => e.bank === -2000).length, 1);
+    assert(!send("resume", pos));
+  }
+});
+function weekend(round = 7) {
+  const g = game(["甲", "乙", "丙"]);
+  g.boxes = [];
+  g.round = round;
+  for (const p of g.players)
+    Object.assign(p, { cash: -10000, bank: 0, ready: true, roll: 2 });
+  return g;
+}
+test("distress depends only on liquid funds after subsidy, on completed weeks with property", () => {
+  for (const day of [6, 7]) {
+    const g = weekend(day);
+    const a = g.board.find((t) => t.price && !t.big);
+    a.owner = 0;
+    if (day === 7) g.players[0].cash = -1000;
+    settle(g, 0);
+    assert.equal(a.owner, 0);
+    assert(!g.sale);
+    assert.equal(g.round, day + 1);
+    if (day === 7) assert.equal(g.players[0].cash, 0);
+  }
+});
+test("weekly batch pays every seller before the first bid, retains levels and publishes once", () => {
+  const g = weekend();
+  const [p, q, buyer] = g.players;
+  Object.assign(buyer, { cash: 25000, bank: 10000, daysBalance: 60000 });
+  const a = g.board.find((t) => t.price && !t.big),
+    b = g.board.find((t) => t.price && t.big);
+  a.owner = 0;
+  Object.assign(b, { owner: 1, lv: 2, kind: 0 });
+  settle(g, 0);
+  assert.equal(g.sale.source, "debt_purchase");
+  assert(g.sale.preparing);
+  assert.equal(a.owner, -1);
+  assert.equal(b.owner, -1);
+  for (const [player, lot] of [
+    [p, a],
+    [q, b],
+  ])
+    assert.equal(player.cash, -9000 + Math.floor(0.75 * valueOfLot(lot)));
+  assert(!eligible(g.sale, 0));
+  assert(eligible(g.sale, 1));
+  assert(!view(g, 0).closing);
+  assert(!g.paper);
+  const cash = p.cash,
+    price = g.sale.base + 100,
+    deposit = buyer.bank;
+  settle(g, 50);
+  expire(g, 5000);
+  assert(
+    act(
+      g,
+      buyer,
+      { op: "raisePublic", k: g.sale.id, n: price, round: g.round },
+      5001,
+    ),
+  );
+  expire(g, 20001);
+  assert.equal(a.owner, 2);
+  assert.equal(g.sale.owner, 1);
+  assert.equal(p.cash, cash);
+  expire(g, 40001);
+  assert(!g.sale);
+  settle(g, 40002);
+  assert.equal(g.round, 8);
+  assert.equal(b.owner, -1);
+  assert.equal(b.lv, 2);
+  assert.equal(b.ask, Math.floor(0.75 * valueOfLot(b)));
+  assert.equal(g.paper.stories.filter((x) => x.includes("75%")).length, 2);
+  assert.equal(buyer.cash, 26000 - price);
+  assert.equal(buyer.bank, deposit);
+  assert.equal(g.firms[0].reports.length, 1);
+});
+test("a deficit can cost only one property per week", () => {
+  const g = weekend(),
+    lots = g.board.filter((t) => t.price && !t.big).slice(0, 2);
+  for (const t of lots) t.owner = 0;
+  for (const day of [7, 14]) {
+    g.round = day;
+    for (const p of g.players) p.roll = 2;
+    settle(g, 0);
+    assert.equal(g.sale.total, 1);
+    expire(g, 20000);
+    assert(!g.sale);
+    settle(g, 20001);
+    assert.equal(lots.filter((t) => t.owner === 0).length, 2 - day / 7);
+  }
+});
+test("partial fills book actual cost, net sale receipts and private bounded ledger", () => {
+  const { g, p, send } = arrive(5000);
+  assert(send("transfer", -2500));
+  for (let i = 0; i < 101; i++) assert(send("transfer", i % 2 ? 1 : -1));
+  assert.equal(p.ledger.length, 100);
+  const notes = [[], []],
+    price = g.firms[0].price;
+  g.players[1].hold[0] = 19;
+  p.orders[0] = 2;
+  trade(g, 0, notes);
+  assert.equal(p.fills[0].filled, 1);
+  assert.equal(p.fills[0].want, 2);
+  assert.equal(p.basis[0], price);
+  assert.equal(p.ledger[0].bank, -price);
+  p.orders[0] = -1;
+  trade(g, 0, notes);
+  assert.equal(p.basis[0], 0);
+  assert.equal(p.investments[0].returned, Math.floor(price * 0.95));
+  for (const k of ["orders", "ledger", "fills", "basis", "investments"])
+    assert(!(k in view(g, 1).players[0]));
+});

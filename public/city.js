@@ -1,3 +1,4 @@
+import { post } from "./ledger.js";
 import { discount, take, cards, drawCard, rarity, choose } from "./deck.js";
 export { powers } from "./deck.js";
 export const districts = [
@@ -510,8 +511,8 @@ function payOwner(g, p, t, amount, label, parts = [[t.parcel, amount]]) {
     h.last = g.round;
   }
   const owner = g.players[t.owner];
-  p.cash -= amount;
-  owner.cash += amount;
+  post(g, p, -amount, 0, t.name + " · 支付" + label, "地产");
+  post(g, owner, amount, 0, t.name + " · 收到" + p.name + "的" + label, "地产");
   owner.notes.push(t.name + " " + label + " +" + amount);
   g.payments.push({
     id: ++g.paymentId,
@@ -575,7 +576,7 @@ function visit(g, p, t) {
   const coupon = !self && take(p, "consumption_coupon");
   const price = self ? 0 : coupon ? Math.floor(fee(t) / 2) : fee(t);
   if (price) payOwner(g, p, t, price, feeNames[k]);
-  owner.cash -= cost;
+  post(g, owner, -cost, 0, t.name + " · 经营成本", "地产");
   let result = "",
     prize = 0;
   if (k === 0) {
@@ -595,8 +596,8 @@ function visit(g, p, t) {
     result = "施工委托 · 第 " + (g.round + wait) + " 天交付";
   } else if (k === 4) {
     prize = self ? 0 : random(7) * unit;
-    owner.cash -= prize;
-    p.cash += prize;
+    post(g, owner, -prize, 0, "游乐园派彩", "地产");
+    post(g, p, prize, 0, "游乐园奖金", "地产");
     result = self
       ? "业主游玩，净额 0"
       : "奖金 +" + prize + " · 游客净额 " + (prize - price);
@@ -636,7 +637,7 @@ export function land(g, p) {
     p.rentDue = { amount, parts: contributors(t, g), end: p.landedAt + 8500 };
     if (!p.cards[cards.free_pass]) resolveRent(g, p, false);
   } else if (t.base === "park") {
-    p.cash += 450;
+    post(g, p, 450, 0, "公园补贴");
     record(g, p, "公园 +450");
   }
 }

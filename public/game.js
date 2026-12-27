@@ -1,5 +1,7 @@
+import { post } from "./ledger.js";
 import {
   previewMs,
+  buyDistressed,
   valueOfLot,
   bidPublic,
   beginSale,
@@ -19,6 +21,9 @@ import { cards, take, give, discount } from "./deck.js";
 import { move, useCard, resolveCards } from "./actions.js";
 import { interest, tuning } from "./industry.js";
 import {
+  bankNeed,
+  releaseBuys,
+  coverDebt,
   assets,
   order,
   goods,
@@ -176,7 +181,7 @@ function commitSale(g, i, a) {
     const q = g.players[id];
     if (q === winner) {
       const back = Math.min(best, Math.max(1000, Math.floor(best / 2)));
-      q.cash += back;
+      post(g, q, back, 0, t.name + " · 购地补贴", "地产");
       record(g, q, "购地补贴 +" + back);
     } else {
       give(q, cards.buy_coupon);
@@ -185,11 +190,11 @@ function commitSale(g, i, a) {
   }
   if (!t.lv) t.kind = -1;
   winner.managed = true;
-  winner.cash -= best - a.price;
+  post(g, winner, a.price - best, 0, t.name + " · 竞购补扣", "地产");
   for (const id of a.members)
     if (id !== winner.id) {
       const loser = g.players[id];
-      loser.cash += a.price;
+      post(g, loser, a.price, 0, t.name + " · 竞购退款", "地产");
       record(g, loser, "落标 · 退回 " + a.price);
     }
   record(
@@ -285,6 +290,11 @@ export function act(g, p, a, now = Date.now()) {
   if (!p || g.over || a.round !== g.round) return false;
   const { op, n, k } = a;
   if (g.sale) return bidPublic(g, p, a, now);
+  if (p.visit === "bank" && p.cash < 0 && p.bank > 0) {
+    if (op === "releaseBuys") return !p.ready && releaseBuys(g, p);
+    if (op !== "transfer" || !(n < 0) || bankNeed(g, p).cuts.length)
+      return false;
+  }
   if (p.project != null) return op === "complete" && completeJob(g, p, n, k);
   if (op === "decline" && purchaseOpen(g, p, now) && k === p.pos) {
     p.declined = true;
@@ -396,7 +406,7 @@ export function act(g, p, a, now = Date.now()) {
     }
     auction.members.push(p.id);
 
-    p.cash -= salePrice(g, t);
+    post(g, p, -salePrice(g, t), 0, t.name + " · 购地预付", "地产");
     p.deal = {
       seq: (p.deal?.seq ?? 0) + 1,
       site: t.parcel,
@@ -428,7 +438,7 @@ export function act(g, p, a, now = Date.now()) {
       record(g, p, "使用建设券");
     }
     improve(g, t);
-    p.cash -= amount;
+    post(g, p, -amount, 0, t.name + " · 建设", "地产");
     const history = (t.history ??= {});
     history.spent = (history.spent || 0) + amount;
     p.deal = { seq: (p.deal?.seq ?? 0) + 1, site: t.parcel, op, amount };
@@ -442,8 +452,7 @@ export function act(g, p, a, now = Date.now()) {
     (n < 0 || p.cash - locked(g, p) >= n) &&
     p.bank + n >= reserve(g, p)
   ) {
-    p.bank += n;
-    p.cash -= n;
+    post(g, p, -n, n, n > 0 ? "存入银行" : "提取现金", "转账");
   } else if (op === "order") return order(g, p, k, n);
   else return false;
   return true;
@@ -456,6 +465,7 @@ export function autoFinish(g, p, now = Date.now()) {
   autoProjects(g, p);
   if (p.hotelDay === g.round) return;
   if (!p.roll) act(g, p, { op: "roll", round: g.round }, now);
+  if (p.visit === "bank") coverDebt(g, p);
   if (p.visit === "navigate") p.nav = false;
   if (p.remaining) advance(g, p, now, true);
   resolveRent(g, p, false);
@@ -479,7 +489,8 @@ export function bot(g, p, now = Date.now()) {
   else play("roll");
   do {
     route.push(...p.route);
-    if (p.visit === "bank" && p.cash < 6000)
+    if (p.visit === "bank" && p.cash < 0) coverDebt(g, p);
+    else if (p.visit === "bank" && p.cash < 6000)
       play("transfer", -Math.min(3000, p.bank - reserve(g, p)));
     if (p.visit === "market" && g.firms.length)
       play("order", 1 + random(2), g.firms[random(g.firms.length)].id);
@@ -510,6 +521,7 @@ export function view(g, id) {
     };
   return {
     ...g,
+    closing: undefined,
     deferred: undefined,
     auctions,
     players: g.players.map((p, i) => {
@@ -522,6 +534,10 @@ export function view(g, id) {
         basis,
         notes,
         direction,
+        ledger,
+        fills,
+        investments,
+        totalInterest,
         weeklyIncome,
         report,
         receipts,
@@ -548,7 +564,7 @@ function publishWeek(g, log) {
         " 周",
     );
   for (const p of g.players) {
-    p.cash += subsidy;
+    post(g, p, subsidy, 0, "城市扶持补贴");
     if (subsidy) p.notes.push("城市扶持补贴 · 现金 +" + subsidy);
     p.weeklyIncome = {
       day,
@@ -605,11 +621,12 @@ function publishWeek(g, log) {
     );
   const urgent = log.find((x) => x.includes("破产") || x.includes("清算"));
   if (urgent) stories.unshift(urgent);
-  g.paper = { day, week, stories, average };
+  g.closing = { day, week, stories, average, featured: featured?.id };
 }
 export function settle(g, now = Date.now()) {
   if (g.sale || g.over || Object.keys(g.auctions).length) return;
   const ps = g.players;
+  if (g.closing) return finalize(g, g.live);
   for (const p of ps) autoFinish(g, p, now);
   if (g.queue.length) {
     for (const p of ps) p.ready = true;
@@ -646,10 +663,26 @@ export function settle(g, now = Date.now()) {
   for (const p of ps) p.orders = {};
   resolveCards(g, log);
   for (const p of ps) interest(g, p);
-  if (weekClose) publishWeek(g, log);
-
-  for (const p of ps) {
-    p.report = notes[p.id];
+  if (weekClose) {
+    publishWeek(g, log);
+    if (buyDistressed(g)) {
+      g.live = log;
+      for (const p of ps) p.ready = true;
+      beginSale(g, now);
+      return;
+    }
+  }
+  finalize(g, log);
+}
+// Debt auctions resume here, never at the economic close.
+function finalize(g, log) {
+  if (g.closing) {
+    g.paper = g.closing;
+    delete g.closing;
+  }
+  g.live = [];
+  for (const p of g.players) {
+    p.report = p.notes;
     p.delta = worth(g, p) - p.opening;
     p.opening = worth(g, p);
     p.notes = [];

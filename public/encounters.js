@@ -1,3 +1,4 @@
+import { post, entry } from "./ledger.js";
 import { enqueue, candidates } from "./auction.js";
 import { choose, rarity, take, drawCard, powers, fates } from "./deck.js";
 import { record, canImprove, improve, damage } from "./city.js";
@@ -17,11 +18,17 @@ export function hurt(g, p, type, id) {
   let result = "护身卡挡下" + name + " · 净损失 0";
   const blocked = take(p, "shield");
   if (!blocked) {
-    p.cash -= value;
+    post(g, p, -value, 0, name);
     p.accident = { id, covered: p.cover >= g.round, value };
     const covered = p.cover >= g.round;
     if (covered) {
-      p[type === "mine" ? "bank" : "cash"] += value;
+      post(
+        g,
+        p,
+        type === "mine" ? 0 : value,
+        type === "mine" ? value : 0,
+        "保险赔付 · " + name,
+      );
       g.insurance.claims += value;
     }
     result =
@@ -149,7 +156,14 @@ export function fate(g, p) {
     ])
       pool[id] = () => enqueue(g, id, p);
   const event = choose(fates.filter((e) => e.tier === tier && pool[e.id]));
+  const before = [p.cash, p.bank];
   const result = pool[event.id](p);
+  if (!["fall", "crash"].includes(event.id)) {
+    const dc = p.cash - before[0],
+      db = p.bank - before[1];
+    if (dc || db)
+      entry(g, p, dc, db, "命运 · " + event.name, dc === -db ? "转账" : "其他");
+  }
   p.fate = { ...event, key, day: g.round, result };
   record(g, p, "命运 · " + event.name + " · " + result);
 }

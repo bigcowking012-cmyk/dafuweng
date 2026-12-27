@@ -126,7 +126,7 @@ export function dashboard(g, p, code, seats) {
  </div>
  <div class="balances"><div>${icon("cash")} 随身现金<b>${money(p.cash)}</b></div><div>${icon("bank")} 银行存款<b>${money(p.bank)}</b></div></div>
  <div class="walletActions">
- ${btn(icon("factory") + "工厂", "market")}${btn(icon("chart") + "股票", "stock")}${btn(icon("bank") + "银行", "bank")}
+ ${btn(icon("factory") + "工厂" + (g.firms.some((f) => f.stage && p.hold[f.id]) ? " ⚠" : ""), "market")}${btn(icon("chart") + "股票", "stock")}${btn(icon("bank") + "银行", "bank")}
  </div>`,
   );
   html(

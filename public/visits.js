@@ -1,5 +1,7 @@
+import { post } from "./ledger.js";
 import { hurt, openBox, fate } from "./encounters.js";
 export { hurt };
+import { coverDebt } from "./economy.js";
 import { tiles, random, walk, land, record, exits } from "./city.js";
 export const rules = {
   boxes: 4,
@@ -47,6 +49,7 @@ export function advance(g, p, now, skip = false) {
     }
     const office = tiles[p.pos].office;
     if (skip && p.nav && exits(p).length > 1) p.nav = false;
+    if (skip && office === "bank") coverDebt(g, p);
     if (office && (!p.remaining || (!skip && office !== "insurance"))) {
       p.visit = office;
       break;
@@ -69,7 +72,7 @@ export function insure(g, p) {
     days = die * rules.insuranceDays,
     premium = days * rules.premium;
   p.cover = Math.max(g.round - 1, p.cover) + days;
-  p.cash -= premium;
+  post(g, p, -premium, 0, "海湾保险 · 保费");
   g.insurance.premiums += premium;
   p.visit = null;
   p.policy = { day: g.round, die, premium };
@@ -83,7 +86,7 @@ export function insure(g, p) {
 export function borrow(g, p) {
   if (p.visit !== "bank" || p.remaining || p.loan) return false;
   p.loan = { due: g.round + rules.term, amount: rules.repayment };
-  p.cash += rules.loan;
+  post(g, p, rules.loan, 0, "银行贷款到账", "贷款");
   record(
     g,
     p,
@@ -107,7 +110,7 @@ export function closeDay(g) {
     );
   for (const p of g.players) {
     if (p.loan?.due === g.round) {
-      p.cash -= p.loan.amount;
+      post(g, p, -p.loan.amount, 0, "自动偿还贷款", "贷款");
       record(g, p, "偿还贷款 −" + p.loan.amount);
       p.loan = null;
     }

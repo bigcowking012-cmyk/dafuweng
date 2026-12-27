@@ -2714,3 +2714,718 @@ html:not(.calm) .lotPicture::after {
     padding: 6px 0;
   }
 }
+
+/* The three financial venues keep the visit action visible while facts scroll. */
+#dialog:is([data-page="bank"], [data-page="market"], [data-page="stock"]) {
+  --brand: #086c62;
+  --wash: #d9eee7;
+  --deep: #184553;
+  --finInk: #163c4d;
+  --line: #cadfd8;
+  --surface: #fffdf5;
+  padding: 0;
+  width: min(1000px, 94vw);
+  height: min(746px, 94svh);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.46;
+  background: var(--surface);
+  color: var(--finInk);
+  font-variant-numeric: tabular-nums;
+}
+#dialog[open]:is(
+    [data-page="bank"],
+    [data-page="market"],
+    [data-page="stock"]
+  ) {
+  display: flex;
+}
+#dialog[data-page="bank"] {
+  width: min(760px, 94vw);
+  height: min(614px, 94svh);
+}
+#dialog[data-page="stock"] {
+  --brand: #1e618b;
+  --deep: #142a47;
+  --surface: #122742;
+  --wash: #1c3958;
+  --line: #355374;
+  --finInk: #e7f5ff;
+  width: min(960px, 94vw);
+  height: min(750px, 94svh);
+}
+#dialog[data-page="market"] {
+  --brand: #b75321;
+  --deep: #793712;
+  --wash: #f9ead3;
+  --line: #e6d4bd;
+}
+#dialog:is([data-page="bank"], [data-page="market"], [data-page="stock"])
+  .head {
+  position: static;
+  flex: none;
+  margin: 0;
+  padding: 11px 22px;
+  background: linear-gradient(112deg, var(--deep), var(--brand));
+  border-bottom: 3px solid #ffc95b;
+}
+#dialog:is([data-page="bank"], [data-page="market"], [data-page="stock"])
+  .head
+  small {
+  font-weight: 500;
+  font-size: 13px;
+  border: 1px solid #fff8;
+  border-radius: 14px;
+  padding: 2px 11px;
+}
+#dialog:is([data-page="bank"], [data-page="market"], [data-page="stock"])
+  button:not(.ok, .gold, .x, .sell) {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--finInk);
+  box-shadow: 0 2px var(--line);
+  font-size: 14px;
+  padding: 6px 12px;
+}
+#dialog .finTabs {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 3px;
+  background: var(--wash);
+  border-radius: 11px;
+  flex: none;
+}
+#dialog .finTabs button:not(.ok, .gold, .x, .sell) {
+  flex: 1;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-weight: 650;
+  padding: 6px 9px;
+}
+#dialog .finTabs button.on:not(.ok, .gold, .x, .sell) {
+  color: white;
+  background: var(--brand);
+  box-shadow: 0 2px 4px #0b1d3020;
+}
+#dialog .finTabs button:hover,
+#dialog .railScroll button:hover {
+  translate: none;
+  filter: brightness(0.96);
+}
+#dialog[data-page="stock"] button:hover {
+  outline: 1px solid #7dbecb;
+}
+#dialog .finIcon,
+#dialog .moneyArt,
+#dialog .plantArt {
+  stroke: #173c54;
+  stroke-width: 2.6;
+  fill: none;
+}
+.walletPair {
+  display: flex;
+  gap: 15px;
+  margin: 18px 21px 16px;
+  position: relative;
+}
+.walletPair > div {
+  position: relative;
+  flex: 1;
+  border-radius: 18px;
+  padding: 15px 18px 18px;
+  background:
+    repeating-radial-gradient(
+      ellipse at 95% 40%,
+      transparent 0 8px,
+      #fff2 9px 10px
+    ),
+    linear-gradient(110deg, #ffdc8a, #ffb747);
+  box-shadow: 0 4px #ce8231;
+  color: #643713;
+}
+.walletPair > div + div {
+  background:
+    repeating-radial-gradient(
+      ellipse at 95% 40%,
+      transparent 0 8px,
+      #fff1 9px 10px
+    ),
+    linear-gradient(110deg, #08645d, #2bac93);
+  box-shadow: 0 4px #08464b;
+  color: white;
+}
+.moneyArt {
+  width: 112px;
+  height: 98px;
+  position: absolute;
+  bottom: 18px;
+  right: 7px;
+}
+.walletPair strong {
+  display: block;
+  font-size: 31px;
+  margin: 2px 0;
+  position: relative;
+  z-index: 1;
+}
+.walletPair small {
+  font-size: 13px;
+  font-weight: 600;
+}
+#dialog[data-page="bank"] > .finTabs {
+  margin: 3px 21px 6px;
+}
+.finScroll,
+.railScroll {
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.bankBody {
+  padding: 10px 22px;
+  flex: 1;
+}
+.bankBody .finTabs {
+  width: 75%;
+  margin: 0 auto 12px;
+}
+.quickAmounts,
+.bankInput,
+.keep,
+.ticker,
+.ticketControls,
+.finFoot,
+.quoteHead,
+.cashRow,
+.weekDots,
+.chart12 > div,
+.supply,
+.supplyBox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.quickAmounts button,
+.bankInput input,
+.weekDots span {
+  flex: 1;
+}
+.keep {
+  margin: 12px 0;
+  color: #426361;
+  font-size: 14px;
+}
+.bankInput {
+  margin-top: 12px;
+}
+.bankInput input {
+  padding: 8px 12px;
+  border: 1px solid #adc5bc;
+  background: white;
+  min-width: 60px;
+}
+.preview12 {
+  color: #167365;
+  margin-top: 6px;
+  font-weight: 700;
+  text-align: center;
+}
+.finHint,
+.finEmpty {
+  font-size: 14px;
+  line-height: 1.55;
+  opacity: 0.84;
+}
+.finEmpty {
+  text-align: center;
+  padding: 28px 5px;
+}
+#dialog > .finHint {
+  padding: 9px;
+  background: var(--wash);
+  text-align: center;
+}
+.metrics {
+  display: flex;
+  background: var(--wash);
+  border-radius: 12px;
+  padding: 10px 0;
+  flex: none;
+}
+.metrics > div {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  text-align: center;
+}
+.metrics > div + div {
+  border-left: 1px solid var(--line);
+}
+.metrics small,
+.quoteHead small,
+.supplyBox small {
+  opacity: 0.83;
+  font-size: 13px;
+}
+.metrics b {
+  font-size: 19px;
+}
+.cashRow,
+.ticker,
+.chart12 > div,
+.quoteHead {
+  justify-content: space-between;
+}
+.cashRow {
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.cashRow span {
+  opacity: 0.88;
+}
+.cashRow b {
+  text-align: right;
+}
+.weekDots {
+  margin: 19px 0 12px;
+  font-size: 14px;
+  text-align: center;
+}
+.weekDots span {
+  border-top: 7px solid var(--wash);
+  padding-top: 7px;
+}
+.weekDots .today {
+  border-color: #ffa531;
+}
+.weekDots .past {
+  border-color: var(--brand);
+}
+.contract {
+  border: 4px double #ccb380;
+  border-radius: 12px;
+  padding: 10px 17px;
+  text-align: center;
+  background: #fffae7;
+  position: relative;
+}
+.contract h3,
+.exMain h3 {
+  margin: 4px 0 8px;
+  font-size: 19px;
+}
+.contract progress {
+  accent-color: #c5752f;
+  width: 100%;
+  margin-top: 6px;
+}
+.finWarning {
+  background: #ffe3c9;
+  color: #8d351b;
+  border-left: 5px solid #db582b;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 14px;
+}
+.finWarning details {
+  background: transparent;
+}
+.finWarning button {
+  margin-left: 9px;
+}
+#dialog .in {
+  color: #00785e;
+}
+#dialog .out {
+  color: #bb392f;
+}
+.entries > div:not(.finEmpty) {
+  display: grid;
+  grid-template-columns: 78px 1fr 108px 108px;
+  gap: 8px;
+  border-bottom: 1px dashed var(--line);
+  font-size: 14px;
+  padding: 8px 0;
+}
+.entries span:nth-last-child(-n + 2) {
+  text-align: right;
+}
+.finFoot {
+  padding: 10px 21px 14px;
+  justify-content: center;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  flex: none;
+}
+.finFoot .pair {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  margin: 0;
+}
+#dialog .finFoot button {
+  margin: 0;
+  flex: 1;
+  height: 43px;
+}
+#dialog > .metrics {
+  margin: 13px 16px 0;
+}
+.exBody {
+  display: grid;
+  grid-template-columns: 224px 1fr;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
+}
+.finRail,
+.exMain {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: 10px;
+}
+.railScroll {
+  padding: 0 4px 4px 0;
+}
+#dialog .railScroll button:not(.ok, .gold, .x, .sell) {
+  width: 100%;
+  gap: 9px;
+  padding: 10px 9px;
+  text-align: left;
+  margin-bottom: 9px;
+  border-radius: 13px;
+}
+#dialog .railScroll button.picked:not(.ok, .gold, .x, .sell) {
+  background: var(--wash);
+  border-color: var(--brand);
+  box-shadow:
+    0 2px var(--brand),
+    inset 3px 0 var(--brand);
+}
+.railScroll button > div {
+  display: grid;
+  gap: 4px;
+}
+.railScroll button > div + div {
+  text-align: right;
+  margin-left: auto;
+}
+.railScroll span,
+.railScroll small {
+  font-size: 13px;
+  opacity: 0.88;
+}
+.railScroll .finIcon,
+.quoteHead .finIcon {
+  width: 40px;
+  height: 40px;
+}
+.exMain > .finScroll {
+  flex: 1;
+  padding: 0 4px;
+}
+.exMain .metrics {
+  margin: 10px 0;
+}
+.exMain .finScroll > .finTabs {
+  width: 330px;
+}
+.plantHero {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(90deg, #e9f5ed, #cef1f7);
+  border: 1px solid #accfc9;
+  border-radius: 13px;
+  overflow: hidden;
+}
+.plantHero > div {
+  padding: 8px 13px;
+  font-size: 13px;
+  flex: 1;
+}
+.plantHero h3 {
+  margin: 1px 0;
+  font-size: 22px;
+}
+.plantHero b {
+  display: block;
+  color: #0c7967;
+  margin-top: 6px;
+}
+.plantHero .plantArt {
+  width: 62%;
+  height: auto;
+  align-self: stretch;
+  background: #8bdaf1;
+}
+.plantHero small {
+  color: #89562c;
+  font-weight: 800;
+  font-size: 13px;
+}
+.supplyBox {
+  gap: 22px;
+  margin: 8px 0;
+}
+.supplyBox > div:first-child {
+  flex: 1;
+}
+.supplyBox small {
+  display: block;
+}
+.supply {
+  margin-bottom: 3px;
+}
+.supply > i {
+  flex: 1;
+  background: #e5e8df;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.supply > i > i {
+  background: #207b9a;
+  display: block;
+  height: 10px;
+  border-radius: 8px;
+}
+.supply + .supply > i > i {
+  background: #ee9c30;
+}
+.supply b {
+  min-width: 50px;
+  text-align: right;
+}
+.chain {
+  font-size: 14px;
+}
+.chain summary {
+  cursor: pointer;
+  padding: 6px;
+}
+.quoteHead {
+  margin-bottom: 10px;
+}
+.quoteHead strong {
+  font-size: 24px;
+}
+.quoteHead b {
+  font-size: 19px;
+  margin: 0 9px;
+}
+#dialog[data-page="stock"] .rise {
+  color: #ff897e;
+}
+#dialog[data-page="stock"] .fall {
+  color: #43dea4;
+}
+#dialog[data-page="market"] .rise {
+  color: #bf3824;
+}
+#dialog[data-page="market"] .fall {
+  color: #008b6c;
+}
+.chart12 {
+  position: relative;
+  margin: 9px 0;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.chart12 svg {
+  display: block;
+  width: 100%;
+  height: clamp(98px, calc(48svh - 265px), 141px);
+  stroke: none;
+}
+.chart12 svg text {
+  stroke: none;
+}
+.chart12 .hitChart:hover {
+  fill: #80d0ea22;
+  cursor: crosshair;
+}
+.chart12 output {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 27px;
+  color: #fffdf5;
+  background: #153353eb;
+  padding: 4px 8px;
+  border-radius: 6px;
+  width: max-content;
+  max-width: 98%;
+  pointer-events: none;
+  z-index: 2;
+}
+.twin {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.twin .chart12 svg {
+  height: 115px;
+}
+.twin text {
+  font-size: 20px;
+}
+.ticket {
+  border: 1px solid var(--line);
+  background: var(--wash);
+  border-radius: 14px;
+  padding: 8px 13px;
+  position: relative;
+}
+.ticker {
+  min-height: 22px;
+  font-size: 14px;
+  gap: 7px;
+}
+.ticker small {
+  margin-left: auto;
+  opacity: 0.78;
+}
+.ticketControls {
+  margin: 6px 0;
+  gap: 7px;
+}
+.ticketControls strong {
+  text-align: center;
+  min-width: 98px;
+}
+.ticketControls .finTabs {
+  padding: 0;
+}
+#dialog .ticketControls button:not(.ok, .gold, .x, .sell) {
+  padding: 7px 11px;
+}
+#dialog .ticketControls .finTabs button:not(.on) {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.ticketControls button:last-child:not(.finTabs button) {
+  flex: 1;
+}
+.sell {
+  background: #be5432;
+  color: white;
+}
+.quota12 {
+  color: var(--brand);
+  font-weight: 800;
+}
+.transactionTag {
+  position: absolute;
+  top: 2px;
+  right: 16px;
+  background: #0c564f;
+  color: #fff1ac;
+  box-shadow: 0 4px 12px #14253436;
+  border: 2px solid #e5b967;
+  border-radius: 9px;
+  padding: 7px 13px;
+  pointer-events: none;
+  z-index: 3;
+}
+html:not(.calm) .transactionTag {
+  animation: stamp12 0.32s ease-out;
+}
+html:not(.calm) .truck {
+  animation: drive12 11s linear infinite;
+}
+html:not(.calm) .steam {
+  animation: steam12 2.7s linear infinite;
+}
+html:not(.calm) .mill {
+  animation: mill12 8s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+html:not(.calm) .alarm {
+  animation: steam12 1.8s ease infinite;
+}
+html:not(.calm) .slower .truck {
+  animation-duration: 19s;
+}
+html:not(.calm) .chart12 polyline {
+  animation: plot12 0.45s ease-out;
+}
+@keyframes plot12 {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes drive12 {
+  from {
+    translate: -45px 0;
+  }
+  to {
+    translate: 563px 0;
+  }
+}
+@keyframes mill12 {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes steam12 {
+  to {
+    translate: 8px -10px;
+    opacity: 0.16;
+  }
+}
+@keyframes stamp12 {
+  from {
+    scale: 1.5;
+    rotate: -8deg;
+    opacity: 0;
+  }
+}
+@media (max-height: 810px) {
+  #dialog > .metrics {
+    margin-top: 9px;
+    padding: 6px 0;
+  }
+  .exBody {
+    padding-block: 9px;
+  }
+  .chart12 {
+    padding-block: 4px;
+    margin: 5px 0;
+  }
+  .chart12 svg text {
+    font-size: 15px;
+  }
+  .walletPair > div {
+    padding: 11px 17px;
+  }
+  .exMain .metrics {
+    padding: 6px 0;
+    margin: 6px 0;
+  }
+  .exMain .finScroll > .finTabs button {
+    padding: 3px;
+  }
+  .quoteHead {
+    margin: 0 0 5px;
+  }
+  .plantHero .plantArt {
+    width: 54%;
+  }
+  .finFoot {
+    padding-block: 6px 10px;
+  }
+}

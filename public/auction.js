@@ -1,9 +1,11 @@
+import { post } from "./ledger.js";
 // Public sales of developed properties run between the ordinary sealed bids and day close.
 import { choose } from "./deck.js";
 export const valueOfLot = (t) => t.price + t.lv * (t.big ? 700 : 350);
 export const previewMs = 5000;
 export const callMs = 5000;
 export const sources = {
+  debt_purchase: "财务困难强制收购",
   city_expropriation: "城市征收",
   citywide_expropriation: "全城征收",
   forced_auction: "强制拍卖",
@@ -54,7 +56,39 @@ export function enqueue(g, source, p) {
   };
   return message;
 }
-export const eligible = (s, id) => s.seized || id !== s.owner;
+export const eligible = (s, id) =>
+  id !== s.owner || (s.seized && s.source !== "debt_purchase");
+export function buyDistressed(g) {
+  const lots = [];
+  for (const p of g.players) {
+    if (p.cash + p.bank >= 0) continue;
+    const t = choose(
+      g.board.filter(
+        (t) =>
+          t.price && t.owner === p.id && !t.queued && !g.auctions[t.parcel],
+      ),
+    );
+    if (!t) continue;
+    const value = valueOfLot(t);
+    lots.push({
+      source: "debt_purchase",
+      site: t.parcel,
+      owner: p.id,
+      value,
+      base: Math.floor(value * 0.75),
+      id: ++g.lotId,
+      seized: true,
+    });
+  }
+  if (!lots.length) return false;
+  lots.forEach((s, i) => {
+    s.ordinal = i + 1;
+    s.total = lots.length;
+    g.board[s.site].queued = true;
+  });
+  g.queue.push(lots);
+  return true;
+}
 export const minimum = (s) => (s.leader == null ? s.base : s.high + 100);
 export const reserved = (g, p) => (g.sale?.leader === p.id ? g.sale.high : 0);
 export function bidPublic(g, p, { op, n, k }, now) {
@@ -91,13 +125,17 @@ export function beginSale(g, now) {
     if (s.seized && !s.paid) {
       const t = g.board[s.site],
         owner = g.players[s.owner];
-      owner.cash += s.base;
+      const why =
+        s.source === "debt_purchase" ? "财务困难收购补偿" : "征收补偿";
+      post(g, owner, s.base, 0, t.name + " · " + why, "地产");
+      delete t.acquired;
+      delete t.changed;
       t.owner = -1;
       delete t.history;
       t.boom = false;
       t.ask = s.base;
       s.paid = true;
-      owner.notes.push(t.name + " 征收补偿 +" + s.base);
+      owner.notes.push(t.name + " " + why + " +" + s.base);
       g.live.unshift(t.name + " 收归系统 · " + owner.name + " 补偿 +" + s.base);
     }
   const s = batch.shift();
@@ -140,8 +178,8 @@ export function tickSale(g, now) {
     buyer = g.players[s.leader];
   delete t.queued;
   if (buyer) {
-    buyer.cash -= s.high;
-    if (!s.seized) seller.cash += s.high;
+    post(g, buyer, -s.high, 0, t.name + " · 竞拍购入", "地产");
+    if (!s.seized) post(g, seller, s.high, 0, t.name + " · 拍卖成交", "地产");
     t.owner = buyer.id;
     t.history = { price: s.high };
     delete t.ask;
@@ -157,6 +195,18 @@ export function tickSale(g, now) {
         " 成交，款付" +
         (s.seized ? "系统" : seller.name)
       : "流拍，" + (s.seized ? "系统暂持" : seller.name + " 保留产权"));
+  if (s.source === "debt_purchase")
+    g.closing.stories.push(
+      seller.name +
+        " · " +
+        t.name +
+        " 估值 " +
+        s.value +
+        "，75% 补偿 " +
+        s.base +
+        " · " +
+        result,
+    );
   g.live.unshift(result);
   for (const p of g.players)
     p.notes.push(
@@ -167,6 +217,7 @@ export function tickSale(g, now) {
           : "未中标 · ") + result,
     );
   g.saleResult = {
+    source: s.source,
     id: s.id,
     leader: s.leader,
     owner: s.owner,

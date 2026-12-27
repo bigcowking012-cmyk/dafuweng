@@ -1,3 +1,4 @@
+import { post, receipt, proceeds, account } from "./ledger.js";
 import {
   capacity,
   clamp,
@@ -93,6 +94,39 @@ export const reserve = (g, p) =>
     (v, [k, f]) => v + Math.max(0, p.orders[k] || 0) * f.price,
     0,
   );
+// Keep unaffected orders. Release whole shares only until the minimum is available.
+export function bankNeed(g, p) {
+  const gap = Math.max(0, -p.cash),
+    need = Math.min(gap, p.bank),
+    available = p.bank - reserve(g, p);
+  let short = need - available;
+  const cuts = [];
+  const buys = assets(g)
+    .filter(([k]) => p.orders[k] > 0)
+    .sort(([a, f], [b, h]) => p.orders[b] * h.price - p.orders[a] * f.price);
+  for (const [k, f] of buys) {
+    if (short <= 0) break;
+    const n = Math.min(p.orders[k], Math.ceil(short / f.price));
+    cuts.push({ k, name: f.name, n });
+    short -= n * f.price;
+  }
+  return { gap, need, available, cuts };
+}
+export function releaseBuys(g, p) {
+  const { cuts } = bankNeed(g, p);
+  for (const { k, n, name } of cuts) {
+    p.orders[k] -= n;
+    p.notes.push("取款周转 · 撤销 " + name + " 买入 " + n + " 份");
+  }
+  return !!cuts.length;
+}
+export function coverDebt(g, p) {
+  if (p.cash >= 0 || !p.bank) return;
+  releaseBuys(g, p);
+  const amount = Math.min(-p.cash, p.bank);
+  post(g, p, amount, -amount, "银行自动补欠", "转账");
+  p.notes.push("自动取款补欠 " + amount);
+}
 export const factoryLimit = (passing) => (passing ? 2 : 4);
 export function factoryQuota(g, p) {
   const limit = factoryLimit(!!p.remaining);
@@ -165,12 +199,15 @@ export function trade(g, k, notes) {
   for (const p of g.players) {
     let n = p.orders[k];
     if (n < 0) {
-      if (typeof k === "string") {
+      {
         const old = p.hold[k];
-        p.basis[k] = Math.round((p.basis[k] * (old + n)) / old);
+        p.basis[k] = Math.round(((p.basis[k] || 0) * (old + n)) / old);
       }
       p.hold[k] += n;
-      p.bank += Math.floor(-n * f.price * 0.95);
+      const net = proceeds(-n, f.price);
+      account(p, k).returned += net;
+      post(g, p, 0, net, f.name + " · 卖出 " + -n + " 份", "投资");
+      receipt(g, p, f, n, n, net);
       notes[p.id].push(f.name + " 卖出 " + -n + " 份");
     }
   }
@@ -181,8 +218,7 @@ export function trade(g, k, notes) {
     if (!buyers.length) break;
     for (const p of shuffle(buyers)) {
       if (count >= 20) break;
-      p.bank -= f.price;
-      if (typeof k === "string") p.basis[k] = (p.basis[k] || 0) + f.price;
+      p.basis[k] = (p.basis[k] || 0) + f.price;
       p.hold[k] = (p.hold[k] || 0) + 1;
       count++;
       bought[p.id]++;
@@ -190,10 +226,16 @@ export function trade(g, k, notes) {
   }
   f.issued = Math.max(f.issued, count);
   for (const p of g.players)
-    if (p.orders[k] > 0)
+    if (p.orders[k] > 0) {
+      const count = bought[p.id],
+        paid = f.price * count;
+      account(p, k).paid += paid;
+      post(g, p, 0, -paid, f.name + " · 买入 " + count + " 份", "投资");
+      receipt(g, p, f, p.orders[k], count, -paid);
       notes[p.id].push(
         f.name + " 成交 " + bought[p.id] + "/" + p.orders[k] + " 份",
       );
+    }
 }
 function businessEvent(g, f) {
   if (!tuning.enabled.events) return { news: "", impact: 0 };
@@ -297,7 +339,10 @@ export function economy(g, log, notes) {
               f.name + " · " + stages[f.stage] + "，暂停分红",
             );
           const div = f.dividend * p.hold[k];
-          p.bank += div;
+          post(g, p, 0, div, f.name + " · 周分红", "投资");
+          const inv = account(p, k);
+          inv.dividends += div;
+          inv.last = { day: g.round, amount: div };
           p.dividendPaid += div;
           notes[p.id].push(
             f.name +
@@ -309,6 +354,11 @@ export function economy(g, log, notes) {
               next,
           );
         }
+    }
+    if (weekly) {
+      const reports = (f.reports ??= []);
+      reports.push({ day: g.round, price: next, div: f.dividend });
+      if (reports.length > 8) reports.shift();
     }
     trade(g, k, notes);
     f.price = next;
@@ -340,6 +390,13 @@ export function economy(g, log, notes) {
     if (correction)
       f.news +=
         " · 卡片修正 " + (correction > 0 ? "+" : "") + correction + " 个百分点";
+    const quotes = (f.quotes ??= []);
+    quotes.push({
+      day: g.round,
+      price: f.price,
+      news: event || correction ? f.news : "",
+    });
+    if (quotes.length > 90) quotes.shift();
     if (event || correction)
       log.unshift(f.name + " · " + f.news + "，报 " + f.price);
   }

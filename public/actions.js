@@ -1,3 +1,4 @@
+import { post } from "./ledger.js";
 import { enqueue, candidates } from "./auction.js";
 import { cards, deck, movement, choose, take } from "./deck.js";
 import {
@@ -141,8 +142,7 @@ export function useCard(g, p, n, k) {
     case "emergency_withdrawal":
       if (!Number.isSafeInteger(k) || k < 1 || k > p.bank - reserve(g, p))
         return false;
-      p.bank -= k;
-      p.cash += k;
+      post(g, p, k, -k, "应急取款", "转账");
       detail = "提取 " + k;
       break;
     case "demolition":
@@ -254,7 +254,7 @@ export function move(g, p, n, id, now) {
   return true;
 }
 
-export function equalWealth(ps) {
+export function equalWealth(ps, g) {
   const weights = ps.map((p) => Math.max(0, p.cash + p.bank));
   const total = weights.reduce((a, b) => a + b, 0);
   if (!total) return "全员无可分配资金";
@@ -273,8 +273,11 @@ export function equalWealth(ps) {
       const pay = amounts[i],
         credit = Math.floor(pool / ps.length) + (i < pool % ps.length ? 1 : 0);
       const cash = Math.min(pay, Math.max(0, p.cash));
-      p.cash += credit - cash;
-      p.bank -= pay - cash;
+      if (g) post(g, p, credit - cash, cash - pay, "均富分配");
+      else {
+        p.cash += credit - cash;
+        p.bank -= pay - cash;
+      }
       const msg = "缴 " + pay + " · 分 " + credit + " · 净 " + (credit - pay);
       p.notes.push("均富 · " + msg);
       return p.name + " " + msg;
@@ -285,7 +288,7 @@ export function resolveCards(g, log) {
   g.announcements = [];
   for (const { id, target, user } of g.deferred) {
     if (id === "equal_wealth") {
-      const msg = "均富 · " + equalWealth(g.players);
+      const msg = "均富 · " + equalWealth(g.players, g);
       g.announcements.push(msg);
       log.unshift(msg);
     } else if (id === "shuffle") {

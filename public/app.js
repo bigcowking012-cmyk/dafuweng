@@ -6,9 +6,17 @@ import { roles } from "./roles.js";
 import { play } from "./sound.js";
 import { eligible, minimum, sources } from "./auction.js";
 import { give, cards, deck, movement, discount } from "./deck.js";
-import { inventory, selectCard, announce, factoryInfo } from "./panels.js";
-import { factoryQuota } from "./economy.js";
-import { stages, tuning } from "./industry.js";
+import { inventory, selectCard, announce } from "./panels.js";
+import {
+  bindFinance,
+  financePanel,
+  financePage,
+  financeClick,
+  beginFinance,
+  financeAck,
+  mandatory,
+} from "./finance-ui.js";
+import { tuning } from "./industry.js";
 let site = null,
   payKind = null;
 import { rules } from "./visits.js";
@@ -55,11 +63,6 @@ import {
   locked,
   worth,
   balances,
-  market,
-  goods,
-  capacity,
-  held,
-  reserve,
 } from "./game.js";
 import { paint } from "./art.js";
 import {
@@ -146,6 +149,7 @@ function solo(limit = defaultDays) {
 let pendingTurn = "",
   lastTurn = 0;
 function cue(op, p = player()) {
+  financeAck(op);
   if (["build", "complete"].includes(op)) play("build");
   if (["buy", "transfer", "loan", "insure"].includes(op)) play("money");
   if (op === "card" || (op === "roll" && p?.moveId)) play("item");
@@ -160,7 +164,10 @@ function action(op, n, k) {
         controls(player(), g.board[parcel(player().pos)]);
       }
       ws.send(JSON.stringify(a));
-    } else toast("正在重连");
+    } else {
+      financeAck();
+      toast("正在重连");
+    }
     return;
   }
   if (op === "extend" || op === "finish") {
@@ -174,6 +181,7 @@ function action(op, n, k) {
   }
   expire(g);
   if (!act(g, player(), a)) {
+    financeAck();
     render();
     finish();
     toast("请检查可用余额和操作条件");
@@ -251,6 +259,8 @@ function join(id, key) {
       cue(m.accepted, m.g?.players[m.id]);
     }
     if (m.error) {
+      financeAck();
+      if (financePage(popup)) refresh();
       pendingTurn = "";
       if (code && g && popup !== "lobby")
         controls(player(), g.board[parcel(player().pos)]);
@@ -383,9 +393,15 @@ function offer() {
     ? "系统暂持 · 保留 " +
       t.lv +
       " 级" +
-      (t.big ? businesses[t.kind][0] : levels[t.lv])
+      (t.big ? (t.lv ? businesses[t.kind][0] : "大型地皮") : levels[t.lv])
     : building
-      ? (t.lv === 0 ? "地皮" : t.big ? businesses[t.kind][0] : levels[t.lv]) +
+      ? (t.lv === 0
+          ? "地皮"
+          : t.big
+            ? t.lv
+              ? businesses[t.kind][0]
+              : "大型地皮"
+            : levels[t.lv]) +
         " " +
         t.lv +
         " 级 → " +
@@ -962,8 +978,8 @@ function salePanel() {
           btn("报价", "raisePublic:custom", "gold", cash < price) +
           btn("放弃", "drop") +
           "</div>";
-  el.innerHTML = `<small>公开拍卖 · ${sources[s.source]}</small><h3>${t.name} · ${t.big ? businesses[t.kind][0] : levels[t.lv]} ${t.lv} 级</h3>
- <p>${s.seized ? "系统持有 · " + owner + " 获补偿 " + s.base + "，款付系统" : "业主 " + owner + " 获全部成交款"}<br>估值 ${fmt(s.value)} · 起拍 ${fmt(s.base)}</p>
+  el.innerHTML = `<small>公开拍卖 · ${sources[s.source]}</small><h3>${t.name} · ${t.big ? (t.lv ? businesses[t.kind][0] : "大型地皮") : levels[t.lv]} ${t.lv} 级</h3>
+ <p>${s.source === "debt_purchase" ? "75% 收购 · " + owner + " 已获 " + money(s.base) + "，款付系统" : s.seized ? "系统持有 · " + owner + " 获补偿 " + s.base + "，款付系统" : "业主 " + owner + " 获全部成交款"}<br>估值 ${fmt(s.value)} · 起拍 ${fmt(s.base)}</p>
  <div class="high">${s.high ? esc(g.players[s.leader].name) + " 领先" : "等待首价"}<strong>${money(s.high || s.base)}</strong></div>
  <p>${["等待叫价", "一次", "两次"][s.calls]} · <b data-time="${s.next}"></b> 后${s.calls === 2 ? "三次落槌" : "叫价"}<br>可用现金 ${fmt(cash)} · 最低报价 ${fmt(price)}</p>${bid}`;
   if ($("#publicPrice")) {
@@ -1024,7 +1040,8 @@ function close() {
   popup = "";
   dlg.close();
 }
-function open(type, k) {
+function open(type, k, tab = "") {
+  if (financePage(type)) beginFinance(type, tab, tab === "company" ? k : null);
   hidePeek();
   if (k != null) sel = k;
   if (popup !== type) dlg.scrollTop = 0;
@@ -1033,8 +1050,6 @@ function open(type, k) {
   if (!dlg.open) dlg.showModal();
 }
 function panel(title, body, lock = false) {
-  const expanded =
-    dlg.dataset.page === popup && dlg.querySelector(".companyStory[open]");
   dlg.dataset.page = popup;
   let top = dlg.scrollTop;
   html(
@@ -1046,8 +1061,7 @@ function panel(title, body, lock = false) {
       "</div>" +
       body,
   );
-  if (expanded && dlg.querySelector(".companyStory"))
-    dlg.querySelector(".companyStory").open = true;
+
   dlg.scrollTop = top;
 }
 function visitPrompt() {
@@ -1065,6 +1079,11 @@ function visitPrompt() {
   }
   if (!p.visit || p.ready || g.over || grace) return;
   const key = landingKey() + "/" + p.visit;
+  if (mandatory(p) && popup !== "bank") {
+    lastVisit = key;
+    open("bank");
+    return;
+  }
   if (lastVisit === key || popup === "auction") return;
   lastVisit = key;
   open(p.visit, 0);
@@ -1091,217 +1110,6 @@ function visitFooter(p, type) {
     (a?.phase === "join"
       ? '<p>竞购报名剩余 <b data-time="' + a.end + '"></b></p>'
       : "")
-  );
-}
-function marketPanel(p, type, off) {
-  const stock = type === "stock",
-    list = stock ? g.stocks : g.firms;
-  if (!list.length)
-    return panel(
-      "工厂交易所",
-      "<p>暂无企业挂牌，等待新厂投产。</p>" + visitFooter(p, type),
-    );
-  if (!list[sel]) sel = 0;
-  const f = list[sel],
-    m = market(g),
-    key = (i) => (stock ? "s" + i : list[i].id),
-    k = key(sel);
-  const own = p.hold[k] || 0,
-    n = p.orders[k] || 0,
-    free = 20 - held(g, k),
-    avail = p.bank - reserve(g, p);
-  const status = (q) =>
-    stock
-      ? (q.change > 0 ? "↑ +" : q.change < 0 ? "↓ " : "") +
-        q.change +
-        " · " +
-        (q.risk > 5 ? "活跃" : "稳健")
-      : q.stage
-        ? stages[q.stage]
-        : goods[q.type] +
-          " · " +
-          (q.trend > 0
-            ? "扩产"
-            : q.trend < 0
-              ? "减产"
-              : m[q.type].d > m[q.type].s * 1.08
-                ? "紧缺"
-                : m[q.type].s > m[q.type].d * 1.08
-                  ? "过剩"
-                  : "平稳");
-  const cards = list
-    .map((q, i) =>
-      btn(
-        "<b>" +
-          q.name +
-          "</b><small>" +
-          status(q) +
-          "</small><strong>" +
-          money(q.price) +
-          "</strong><small>持股 " +
-          (p.hold[key(i)] || 0) * 5 +
-          "%" +
-          (stock ? "" : " · 分红 " + q.dividend) +
-          "</small>" +
-          (p.orders[key(i)]
-            ? '<small class="ordered">' +
-              (p.orders[key(i)] > 0 ? "买" : "卖") +
-              Math.abs(p.orders[key(i)]) +
-              " 份</small>"
-            : ""),
-        type + ":" + i,
-        i === sel ? "chosen" : "",
-      ),
-    )
-    .join("");
-  const detail = stock
-    ? "上轮涨跌 " +
-      (f.change > 0 ? "+" : "") +
-      f.change +
-      "　持仓浮盈 " +
-      money(own * f.price - (p.basis[k] || 0)) +
-      "<p>本期只计价差，终局按最新价估值。</p>" +
-      (f.correction
-        ? "今日收盘修正 " +
-          Math.max(-10, Math.min(10, f.correction)) +
-          " 个百分点"
-        : "")
-    : f.trait +
-      " · " +
-      f.bio +
-      "<p>需求 / 供应 " +
-      m[f.type].d +
-      " / " +
-      m[f.type].s +
-      "　产能 " +
-      capacity(f) +
-      "　上轮利润 " +
-      money(f.profit) +
-      "</p>" +
-      factoryInfo(f, g.round);
-  const enabled = !off && p.visit === type;
-  const quota = stock ? null : factoryQuota(g, p);
-  const full = quota?.free === 0;
-  const meter =
-    !stock && enabled
-      ? `<div class="quota"><b>${p.remaining ? "途经" : "停留"} · 已用 ${quota.used}/${quota.limit} 份</b><span>${Array.from({ length: quota.limit }, (_, i) => '<i class="' + (i < quota.used ? "used" : "") + '"></i>').join("")}</span>剩余 ${quota.free} 份（${quota.free * 5}%）</div>`
-      : "";
-  const trade = !enabled
-    ? "<p class='muted'>仅供查看 · 经过或停在" +
-      offices[type] +
-      "时可买卖。</p>"
-    : meter +
-      '<div class="trade">' +
-      btn("−", "order:" + (n - 1), "", n <= -own || (full && n <= 0)) +
-      "<b>" +
-      (!n
-        ? "未下单"
-        : (n > 0 ? "买入 " : "卖出 ") +
-          Math.abs(n) +
-          " 份 · " +
-          Math.abs(n) * 5 +
-          "% · " +
-          money(Math.floor(Math.abs(n) * f.price * (n < 0 ? 0.95 : 1)))) +
-      "</b>" +
-      btn(
-        "+",
-        "order:" + (n + 1),
-        "",
-        (full && n >= 0) || n >= free || (n >= 0 && f.price > avail),
-      ) +
-      "</div><p class='muted'>加减即下单，调回 0 撤单。卖出扣 5%，轮末成交。" +
-      (stock ? "" : "各厂买卖共用额度。") +
-      "</p>";
-  panel(
-    offices[type],
-    "<p>可用存款 <b>" +
-      money(avail) +
-      "</b>　每份 5% · " +
-      (p.visit === type ? "正在办理" : "行情") +
-      "</p><div class='companies " +
-      (stock ? "quotes" : "") +
-      "'>" +
-      cards +
-      "</div><div class='detail'><b>" +
-      f.name +
-      " · " +
-      f.news +
-      "</b><div>持有 " +
-      own +
-      " 份　可购 " +
-      free +
-      " 份　每份 " +
-      money(f.price) +
-      "</div></div>" +
-      trade +
-      (stock
-        ? '<div class="detail">' + detail + "</div>"
-        : '<details class="companyStory"><summary>经营与周报 · ' +
-          (f.weekly
-            ? f.weekly.reason + " " + f.weekly.percent + "%"
-            : "等待首周结算") +
-          "</summary>" +
-          detail +
-          "</details>") +
-      '<div class="visitFooter">' +
-      visitFooter(p, type) +
-      "</div>",
-  );
-}
-function bankPanel(p, off) {
-  const avail = p.bank - reserve(g, p);
-  const loan = p.loan
-    ? "第 " + p.loan.due + " 天自动还款 " + money(p.loan.amount)
-    : "准确停在银行可借 " +
-      money(rules.loan) +
-      "，" +
-      rules.term +
-      " 天后自动从现金偿还 " +
-      money(rules.repayment) +
-      "。";
-  const enabled = p.visit === "bank" && !off;
-  panel(
-    "港口银行",
-    "<p>周利率 " +
-      tuning.bankRate * 100 +
-      "% · 按日末余额平均计息 · 每周自动复利<br>下一结息日为第 " +
-      (g.round + 6 - ((g.round - 1) % 7)) +
-      " 天 · 上周利息 " +
-      money(p.interest || 0) +
-      "</p>" +
-      "<div class='detail'>随身现金 " +
-      money(p.cash) +
-      "　可用存款 " +
-      money(avail) +
-      "<p>投资预留 " +
-      money(reserve(g, p)) +
-      "　竞价预留 " +
-      money(locked(g, p)) +
-      "</p></div>" +
-      (enabled
-        ? "<div class='pair'>" +
-          [500, 1000, -500, -1000, 5000, -5000]
-            .map((n) =>
-              btn(
-                (n > 0 ? "存入 " : "取出 ") + fmt(Math.abs(n)),
-                "cash:" + n,
-                "",
-                n > 0 ? p.cash - locked(g, p) < n : avail + n < 0,
-              ),
-            )
-            .join("") +
-          "</div>"
-        : "<p>路过或停在东南交叉口的银行时可存取款。</p>") +
-      "<p>" +
-      loan +
-      "</p>" +
-      (enabled && !p.remaining && !p.loan
-        ? btn("申请贷款", "loan", "full")
-        : "") +
-      "<p>人身保险 · " +
-      (p.cover >= g.round ? "保障至第 " + p.cover + " 天" : "未参保") +
-      "　准确停在海湾保险时投保。</p>" +
-      visitFooter(p, "bank"),
   );
 }
 function buildingPanel(p, free) {
@@ -1376,8 +1184,7 @@ function refresh() {
     off = p?.ready || g.over || (code && grace);
   if (["construct", "project"].includes(popup))
     buildingPanel(p, popup === "project");
-  if (["market", "stock"].includes(popup)) marketPanel(p, popup, off);
-  if (popup === "bank") bankPanel(p, off);
+  if (financePage(popup)) financePanel(g, p, off, visitFooter, panel);
   if (popup === "insurance") {
     panel(
       "海湾保险 · 强制投保",
@@ -1496,7 +1303,12 @@ function refresh() {
         (initial ? btn("重新选择", "construct", "full") : ""),
     );
   }
-  if (popup === "portfolio") panel("资产明细", portfolio(g, g.players[sel]));
+  if (popup === "portfolio")
+    panel(
+      "资产明细",
+      portfolio(g, g.players[sel]) +
+        (sel === me ? btn("查看个人资金流水", "flow", "full") : ""),
+    );
   if (popup === "paper") panel("海湾周报", newspaper(g, p, false));
   if (popup === "news")
     panel(
@@ -1513,7 +1325,7 @@ function refresh() {
         (!code && g.round === 1 && !p.roll
           ? btn("选择角色", "mode", "full")
           : "") +
-        "<h3>每天一回合 · 按净资产排名</h3><p>每周结算后展示海湾周报，开局前 12 周每人每周获得 1,000 元现金补贴。竞拍有 5 秒准备期，之后正式计时。</p><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换精简、租金与资产地图。按住 Tab 临时看租金，点地产查看档案和街道。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
+        "<h3>每天一回合 · 按净资产排名</h3><p>每周结算后展示海湾周报，开局前 12 周每人每周获得 1,000 元现金补贴。负现金到访银行先取款补欠。周末结算后现金加存款仍为负，系统按估值的 75% 随机收购一处地产并公开拍卖。竞拍有 5 秒准备期，之后正式计时。</p><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步到国际中心。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换精简、租金与资产地图。按住 Tab 临时看租金，点地产查看档案和街道。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
         joinSeconds +
         " 秒内有对手报名则暗标 " +
         bidSeconds +
@@ -1689,6 +1501,7 @@ dlg.addEventListener("submit", (e) => {
   render();
   if (!enabled("items")) toast("已领取 99 枚遥控骰 · 本局有效");
 });
+bindFinance(dlg, player);
 function click(e) {
   if (e.target.closest("#debugDice")) return;
   const el = e.target.closest("button");
@@ -1701,6 +1514,19 @@ function click(e) {
     n = Number(arg);
   hidePeek();
   if (cmd === "busy" || el.disabled) return;
+  if (
+    financePage(popup) &&
+    financeClick(g, player(), cmd, arg, action, refresh)
+  )
+    return;
+  if (cmd === "firm") {
+    open("market", n, "company");
+    return;
+  }
+  if (cmd === "flow") {
+    open("bank", null, "history");
+    return;
+  }
   if (cmd === "introAck") {
     $("#intro").close();
     return;
@@ -1829,9 +1655,7 @@ function click(e) {
   }
 
   if (cmd === "buy" || cmd === "build") $("#offer").hidden = true;
-  if (cmd === "order")
-    action(cmd, n, popup === "stock" ? "s" + sel : g.firms[sel].id);
-  else if (["zoom", "focus", "overview"].includes(cmd))
+  if (["zoom", "focus", "overview"].includes(cmd))
     camera(cmd, arg == null ? null : n);
   else if (cmd === "raise") {
     extra = Math.max(0, extra + n);
@@ -1842,9 +1666,9 @@ function click(e) {
     if (cmd === "buy" || cmd === "build")
       action(cmd, 0, arg == null ? null : n);
     else action(cmd === "dice" ? "roll" : cmd, n);
-  } else if (cmd === "cash") action("transfer", n);
-  else if (cmd === "stock" || cmd === "market") open(cmd, n || 0);
+  } else if (cmd === "stock" || cmd === "market") open(cmd, n || 0);
   else if (cmd === "close") {
+    if (popup === "bank" && mandatory(player())) return;
     if (g.over && ["paper", "news"].includes(popup)) open("result");
     else close();
   } else if (cmd === "friends")
@@ -1880,6 +1704,10 @@ dlg.addEventListener("click", (e) => {
     close();
 });
 dlg.addEventListener("cancel", (e) => {
+  if (popup === "bank" && mandatory(player())) {
+    e.preventDefault();
+    return;
+  }
   if (g.over && ["paper", "news"].includes(popup)) {
     e.preventDefault();
     open("result");

@@ -1,3 +1,4 @@
+import { post, receipt } from "./ledger.js";
 // Independently switchable rules, evaluated against the same market snapshot.
 export const tuning = {
   enabled: {
@@ -83,7 +84,8 @@ export function interest(g, p) {
   p.interest = Math.floor(due + 1e-8);
   p.fraction = due - p.interest;
   p.daysBalance = 0;
-  p.bank += p.interest;
+  post(g, p, 0, p.interest, "港口银行 · 周利息", "利息");
+  p.totalInterest = (p.totalInterest || 0) + p.interest;
   p.notes.push("港口银行 · 本周利息 +" + p.interest);
 }
 export function construction(g, t, demand) {
@@ -117,8 +119,9 @@ export function commerce(g, m, goods, log) {
     );
   }
 }
+export const materials = [3, 4, 3];
 export function inputs(f, m) {
-  const k = [3, 4, 3][f.type];
+  const k = materials[f.type];
   if (k == null) return 0;
   return Math.max(0, ratio(m[k]) - 1) * tuning.materialCost;
 }
@@ -224,15 +227,20 @@ export function weekEnd(f, day, log) {
 }
 export function liquidate(g, f, payout, log, notes) {
   for (const p of g.players) {
-    if (p.orders[f.id]) notes[p.id].push(f.name + " 清算，委托撤销");
+    if (p.orders[f.id]) {
+      notes[p.id].push(f.name + " 清算，委托撤销");
+      receipt(g, p, f, p.orders[f.id], 0, 0, "企业清算");
+    }
     const lots = p.hold[f.id] || 0;
     if (lots) {
       (p.warnings ??= []).push(f.name + " · 破产清算补偿 +" + lots * payout);
-      p.bank += lots * payout;
+      post(g, p, 0, lots * payout, f.name + " · 清算补偿", "投资");
+      delete p.basis[f.id];
       notes[p.id].push(
         f.name + " 清算 " + lots + " 份，补偿入账 +" + lots * payout,
       );
     }
+    delete p.investments?.[f.id];
     delete p.orders[f.id];
     delete p.hold[f.id];
   }

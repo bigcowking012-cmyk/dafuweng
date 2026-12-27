@@ -2,7 +2,6 @@ import { deck, movement } from "./deck.js";
 import { available, targets } from "./actions.js";
 import { tiles, businesses, districts } from "./city.js";
 import { reserve } from "./economy.js";
-import { stages, tuning } from "./industry.js";
 
 export function inventory(g, p, btn) {
   const items = deck.filter((c) => p.cards[c.index]);
@@ -140,42 +139,6 @@ export function selectCard(g, p, i, btn, site) {
   } else content = use("确认使用", 0);
   return (
     "<p>" + c.description + "</p>" + content + btn("返回背包", "items", "full")
-  );
-}
-export function factoryInfo(f, day) {
-  const w = f.weekly;
-  return (
-    '<p class="industry"><b>' +
-    stages[f.stage] +
-    "</b> · 基准规模 " +
-    f.baseline.toFixed(1) +
-    " · " +
-    (f.inputCost > 0 ? "原料偏贵" : "原料平稳") +
-    (f.stage
-      ? "<br>连续亏损 " +
-        f.losses +
-        " 周 · 最早清算日 " +
-        (f.warned + tuning.warningDays) +
-        " · 可能恢复"
-      : "") +
-    "</p><p>第 " +
-    (day + 6 - ((day - 1) % 7)) +
-    " 天结算 · 每周分红并重估</p>" +
-    (w
-      ? "<p><b>第 " +
-        w.day +
-        " 天周报</b> · 日均利润 " +
-        w.average +
-        " · 每份分红 " +
-        f.dividend +
-        "<br>" +
-        w.reason +
-        " · 派息 " +
-        w.percent +
-        "%<br>" +
-        w.headline +
-        "</p>"
-      : "<p>等待首份周报</p>")
   );
 }
 let last = "",
