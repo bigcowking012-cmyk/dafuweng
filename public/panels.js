@@ -52,7 +52,7 @@ export function itemDetails(g, p, i, btn) {
   return `<div class="cardDetail rarity${c.tier}">${pictogram(c.id)}<div><b>${rarityNames[c.tier]} · 持有 ${count} 件</b><p>${c.timing}</p></div></div><p>${c.description}</p><div class="bagline">${why}</div><div class="pair">${btn("返回背包", "items")}${automatic ? "" : btn("使用", "pick:" + i, "ok", !can)}</div>`;
 }
 export function storefront(g, p, cash, btn) {
-  return `<div class="storeHead"><b>可用现金 ¥ ${cash.toLocaleString("en-US")}</b><span>${p.remaining ? "途经 · 还剩 " + p.remaining + " 步" : "停留"}　每格一件 · 下次到访换货</span></div>
+  return `<div class="storeHead"><b>可用现金 ¥ ${cash.toLocaleString("en-US")}</b><span>停留　每格一件 · 下次到访换货</span></div>
  <div class="shelf">${p.shelf
    .map(({ index, sold }, i) => {
      const c = deck[index],

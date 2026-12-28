@@ -48,13 +48,15 @@ test("shelf counts and rarity boundaries are independent and allow duplicates", 
     assert(p.shelf.every((s) => s.index === p.shelf[0].index));
   }
 });
-test("transit: private purchase once per slot, exact amount, resume with remaining steps", () => {
+test("stop: private purchase once per slot and exact amount", () => {
   const { g, send, p, q } = setup();
   for (const a of [p, q]) {
     assert(send(a, "direction", 4));
-    assert(send(a, "roll", 5));
+    assert(send(a, "roll", 4));
+    assert.equal(a.visit, "bank");
+    assert(send(a, "resume", a.pos));
     assert.equal(a.pos, 7);
-    assert.equal(a.remaining, 1);
+    assert.equal(a.remaining, 0);
     assert.equal(a.visit, "shop");
   }
   const serial = p.shopSerial,
@@ -78,8 +80,8 @@ test("transit: private purchase once per slot, exact amount, resume with remaini
   assert.deepEqual(view(g, p.id).players[p.id].shelf, p.shelf);
   for (const key of ["shelf", "shopSerial", "ledger"])
     assert(!(key in view(g, q.id).players[p.id]));
-  assert(send(p, "resume", 7));
-  assert.equal(p.pos, roads[0].path[5]);
+  assert(!send(p, "resume", 7));
+  assert(send(p, "ready"));
   assert.equal(p.remaining, 0);
   assert(!send(p, "buyItem", 1, serial));
   const cash = q.cash;
@@ -114,4 +116,20 @@ test("promenade stop, stay, and teleport distinguish real visits from relocation
   assert.equal(q.pos, 7);
   assert.equal(q.visit, null);
   assert(!q.shelf);
+});
+
+test("both shops are transparent in transit, including the promenade", () => {
+  for (const [j, id] of [
+    [0, 7],
+    [6, 123],
+  ]) {
+    const { p, send } = setup(),
+      path = roads[j].path,
+      i = path.indexOf(id);
+    Object.assign(p, { pos: path[i - 1], from: path[i - 2] });
+    assert(send(p, "roll", 2));
+    assert.equal(p.pos, path[i + 1]);
+    assert(!p.visit && !p.shelf && !p.shopSerial);
+    assert(!send(p, "buyItem", 0, 1));
+  }
 });

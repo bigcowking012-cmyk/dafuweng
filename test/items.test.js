@@ -177,7 +177,7 @@ test("double-frontage marker is provisional, bid coupon refunds loser and final 
   ]) {
     add(a, "buy_coupon");
     assert(send(g, a, "roll", n));
-    assert.equal(a.visit, "shop");
+    assert.equal(a.visit, "bank");
     assert(send(g, a, "resume", a.pos));
     assert(send(g, a, "buy", 1, 2));
     assert.equal(visibleOwner(g, big), p.id);
@@ -259,14 +259,14 @@ test("street policies apply next day, demolition respects property insurance and
   policyPrices(g);
   assert(!t.boom && !t.sealed);
 });
-test("emergency withdrawal preserves orders and equal wealth conserves total money", () => {
+test("emergency withdrawal respects balance and equal wealth conserves total money", () => {
   const { g, p, q, r } = setup();
-  p.orders.s0 = 4;
+
   add(p, "emergency_withdrawal");
-  assert(!use(g, p, "emergency_withdrawal", 9000));
+  assert(!use(g, p, "emergency_withdrawal", 12001));
   assert(use(g, p, "emergency_withdrawal", 8000));
   assert.equal(p.bank, 4000);
-  p.orders = {};
+
   q.cash = -300;
   q.bank = 100;
   r.cash = 2;

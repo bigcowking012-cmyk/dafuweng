@@ -26,15 +26,13 @@ import {
   bankNeed,
   needsCorrection,
   spendable,
-  releaseBuys,
   coverDebt,
   assets,
-  order,
+  stockQuote,
+  stockTrade,
   goods,
   market,
   held,
-  reserve,
-  trade,
   factory,
   capacity,
   stocks,
@@ -48,7 +46,7 @@ import {
   refill,
   closeDay,
 } from "./visits.js";
-export { goods, market, held, reserve, trade, factory, capacity };
+export { goods, market, held, factory, capacity };
 import {
   streets,
   parcel,
@@ -113,7 +111,7 @@ export function game(names, limit = defaultDays, roles = []) {
     controlled: false,
     boost: 0,
     ready: false,
-    orders: {},
+    stockSerial: 0,
     cards: [1, 0, 0],
     bonus: 0,
     route: [],
@@ -301,14 +299,12 @@ export function act(g, p, a, now = Date.now()) {
   if (!p || g.over || a.round !== g.round) return false;
   const { op, n, k } = a;
   if (g.sale) return bidPublic(g, p, a, now);
-  if (p.visit === "bank" && needsCorrection(p)) {
-    if (op === "releaseBuys") return !p.ready && releaseBuys(g, p);
+  if (p.visit === "bank" && !p.rentDue && needsCorrection(p)) {
     const due = bankNeed(g, p, locked(g, p));
     if (
       op !== "transfer" ||
       !due.need ||
-      Math.sign(n) !== Math.sign(due.transfer) ||
-      due.cuts.length
+      Math.sign(n) !== Math.sign(due.transfer)
     )
       return false;
   }
@@ -322,7 +318,8 @@ export function act(g, p, a, now = Date.now()) {
     p.ready = true;
     return true;
   }
-  if (p.hotelDay === g.round && op !== "card") return false;
+  if (p.hotelDay === g.round && !["card", "stockTrade"].includes(op))
+    return false;
   const coupon = n === 1 && (op === "buy" || op === "build");
   const cardId = op === "buy" ? "buy_coupon" : "building_coupon";
   if (coupon && (p.active || !p.cards[cards[cardId]])) return false;
@@ -382,7 +379,7 @@ export function act(g, p, a, now = Date.now()) {
   if (op === "buyItem") return buyItem(g, p, n, k, locked(g, p));
   if (op === "insure") return insure(g, p);
   if (op === "loan") return borrow(g, p);
-  if (p.remaining && !["factoryTrade", "order", "transfer"].includes(op))
+  if (p.remaining && !["factoryTrade", "stockTrade", "transfer"].includes(op))
     return false;
   if (p.visit === "insurance" && ["buy", "build", "ready"].includes(op)) {
     if (op === "buy" && !purchaseOpen(g, p, now)) return false;
@@ -472,7 +469,7 @@ export function act(g, p, a, now = Date.now()) {
   ) {
     post(g, p, -n, n, n > 0 ? "存入银行" : "提取现金", "转账");
   } else if (op === "factoryTrade") return factoryTrade(g, p, a);
-  else if (op === "order") return order(g, p, k, n);
+  else if (op === "stockTrade") return stockTrade(g, p, a);
   else return false;
   return true;
 }
@@ -534,7 +531,21 @@ export function bot(g, p, now = Date.now()) {
       );
       if (slot >= 0) play("buyItem", slot, p.shopSerial);
     }
-    if (p.visit === "stock") play("order", 1, "s" + random(2));
+    if (p.visit === "stock") {
+      const i = random(g.stocks.length);
+      act(
+        g,
+        p,
+        {
+          op: "stockTrade",
+          n: 1,
+          k: "s" + i,
+          round: g.round,
+          ...stockQuote(g, p, g.stocks[i]),
+        },
+        now,
+      );
+    }
     if (!p.remaining) break;
     if (p.visit === "navigate") play("navigate", exits(p)[0], p.pos);
     else play("resume", p.pos);
@@ -572,7 +583,7 @@ export function view(g, id) {
         shelf,
         shopSerial,
         warnings,
-        orders,
+        stockSerial,
         openingLots,
         factorySerial,
         factoryUsed,
@@ -705,7 +716,7 @@ export function settle(g, now = Date.now()) {
   policyPrices(g);
   for (const p of ps) p.warnings = [];
   economy(g, log, notes);
-  for (const p of ps) p.orders = {};
+
   resolveCards(g, log);
   for (const p of ps) interest(g, p);
   if (weekClose) {

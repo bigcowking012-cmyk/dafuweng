@@ -189,3 +189,114 @@ function sloop({ path, dot, box }, cloth, shade) {
     3,
   );
 }
+
+// A serviced site has a paved forecourt, a building or garden and a fixed sign.
+// The separate path joins it to the stop. Portable items stay on the roadway.
+const grounds = new Map();
+export function venue(kind) {
+  if (grounds.has(kind)) return grounds.get(kind);
+  const site = document.createElement("canvas");
+  site.width = 360;
+  site.height = 300;
+  const c = site.getContext("2d");
+  c.scale(3, 3);
+  c.lineJoin = "round";
+  c.lineCap = "round";
+  const [title, trim, ground] = {
+    start: ["起点", "#bf422f", "#ffcb68"],
+    park: ["公园", "#086447", "#90d451"],
+    plaza: ["广场", "#135b87", "#8ddce4"],
+    fate: ["命运", "#60329c", "#bea2ff"],
+  }[kind];
+  function shape(p, fill, line = ink, w = 2.2) {
+    if (fill) {
+      c.fillStyle = fill;
+      c.fill(p);
+    }
+    if (line) {
+      c.lineWidth = w;
+      c.strokeStyle = line;
+      c.stroke(p);
+    }
+  }
+  function rect(x, y, w, h, r, ...style) {
+    const p = new Path2D();
+    p.roundRect(x, y, w, h, r);
+    shape(p, ...style);
+  }
+  function path(d, ...style) {
+    shape(new Path2D(d), ...style);
+  }
+  function ball(x, y, r, ...style) {
+    const p = new Path2D();
+    p.arc(x, y, r, 0, Math.PI * 2);
+    shape(p, ...style);
+  }
+  // Stepped masonry and an inset walkway.
+  rect(2, 36, 116, 60, 16, trim);
+  rect(2, 31, 116, 59, 16, ivory);
+  rect(7, 36, 106, 49, 12, ground, trim, 1.4);
+  path("M50 85L55 58H65L70 85Z", "#ffe4a7", null);
+  for (const x of [12, 83]) {
+    rect(x, 68, 25, 10, 4, "#318457", ink, 1.7);
+    rect(x, 67, 25, 6, 3, "#77cb45", null);
+    for (let i = 0; i < 3; i++)
+      ball(x + 5 + i * 7, 70, 1.9, i === 1 ? "#ff7460" : ivory, null);
+  }
+  if (kind === "park" || kind === "plaza") {
+    for (const x of [17, 103]) {
+      rect(x - 2, 43, 4, 21, 2, "#99542f");
+      if (kind === "park") {
+        path("M" + (x - 12) + " 53l5-11h-3l10-22 10 22h-3l5 11z", "#149271");
+        path("M" + (x - 7) + " 41l7-17 4 10Z", "#adf249", null);
+      } else {
+        rect(x - 4, 33, 8, 15, 3, "#fff38e");
+        rect(x - 6, 31, 12, 4, 2, trim);
+        ball(x, 28, 3, gold);
+      }
+    }
+    const object = document.createElement("canvas");
+    drawStreet(object, kind);
+    c.drawImage(object, 23, 0, 74, 74);
+  } else if (kind === "fate") {
+    // Stargazer's theatre with a domed roof, crescent and velvet doorway.
+    rect(27, 34, 66, 34, 3, "#9473df");
+    path("M29 38Q32 12 60 12Q88 12 91 38Z", "#583ba8");
+    path("M37 33Q42 16 57 16L48 33Z", "#a486ff", null);
+    path("M62 3A10 10 0 1 0 71 16Q55 18 62 3Z", gold);
+    rect(20, 33, 80, 7, 3, gold);
+    for (const x of [28, 82]) {
+      rect(x, 40, 10, 26, 1, ivory);
+      rect(x - 2, 62, 14, 6, 1, gold);
+    }
+    rect(17, 66, 86, 5, 2, "#fff0c2");
+    path("M41 66V51C41 28 79 28 79 51V66Z", "#312962", "#ffda62", 3);
+    path("M54 49C54 41 68 41 66 49Q65 52 60 54V55", null, ivory, 4);
+    ball(60, 61, 2.3, gold, null);
+    for (const x of [15, 105])
+      path("M" + x + " 41l3 7 5 2-5 2-3 7-3-7-5-2 5-2Z", gold, trim, 1.5);
+  } else {
+    for (const x of [22, 98]) {
+      rect(x - 6, 25, 12, 42, 2, red);
+      rect(x - 9, 60, 18, 8, 2, ivory);
+      rect(x - 2, 5, 4, 22, 1, ivory);
+      path("M" + (x + 1) + " 7l16 4-16 6Z", red);
+    }
+    path("M11 36V23Q60 3 109 23V36Q60 23 11 36Z", "#f96940");
+    rect(33, 39, 54, 24, 3, ivory);
+    for (let row = 0; row < 3; row++)
+      for (let i = row % 2; i < 7; i += 2)
+        rect(34 + i * 7.5, 40 + row * 7.5, 7.5, 7.5, 0, ink, null);
+    ball(60, 22, 13, gold);
+    path("M60 13l3 6 6 1-5 5 1 6-5-3-6 3 1-6-5-5 7-1Z", ivory, "#ba6518", 1.2);
+  }
+  rect(30, 74, 60, 24, 7, trim, ink, 2);
+  rect(32, 75, 56, 21, 6, null, ivory, 1.4);
+  c.font = '900 16px "Noto Sans CJK SC",sans-serif';
+  c.fillStyle = ivory;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(title, 60, 85);
+  grounds.set(kind, site);
+  return site;
+}

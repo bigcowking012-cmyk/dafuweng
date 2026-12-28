@@ -1,9 +1,10 @@
+import { give, cards } from "../public/deck.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { game, act, expire, settle, autoFinish, view } from "../public/game.js";
 import { tiles, neighbors } from "../public/city.js";
 import { eligible, valueOfLot } from "../public/auction.js";
-import { bankNeed, trade } from "../public/economy.js";
+import { bankNeed, stockTrade, stockQuote } from "../public/economy.js";
 
 function arrive(bank, steps = 1) {
   const g = game(["甲", "乙"]);
@@ -18,7 +19,7 @@ function arrive(bank, steps = 1) {
     direction: pos,
     cards: [1, 0, 0],
   });
-  const send = (op, n) => act(g, p, { op, n, round: g.round }, 100);
+  const send = (op, n) => act(g, p, { op, n, k: p.pos, round: g.round }, 100);
   assert(send("roll", steps));
   assert.equal(p.visit, "bank");
   return { g, p, send, pos };
@@ -40,24 +41,22 @@ test("bank stop cannot close or borrow until cash is covered, or deposit is exha
       assert(send("transfer", -bank));
     }
     assert.equal(p.cash, bank - 2000);
+    assert(!send("ready"));
+    assert(send("decline"));
     assert(send("ready"));
   }
 });
-test("transit releases a necessary buy unit only and timeout takes the minimum exactly once", () => {
+test("bank transit without stock reservations and timeout takes the minimum exactly once", () => {
   for (const manual of [true, false]) {
     const { g, p, send, pos } = arrive(5000, 2);
-    p.orders = { s1: 4, s0: -1 };
-    p.hold.s0 = 1;
-    assert.equal(bankNeed(g, p).cuts[0].n, 1);
     assert(!send("resume", pos));
-    assert(!send("transfer", -500));
+    assert(!send("transfer", 500));
     if (manual) {
-      assert(send("releaseBuys"));
       assert(!send("releaseBuys"));
       assert(send("transfer", -2000));
       assert(send("resume", pos));
     } else autoFinish(g, p, 110);
-    assert.deepEqual(p.orders, { s1: 3, s0: -1 });
+
     assert.equal(p.bank, 3000);
     assert.equal(p.ledger.filter((e) => e.bank === -2000).length, 1);
     assert(!send("resume", pos));
@@ -152,30 +151,34 @@ test("a deficit can cost only one property per week", () => {
     assert.equal(lots.filter((t) => t.owner === 0).length, 2 - day / 7);
   }
 });
-test("partial fills book actual cost, net sale receipts and private bounded ledger", () => {
+test("immediate trades book actual cost, net sale receipts and private bounded ledger", () => {
   const { g, p, send } = arrive(5000);
   assert(send("transfer", -2500));
   for (let i = 0; i < 101; i++) assert(send("transfer", i % 2 ? 1 : -1));
   assert.equal(p.ledger.length, 100);
-  const notes = [[], []],
-    price = g.stocks[0].price;
+  const price = g.stocks[0].price;
+  const trade = (n) =>
+    stockTrade(g, p, {
+      n,
+      k: "s0",
+      round: g.round,
+      ...stockQuote(g, p, g.stocks[0]),
+    });
   g.players[1].hold.s0 = 19;
-  p.orders.s0 = 2;
-  trade(g, "s0", notes);
+  assert(!trade(2));
+  assert(trade(1));
   assert.equal(p.fills[0].filled, 1);
-  assert.equal(p.fills[0].want, 2);
-  assert.equal(p.basis.s0, price);
-  assert.equal(p.ledger[0].bank, -price);
-  p.orders.s0 = -1;
-  trade(g, "s0", notes);
+  assert.equal(p.basis.s0, price + 30);
+  assert.equal(p.ledger[0].bank, -price - 30);
+  assert(trade(-1));
   assert.equal(p.basis.s0, 0);
-  assert.equal(p.investments.s0.returned, Math.floor(price * 0.95));
-  for (const k of ["orders", "ledger", "fills", "basis", "investments"])
+  assert.equal(p.investments.s0.returned, price - 30);
+  for (const k of ["stockSerial", "ledger", "fills", "basis", "investments"])
     assert(!(k in view(g, 1).players[0]));
 });
 
 import { operatingDebit, spendable } from "../public/ledger.js";
-import { order } from "../public/economy.js";
+
 import { interest } from "../public/industry.js";
 test("a bank visit covers overdrawn deposits only to the extent positive cash permits", () => {
   for (const [cash, n] of [
@@ -199,6 +202,8 @@ test("a bank visit covers overdrawn deposits only to the extent positive cash pe
     }
     assert.deepEqual([p.cash, p.bank], [cash - n, n - 800]);
     assert(!send("transfer", -1));
+    assert(!send("ready"));
+    assert(send("decline"));
     assert(send("ready"));
   }
 });
@@ -218,29 +223,44 @@ test("bank pass, timeout and restored snapshot settle negative deposits once", (
     assert(!send("resume", pos));
   }
 });
-test("required operating charges release only affected buy reservations and negative days earn nothing", () => {
+test("required charges reduce spendable deposits and negative days earn nothing", () => {
   const g = game(["甲", "乙"]),
     p = g.players[0];
-  Object.assign(p, {
-    bank: 5000,
-    orders: { s1: 4, s0: -1 },
-    hold: { s0: 1 },
-    visit: "stock",
-  });
+  p.bank = 5000;
+  p.hold.s0 = 1;
   operatingDebit(g, p, 2000, "经营");
-  assert.deepEqual(p.orders, { s1: 3, s0: -1 });
-  assert.equal(spendable(g, p), 0);
+  assert.equal(spendable(g, p), 3000);
   operatingDebit(g, p, 3200, "奖金");
-  assert.deepEqual(p.orders, { s1: 0, s0: -1 });
   assert.deepEqual([p.cash, p.bank, spendable(g, p)], [15000, -200, 0]);
-  assert(!order(g, p, "s1", 1));
-  assert(order(g, p, "s0", -1));
+  const trade = (n) =>
+    stockTrade(g, p, {
+      n,
+      k: "s0",
+      round: g.round,
+      ...stockQuote(g, p, g.stocks[0]),
+    });
+  assert(!trade(1));
   interest(g, p);
   assert.equal(p.daysBalance, 0);
-  trade(
-    g,
-    "s0",
-    g.players.map((q) => q.notes),
-  );
-  assert.equal(p.bank, -200 + Math.floor(0.95 * g.stocks[0].price));
+  assert(trade(-1));
+  assert.equal(p.bank, -200 + 970);
+});
+
+test("a bank home with a free pass resolves rent before correcting a negative account", () => {
+  const g = game(["A", "B"]),
+    p = g.players[0];
+  const pos = tiles.findIndex((t) => t.office === "bank");
+  const { price } = g.board[pos];
+  Object.assign(g.board[pos], { owner: 1 });
+  Object.assign(p, { cash: -1, pos: neighbors[pos][0], direction: pos });
+  g.boxes = [];
+  give(p, cards.free_pass);
+  const send = (op, n) => act(g, p, { op, n, round: 1 }, 100);
+  assert(send("roll", 1));
+  assert(p.rentDue);
+  assert.equal(p.rentDue.amount, Math.round(price * 0.18));
+  assert(send("rent", 1));
+  assert(!send("ready"));
+  assert(send("transfer", -1));
+  assert(send("ready"));
 });

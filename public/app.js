@@ -14,6 +14,7 @@ import { inspect, upgradeQuote } from "./inspection.js";
 import { preferences, enabled } from "./motion.js";
 import { feedback, readBag, getBag } from "./feedback.js";
 import { roles } from "./roles.js";
+import { stockError, stockFeeText } from "./economy.js";
 import { post } from "./ledger.js";
 import { play, turnSound, rustle } from "./sound.js";
 import { eligible, minimum, sources } from "./auction.js";
@@ -176,7 +177,16 @@ function cue(op, p = player()) {
   financeAck(op, p);
   if (op === "ready") turnSound("end");
   if (["build", "complete"].includes(op)) play("build");
-  if (["buy", "transfer", "loan", "insure", "factoryTrade"].includes(op))
+  if (
+    [
+      "buy",
+      "transfer",
+      "loan",
+      "insure",
+      "factoryTrade",
+      "stockTrade",
+    ].includes(op)
+  )
     play("money");
   if (op === "buyItem" || op === "card" || (op === "roll" && p?.moveId))
     play("item");
@@ -211,7 +221,10 @@ function action(op, n, k, quote) {
     financeAck();
     render();
     finish();
-    toast("请检查可用余额和操作条件");
+    toast(
+      (op === "stockTrade" && stockError(g, player(), a)) ||
+        "请检查可用余额和操作条件",
+    );
     return;
   }
   expire(g);
@@ -365,7 +378,8 @@ function leave() {
 // The instant action stays in the control bar. Only the optional prompt waits
 // for the local pawn, and never interrupts another player's actions.
 let interrupted = null;
-const awaitingPurchase = (p) => purchaseOpen(g, p, serverTime()) && !p.declined;
+const awaitingPurchase = (p) =>
+  !mandatory(p) && purchaseOpen(g, p, serverTime()) && !p.declined;
 let dismissed = "",
   offerSignature = "";
 const serverTime = () => Date.now() + (code ? offset : 0);
@@ -390,6 +404,7 @@ function offer() {
     key = landingKey(),
     building = upgradeOpen(g, p);
   if (
+    mandatory(p) ||
     (!building && !purchaseOpen(g, p, serverTime())) ||
     inMotion() ||
     p.declined ||
@@ -875,10 +890,13 @@ receipt.oncancel = (e) => {
 function render() {
   let p = player(),
     t = g.board[parcel(p.pos)];
-  html("#mode", code ? "房间 " + code : "单人 · 选角色");
+
   $("#mode").disabled =
     !!code || !!p.roll || g.round !== 1 || g.over || !!g.sale;
-  if (!code && $("#mode").disabled) html("#mode", "单人试玩");
+  html(
+    "#mode",
+    code ? "房间 " + code : $("#mode").disabled ? "单人试玩" : "单人 · 选角色",
+  );
   html("#friends", icon("friends") + (code ? "房间信息" : "好友联机"));
   const fresh = resetMap;
   updateMap(g, me, resetMap);
@@ -897,6 +915,11 @@ function render() {
       open("auction");
     } else if (popup === "auction") auctionPanel();
   } else if (popup === "auction") close();
+  if (popup === "bank" && awaitingPurchase(p)) {
+    close();
+    lastVisit = "";
+  }
+  const beforeVisit = popup;
   visitPrompt();
   clock();
   dashboard(g, p, code, seats);
@@ -933,16 +956,17 @@ function render() {
   }
   if (g.over && !["paper", "news"].includes(popup)) open("result");
   else if (
-    popup === "shop" ||
-    popup === "items" ||
-    popup === "detail" ||
-    popup === "market" ||
-    popup === "stock" ||
-    popup === "insurance" ||
-    popup === "tile" ||
-    popup === "bank" ||
-    popup === "news" ||
-    popup === "portfolio"
+    beforeVisit === popup &&
+    (popup === "shop" ||
+      popup === "items" ||
+      popup === "detail" ||
+      popup === "market" ||
+      popup === "stock" ||
+      popup === "insurance" ||
+      popup === "tile" ||
+      popup === "bank" ||
+      popup === "news" ||
+      popup === "portfolio")
   )
     refresh();
   showReceipts();
@@ -1101,7 +1125,7 @@ function open(type, k, tab = "", restore = false) {
   const p = player();
   if (
     (financePage(type) || type === "insurance") &&
-    p.visit &&
+    (p.visit || type === "stock") &&
     awaitingPurchase(p)
   ) {
     toast("请先购买或取消购地");
@@ -1421,13 +1445,15 @@ function refresh() {
         (!code && g.round === 1 && !p.roll
           ? btn("选择角色", "mode", "full")
           : "") +
-        "<h3>每天一回合 · 按净资产排名</h3><p>新一周第一天展示上周周报，底栏可随时重看，开局前 12 周每人每周获得 1,000 元现金补贴。到银行时用另一账户正余额尽量补欠。周末结算后现金加存款仍为负，系统按估值的 75% 随机收购一处地产并公开拍卖。竞拍有 5 秒准备期，之后正式计时。</p><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 5 步先到道具商城，离开后再走最后一步到国际中心。商城只用现金，每次到访独立抽取 3～5 件，重复道具可分别买入。打开道具栏，点击图标查看详情后再使用。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停看详情，点击排行金额查看资产明细，左上角切换精简、租金与资产地图。按住 Tab 临时看租金，点地产查看档案和街道。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
+        "<h3>每天一回合 · 按净资产排名</h3><p>新一周第一天展示上周周报，底栏可随时重看，开局前 12 周每人每周获得 1,000 元现金补贴。到银行时用另一账户正余额尽量补欠。周末结算后现金加存款仍为负，系统按估值的 75% 随机收购一处地产并公开拍卖。竞拍有 5 秒准备期，之后正式计时。</p><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 4 步，经过银行后继续，停在道具商城。经过商城不暂停。商城只用现金，每次到访独立抽取 3～5 件，重复道具可分别买入。打开道具栏，点击图标查看详情后再使用。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停地块或设施看详情，点击排行金额查看资产明细，左上角切换精简、租金与资产地图。按住 Tab 临时看租金，点地产查看档案和街道。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
         joinSeconds +
         " 秒内有对手报名则暗标 " +
         bidSeconds +
-        " 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>沿道路行走，点击路旁地块查看详情。地皮上的头像代表业主。普通住宅地从空地起收租，最高五级。大型地产临街两格，购地不选建筑。再次停在任一格可选业态并首次建设，开业前免费，最高五级，改建需使用改建卡。访客现金支付，业主存款收支。保险理赔进入存款。</p><h3>公共拍卖</h3><p>命运或拍卖卡可让已建房产进入日末拍卖。公开报价至少加 100 元，每次出价重置叫价，连续三次无人加价后成交。强制拍卖款存入原主银行账户，征收先补偿原主一半估值，成交款给系统。</p><h3>投资与联机</h3><p>经过交易所用存款买卖工厂或股票，每份 5%。工厂交易所途经限 2 份，停留限 4 份，跨厂买卖合计，确认即成交且不能撤单，按分红日开盘持股计算分红。股票委托可修改或撤单，日末撮合。工厂每天经营，每 7 天分红和重估，连续亏损存在破产风险。银行按日均存款每周结息 " +
+        " 秒，落选全退。准备后仍需处理暗标。产权确认前免租，之后踩地即时支付本格全租和同街同主其他地块半租。</p><p>沿道路行走，点击路旁地块查看详情。地皮上的头像代表业主。普通住宅地从空地起收租，最高五级。大型地产临街两格，购地不选建筑。再次停在任一格可选业态并首次建设，开业前免费，最高五级，改建需使用改建卡。访客现金支付，业主存款收支。保险理赔进入存款。</p><h3>公共拍卖</h3><p>命运或拍卖卡可让已建房产进入日末拍卖。公开报价至少加 100 元，每次出价重置叫价，连续三次无人加价后成交。强制拍卖款存入原主银行账户，征收先补偿原主一半估值，成交款给系统。</p><h3>投资与联机</h3><p>投资使用存款，每份 5%。工厂交易所途经限 2 份，停留限 4 份，跨厂买卖合计，确认即成交且不能撤单，按分红日开盘持股计算分红。行动时可随时点股票买卖，确认立即成交，双向手续费" +
+        stockFeeText +
+        "，日末更新股价。工厂每天经营，每 7 天分红和重估，连续亏损存在破产风险。银行按日均存款每周结息 " +
         tuning.bankRate * 100 +
-        "%。东南路口办理银行业务。停在海湾保险必须投保。金融设施不影响同格住宅业务。净资产扣除应还贷款。单人局有三位电脑对手，联机可选倒计时，超时自动掷骰。</p>" +
+        "%。中央街 2 号和未来大道 2 号可办理银行业务。停在棕榈湾 2 号的海湾保险必须投保。金融设施不影响同格住宅业务。净资产扣除应还贷款。单人局有三位电脑对手，联机可选倒计时，超时自动掷骰。</p>" +
         btn(
           `重开单人局 · ${defaultDays} 天 / 无限`,
           "restart",
@@ -1597,8 +1623,9 @@ dlg.addEventListener("submit", (e) => {
 bindFinance(dlg, refresh);
 function leaveOffice() {
   const p = player();
+  const visiting = p.visit === popup;
   close();
-  if (p.remaining) action("resume", p.pos);
+  if (visiting && p.remaining) action("resume", p.pos);
 }
 function click(e) {
   if (e.target.closest("#debugDice")) return;

@@ -1,3 +1,4 @@
+import { venue } from "./street-art.js";
 import { pictogram } from "./icons.js";
 import { landmark } from "./landmarks.js";
 import { quickCard } from "./inspection.js";
@@ -223,11 +224,56 @@ export function inMotion() {
 const fronts = [
   [7, 7.58, 1.94, 1.42],
   [123, 22.97, 13.79, 1.42],
-  [2, 26.55, 17.1, 1.06],
-  [27, 28.85, 7.08, 1.06],
+  [5, 10.53, 6.05, 1.68],
+  [50, 25.42, 21.91, 1.68],
+  [34, 34.13, 9.49, 1.42],
   [79, 1.65, 18.51, 1.37],
-  [95, 13.04, 9.72, 1.38],
+  [95, 13.14, 9.76, 1.38],
 ];
+// Fixed roadside lots for public sites. The road keeps its own walkable node.
+const sites = [
+  [0, 11.56, 9.91],
+  [9, 11.77, 3.04],
+  [18, 28.68, 2.44],
+  [20, 24.23, 3.04],
+  [30, 31.8, 6.09],
+  [32, 35.44, 6.06],
+  [41, 31.8, 21.91],
+  [43, 35.44, 21.94],
+  [48, 34.24, 15.3],
+  [52, 28.68, 25.56],
+  [54, 23.77, 27.24],
+  [63, 7.32, 25.56],
+  [65, 12.23, 27.24],
+  [75, 4.2, 21.91],
+  [77, 0.56, 21.94],
+  [86, 4.2, 6.09],
+  [88, 0.56, 6.06],
+  [93, 1.76, 12.7],
+  [98, 17.52, 7.63],
+  [103, 18.73, 10.35],
+  [108, 18.73, 17.65],
+  [113, 17.52, 20.37],
+  [115, 10.47, 12.45],
+  [117, 12.94, 14.35],
+  [119, 16.15, 15.16],
+  [122, 21.32, 13.03],
+  [124, 22.79, 16.93],
+  [126, 26.75, 16.88],
+  [127, 18, 0.79],
+  [128, 18, 27.21],
+].map(([i, x, y]) => [i, x, y, tiles[i].base === "fate" ? 1.27 : 1.13]);
+const entrances = [...fronts, ...sites];
+const gates = new Map(
+  entrances.map(([i, x, y, w]) => [
+    i,
+    { x, y, w, h: w * (tiles[i].office ? 0.7 : 5 / 6) },
+  ]),
+);
+function clearJunctions(curve) {
+  const clear = (v, q) => Math.hypot(v.x - q.x, v.y - q.y) > 1.03;
+  return curve.filter((v) => clear(v, curve[0]) && clear(v, curve.at(-1)));
+}
 function track(c, X, Y, size, small = false) {
   c.save();
   c.lineJoin = "round";
@@ -267,7 +313,13 @@ function track(c, X, Y, size, small = false) {
         [0.79, "#344453"],
         [0.745, pavement[j]],
       ][layer];
-      stroke(curve, width * k, tint, dash);
+      if (j === 6 && layer === 5) {
+        // Keep asphalt through both junctions. Trim the timber fill as well as the seams.
+        stroke(curve, width * k, pavement[0]);
+        c.lineCap = "butt";
+        stroke(clearJunctions(curve), width * k, tint);
+        c.lineCap = "round";
+      } else stroke(curve, width * k, tint, dash);
     }
   }
   c.lineCap = "butt";
@@ -277,9 +329,7 @@ function track(c, X, Y, size, small = false) {
     const k = j === 2 || j === 3 ? 0.93 : 1;
     // Keep the junction clear even when adjacent steps differ in length.
     const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-    const path = curve.filter(
-      (v) => distance(v, curve[0]) > 1.03 && distance(v, curve.at(-1)) > 1.03,
-    );
+    const path = clearJunctions(curve);
     if (wood) {
       stroke(path, 0.735, "#945336", [0.018, 0.126]);
       stroke(path, 0.716, "#ffe2ae", [0.025, 0.119]);
@@ -697,7 +747,76 @@ function drawPayments(c, points, X, Y, ts) {
 
 // Only reuse this layer for idle frames. Every input, resize and server
 // snapshot invalidates it, including ownership changes and construction.
+// Reuse road strokes and paths while hovering, panning or following a pawn.
+// Cache only the viewport plus a small travel margin, at the current pixel ratio.
+const roadLayer = document.createElement("canvas");
+let streetView;
+function drawRoads(target, w, h) {
+  const dpr = Math.min(devicePixelRatio, 2);
+  const margin = Math.round(Math.min(200, unit * 1.9));
+  const offX = (center.x - streetView?.x) * unit;
+  const offY = (center.y - streetView?.y) * unit;
+  if (
+    !streetView ||
+    streetView.unit !== unit ||
+    streetView.dpr !== dpr ||
+    streetView.w !== w ||
+    streetView.h !== h ||
+    Math.abs(offX) > margin - 1 ||
+    Math.abs(offY) > margin - 1
+  ) {
+    streetView = { x: center.x, y: center.y, unit, dpr, w, h };
+    const c = context(roadLayer, w + 2 * margin, h + 2 * margin);
+    const X = (x) => (x - center.x) * unit + w / 2 + margin,
+      Y = (y) => (y - center.y) * unit + h / 2 + margin;
+    // Connect each title sign to its frontage before painting the shared road surface.
+    for (const point of tiles) {
+      const t = tiles[point.parcel];
+      if (!t.plot) continue;
+      const dx = Math.max(-0.56, Math.min(0.56, point.x - t.plot.x));
+      c.beginPath();
+      c.moveTo(X(point.x), Y(point.y));
+      c.lineTo(X(t.plot.x + (t.big ? dx : 0)), Y(t.plot.y));
+      for (const [k, color] of [
+        [0.235, "#946341"],
+        [0.2, "#fff4cd"],
+        [0.17, "#e9bc8a"],
+      ]) {
+        c.lineWidth = k * unit;
+        c.strokeStyle = color;
+        c.stroke();
+      }
+      c.setLineDash([unit * 0.014, unit * 0.13]);
+      c.lineWidth = unit * 0.195;
+      c.strokeStyle = "#fff9dd";
+      c.stroke();
+      c.setLineDash([]);
+    }
+    for (const [i, x, y] of entrances) {
+      c.beginPath();
+      c.moveTo(X(x), Y(y));
+      c.lineTo(X(tiles[i].x), Y(tiles[i].y));
+      c.lineWidth = unit * 0.22;
+      c.strokeStyle = "#895e45";
+      c.stroke();
+      c.lineWidth = unit * 0.18;
+      c.strokeStyle = "#ffdd9c";
+      c.stroke();
+    }
+    track(c, X, Y, unit);
+  }
+  const sx = margin + (center.x - streetView.x) * unit,
+    sy = margin + (center.y - streetView.y) * unit;
+  target.drawImage(roadLayer, sx * dpr, sy * dpr, w * dpr, h * dpr, 0, 0, w, h);
+}
 const front = document.createElement("canvas");
+let lastMini = 0;
+function miniDue(ts) {
+  if (ts - lastMini < 80 && anim.some((a) => a?.route?.length && ts < a.end))
+    return false;
+  lastMini = ts;
+  return true;
+}
 function draw(ambient = false) {
   ambient =
     ambient === true &&
@@ -730,11 +849,11 @@ function draw(ambient = false) {
   );
   const time = enabled("water") ? ts / 1000 : 0;
   for (const [boat, [x, y]] of [
-    [12.05, 10.8],
-    [22.8, 17.3],
+    [12.85, 11.35],
+    [20.83, 17.35],
     [29.6, 5.8],
     [6.4, 23],
-    [13.6, 11.85],
+    [15.55, 11.24],
     [24.6, 15.4],
     [6.4, 5.9],
     [29.6, 22.8],
@@ -790,46 +909,12 @@ function draw(ambient = false) {
   const preview = choices.includes(pointedExit) ? pointedExit : me.direction;
   if (!ambient) {
     const c = context(front, w, h);
-    // Connect each title sign to its frontage before painting the shared road surface.
-    for (const point of tiles) {
-      const t = g.board[point.parcel];
-      if (!t.plot) continue;
-      const dx = Math.max(-0.56, Math.min(0.56, point.x - t.plot.x));
-      c.beginPath();
-      c.moveTo(X(point.x), Y(point.y));
-      c.lineTo(X(t.plot.x + (t.big ? dx : 0)), Y(t.plot.y));
-      for (const [k, color] of [
-        [0.235, "#946341"],
-        [0.2, "#fff4cd"],
-        [0.17, "#e9bc8a"],
-      ]) {
-        c.lineWidth = k * unit;
-        c.strokeStyle = color;
-        c.stroke();
-      }
-      c.setLineDash([unit * 0.014, unit * 0.13]);
-      c.lineWidth = unit * 0.195;
-      c.strokeStyle = "#fff9dd";
-      c.stroke();
-      c.setLineDash([]);
-    }
-    for (const [i, x, y] of fronts) {
-      c.beginPath();
-      c.moveTo(X(x), Y(y));
-      c.lineTo(X(tiles[i].x), Y(tiles[i].y));
-      c.lineWidth = unit * 0.22;
-      c.strokeStyle = "#895e45";
-      c.stroke();
-      c.lineWidth = unit * 0.18;
-      c.strokeStyle = "#ffdd9c";
-      c.stroke();
-    }
-    track(c, X, Y, unit);
+    drawRoads(c, w, h);
     for (const [i, [x, y]] of [
       [13.35, 5.45],
       [22.6, 5.1],
       [13.35, 22.65],
-      [22.6, 22.85],
+      [21.3, 23.15],
     ].entries()) {
       const a = X(x),
         b = Y(y),
@@ -842,15 +927,15 @@ function draw(ambient = false) {
       for (const [route, x, y] of [
         ...(unit > 14
           ? [
-              [roads[0], 18, 0.5],
-              [roads[2], 18, 27.5],
+              [roads[0], 18, -0.58],
+              [roads[2], 18, 28.58],
               [roads[1], 31, 11.6],
               [roads[3], 5, 11.6],
             ]
           : []),
-        [roads[4], 19, 10.65],
-        [roads[5], 17, 17.6],
-        [roads[6], 18, 15.1],
+        [roads[4], 20.5, 11.43],
+        [roads[5], 15.25, 17.48],
+        [roads[6], 17.85, 16.23],
       ]) {
         const label = route.name + " · " + (route.path.length - 1) + " 步";
         box(c, X(x) - 59, Y(y) - 10, 118, 20, 8, "#156675");
@@ -913,6 +998,26 @@ function draw(ambient = false) {
         effect(c, age, fx.build, t.big, fx.special, fx.gain);
       }
       c.restore();
+    }
+    for (const [i, cx, cy, scale] of sites) {
+      const x = X(cx),
+        y = Y(cy),
+        sw = scale * unit,
+        sh = (sw * 5) / 6;
+      if (x < -sw || x > w + sw || y < -sh || y > h + sh) continue;
+      if (hover === i)
+        box(
+          c,
+          x - sw / 2 - 2,
+          y - sh / 2 - 2,
+          sw + 4,
+          sh + 4,
+          10,
+          "#fff3a7",
+          "#ff713d",
+          2,
+        );
+      c.drawImage(venue(tiles[i].base), x - sw / 2, y - sh / 2, sw, sh);
     }
     for (const [i, cx, cy, scale] of fronts) {
       const x = X(cx),
@@ -981,24 +1086,36 @@ function draw(ambient = false) {
           3,
           lit ? "#ff6034" : trim,
         );
-      } else if (marker && !arrowHere) {
-        const size = giftHere || trap ? 45 : 54;
-        c.drawImage(art(t.base), -size / 2, -size * 0.73, size, size);
-        if (!overview && unit > 50) {
-          const tag =
-            t.base === "park" ? "公园" : t.base === "fate" ? "命运" : t.name;
-          c.save();
-          c.font = '900 14px "Noto Sans CJK SC", sans-serif';
-          c.textAlign = "center";
-          c.textBaseline = "middle";
-          c.lineJoin = "round";
-          c.lineWidth = 4;
-          c.strokeStyle = ink;
-          c.fillStyle = "#fff9db";
-          c.strokeText(tag, 0, 22);
-          c.fillText(tag, 0, 22);
-          c.restore();
+      } else if (gates.has(i) && !arrowHere) {
+        // The painted curb is on the side facing the venue.
+        const gate = gates.get(i);
+        c.save();
+        c.rotate(Math.atan2(gate.y - point.y, gate.x - point.x));
+        box(
+          c,
+          32,
+          -18,
+          10,
+          36,
+          3,
+          lit ? "#ff6034" : t.office ? "#ffcd46" : "#fff5cd",
+          ink,
+          1,
+        );
+        if (t.base === "start") {
+          for (let j = 0; j < 2; j++)
+            for (let k = 0; k < 8; k++)
+              box(
+                c,
+                13 + j * 8,
+                k * 8 - 32,
+                8,
+                8,
+                0,
+                (j + k) % 2 ? "#fff9e7" : ink,
+              );
         }
+        c.restore();
       }
       if (trap) {
         const size = marker || giftHere || arrowHere ? 40 : 48;
@@ -1227,7 +1344,7 @@ function draw(ambient = false) {
     overviewButton.setAttribute("aria-pressed", String(overview));
     document.querySelector("#viewport").classList.toggle("overview", overview);
   }
-  if (!mini.hidden && !ambient) {
+  if (!mini.hidden && !ambient && miniDue(ts)) {
     const m = context(mini),
       mw = mini.clientWidth,
       mh = mini.clientHeight;
@@ -1260,9 +1377,16 @@ function draw(ambient = false) {
       );
     }
     for (const t of tiles)
-      if (t.office === "shop") {
+      if (t.office === "shop" || t.office === "bank") {
         box(m, mx(t.x) - 6, my(t.y) - 6, 12, 12, 3, "#ac3943");
-        text(m, "商", mx(t.x), my(t.y), 10, "white");
+        text(
+          m,
+          t.office === "shop" ? "商" : "银",
+          mx(t.x),
+          my(t.y),
+          10,
+          "white",
+        );
       }
     // Place the nearest free name tag, even when all six pawns share a gate.
     const labels = [];
@@ -1518,7 +1642,7 @@ function arrowHit(e) {
     ) ?? null
   );
 }
-function hit(e) {
+function hit(e, road = true) {
   const b = map.getBoundingClientRect(),
     x = (e.clientX - b.left - b.width / 2) / unit + center.x,
     y = (e.clientY - b.top - b.height / 2) / unit + center.y;
@@ -1529,9 +1653,10 @@ function hit(e) {
       Math.abs(t.plot.y - y) <= t.plot.h / 2,
   );
   if (lot >= 0) return lot;
-  for (const [i, cx, cy, size] of fronts)
-    if (Math.abs(x - cx) < size * 0.5 && Math.abs(y - cy) < size * 0.35)
+  for (const [i, gate] of gates)
+    if (Math.abs(x - gate.x) < gate.w / 2 && Math.abs(y - gate.y) < gate.h / 2)
       return i;
+  if (!road) return -1;
   let nearest = 0.52,
     index = -1;
   for (const { curve } of roads)
@@ -1613,7 +1738,7 @@ function showPreview(t, p, X, Y, w, h) {
     card.querySelectorAll("canvas").forEach(drawArt);
   }
   card.hidden = false;
-  const a = t.plot || t,
+  const a = t.plot || gates.get(t.parcel) || t,
     x = X(a.x),
     y = Y(a.y),
     dx = (a.w || 0.8) * unit * 0.5 + 12,
@@ -1646,9 +1771,10 @@ map.onpointerdown = (e) => {
 };
 map.onpointermove = (e) => {
   if (!drag) {
-    const i = hit(e);
-    map.style.cursor = i >= 0 ? "pointer" : "";
     const exit = arrowHit(e);
+    const i = exit == null && !overview && !inMotion() ? hit(e, false) : -1;
+    map.style.cursor =
+      i >= 0 || exit != null || (overview && hit(e) >= 0) ? "pointer" : "";
     if (i !== hover || pointedExit !== exit) {
       pointedExit = exit;
       hover = i;

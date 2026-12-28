@@ -45,6 +45,7 @@ export function enterOffice(p, office) {
 export function buyItem(g, p, slot, serial, lockedCash) {
   if (
     p.visit !== "shop" ||
+    p.remaining ||
     tiles[p.pos].office !== "shop" ||
     !p.roll ||
     p.shopSerial !== serial ||
@@ -86,7 +87,7 @@ export function advance(g, p, now, skip = false) {
     if (
       office &&
       !(skip && office === "shop") &&
-      (!p.remaining || (!skip && office !== "insurance"))
+      (!p.remaining || (!skip && office !== "insurance" && office !== "shop"))
     ) {
       enterOffice(p, office);
       break;

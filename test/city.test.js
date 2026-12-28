@@ -1,3 +1,4 @@
+import { discount } from "../public/deck.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -28,9 +29,9 @@ import {
 const send = (g, i, op, n, k, now = 0) => {
   const p = g.players[i],
     ok = act(g, p, { op, n, k, round: g.round }, now);
-  if (ok && op === "roll" && p.visit === "shop" && p.remaining) {
-    assert.equal(p.pos, 7);
-    assert.equal(p.remaining, p.roll - 4);
+  if (ok && op === "roll" && p.visit === "bank" && p.remaining) {
+    assert.equal(p.pos, 5);
+    assert.equal(p.remaining, p.roll - 2);
     return act(g, p, { op: "resume", n: p.pos, round: g.round }, now);
   }
   return ok;
@@ -147,7 +148,7 @@ test("public dice match actual travel, bonus is separate and a reroll is rejecte
     assert(dice.every((x) => Number.isInteger(x) && x >= 1 && x <= 6));
     if (n === 5) assert.deepEqual(dice, [5]);
     assert.equal(p.roll, dice.reduce((a, b) => a + b) + (n == null ? 2 : 0));
-    assert.equal(p.route.length + (p.segmentStart === 7 ? 4 : 0), p.roll);
+    assert.equal(p.route.length + (p.segmentStart === 5 ? 2 : 0), p.roll);
     assert(!send(g, i, "roll", n));
     assert.equal(p.bonus, n == null ? 0 : 2);
   }
@@ -427,7 +428,7 @@ test("payments are actual transfers, one event per landing after street aggregat
   g.board[b].lv = 5;
   other.cards[2] = 1;
   send(g, other.id, "roll", 1);
-  const reduced = Math.floor((full + Math.round(fee(g.board[b]) / 2)) / 2);
+  const reduced = discount(full + Math.round(fee(g.board[b]) / 2));
   assert.deepEqual(
     g.payments.map(({ id, payer, owner, amount }) => [
       id,
@@ -492,6 +493,6 @@ test("shore parks separate independent streets and pay only on landing", () => {
     assert(send(g, 1, "roll", 2));
     assert.equal(q.cash, 15000);
   }
-  assert.equal(fee({ price: 1000, lv: 0 }), 240);
-  assert.equal(fee({ price: 1000, lv: 5 }), 1200);
+  assert.equal(fee({ price: 1000, lv: 0 }), 180);
+  assert.equal(fee({ price: 1000, lv: 5 }), 900);
 });

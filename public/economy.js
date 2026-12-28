@@ -4,10 +4,7 @@ import {
   proceeds,
   account,
   stocksOnly,
-  reserve,
   spendable,
-  buyCuts,
-  trimBuys,
 } from "./ledger.js";
 import {
   capacity,
@@ -94,7 +91,7 @@ export const stocks = () =>
     news: "挂牌上市",
   }));
 
-export { reserve, spendable };
+export { spendable };
 export const assets = (g) => [
   ...g.firms.map((f) => [f.id, f]),
   ...stocksOnly(g),
@@ -118,16 +115,12 @@ export function bankNeed(g, p, lockedCash = 0) {
     need,
     transfer,
     available: spendable(g, p),
-    cuts: deposit ? [] : buyCuts(g, p, need),
   };
 }
-export function releaseBuys(g, p) {
-  return trimBuys(p, bankNeed(g, p).cuts, "取款周转");
-}
 export function coverDebt(g, p, lockedCash = 0) {
-  const { transfer, cuts } = bankNeed(g, p, lockedCash);
+  const { transfer } = bankNeed(g, p, lockedCash);
   if (!transfer) return;
-  trimBuys(p, cuts, "取款周转");
+
   const label = transfer > 0 ? "自动存入补欠" : "自动取款补欠";
   post(g, p, -transfer, transfer, label, "转账");
   p.notes.push(label + " " + Math.abs(transfer));
@@ -165,36 +158,60 @@ export function factoryError(g, p, { k, n, price, serial, round }) {
     );
   return "";
 }
-function fill(g, p, k, f, want, n, notes) {
+// Fees use integer basis points, rounded up once per transaction.
+export const stockRates = { exchange: 50, remote: 300 };
+export const stockFeeText =
+  "场外 " +
+  stockRates.remote / 100 +
+  "%，证券交易所内 " +
+  stockRates.exchange / 100 +
+  "%";
+export const stockRate = (g, p) =>
+  g.board[p.pos]?.office === "stock" ? stockRates.exchange : stockRates.remote;
+export const stockQuote = (g, p, f) => ({
+  price: f.price,
+  serial: p.stockSerial || 0,
+  rate: stockRate(g, p),
+});
+export function tradeValue(n, price, rate) {
+  const gross = Math.abs(n) * price;
+  const fee =
+    rate == null
+      ? n < 0
+        ? gross - proceeds(-n, price)
+        : 0
+      : Math.ceil((gross * rate) / 10000);
+  return { fee, value: -n * price - fee };
+}
+function fill(g, p, k, f, n, rate) {
   const before = p.hold[k] || 0;
-  const value = n < 0 ? proceeds(-n, f.price) : -n * f.price;
-  if (n) {
-    const inv = account(p, k);
-    if (n < 0) {
-      inv.returned += value;
-      p.basis[k] = Math.round(((p.basis[k] || 0) * (before + n)) / before);
-    } else {
-      inv.paid -= value;
-      p.basis[k] = (p.basis[k] || 0) - value;
-    }
-    p.hold[k] = before + n;
-    post(
-      g,
-      p,
-      0,
-      value,
-      f.name + " · " + (n < 0 ? "卖出 " : "买入 ") + Math.abs(n) + " 份",
-      "投资",
-    );
+  const { value, fee } = tradeValue(n, f.price, rate);
+  const inv = account(p, k);
+  if (n < 0) {
+    inv.returned += value;
+    p.basis[k] = Math.round(((p.basis[k] || 0) * (before + n)) / before);
+  } else {
+    inv.paid -= value;
+    p.basis[k] = (p.basis[k] || 0) - value;
   }
-  receipt(g, p, f, want, n, value);
-  notes.push(
+  p.hold[k] = before + n;
+  post(
+    g,
+    p,
+    0,
+    value,
+    f.name + " · " + (n < 0 ? "卖出 " : "买入 ") + Math.abs(n) + " 份",
+    "投资",
+  );
+  receipt(g, p, f, n, value, fee);
+  p.notes.push(
     f.name +
-      (want < 0 ? " 卖出 " : " 买入 ") +
+      (n < 0 ? " 卖出 " : " 买入 ") +
       Math.abs(n) +
-      (want === n ? "" : "/" + want) +
-      " 份" +
-      (value ? " · 存款 " + (value > 0 ? "+" : "") + value : ""),
+      " 份 · 存款 " +
+      (value > 0 ? "+" : "") +
+      value +
+      (fee ? " · 手续费 " + fee : ""),
   );
 }
 export function factoryTrade(g, p, a) {
@@ -203,25 +220,40 @@ export function factoryTrade(g, p, a) {
     f = g.firms.find((f) => f.id === k);
   // Only a first fill can change today's opening ownership.
   (p.openingLots ??= {})[k] ??= p.hold[k] || 0;
-  fill(g, p, k, f, n, n, p.notes);
+  fill(g, p, k, f, n);
   f.issued = Math.max(f.issued, held(g, k));
   p.factoryUsed = (p.factoryUsed || 0) + Math.abs(n);
   p.factorySerial = (p.factorySerial || 0) + 1;
   return true;
 }
-export function order(g, p, k, n) {
-  const pair = stocksOnly(g).find(([key]) => key === k);
+function security(g, k) {
+  return stocksOnly(g).find(([key]) => key === k)?.[1];
+}
+export function stockError(g, p, { k, n, price, rate, serial, round }) {
+  const f = security(g, k);
+  if (!f || p.ready || g.over || g.sale || round !== g.round)
+    return "当前无法交易，请核对回合";
   if (
-    !pair ||
-    !Number.isSafeInteger(n) ||
-    p.visit !== "stock" ||
-    n < -(p.hold[k] || 0) ||
-    n > 20 - held(g, k)
+    price !== f.price ||
+    rate !== stockRate(g, p) ||
+    serial !== (p.stockSerial || 0)
   )
-    return false;
-  const delta = Math.max(0, n) - Math.max(0, p.orders[k] || 0);
-  if (reserve(g, p) + delta * pair[1].price > Math.max(0, p.bank)) return false;
-  p.orders[k] = n;
+    return "报价、费率或持仓已更新，请重新确认";
+  if (!Number.isSafeInteger(n) || !n) return "请选择整份买卖";
+  const left = 20 - held(g, k);
+  if (n > left) return "可购份额已变化，当前仅余 " + left + " 份";
+  if (-n > (p.hold[k] || 0)) return "当前可卖 " + (p.hold[k] || 0) + " 份";
+  if (n > 0 && -tradeValue(n, price, rate).value > spendable(g, p))
+    return "可用存款不足以支付股款和手续费";
+  return "";
+}
+export function stockTrade(g, p, a) {
+  if (stockError(g, p, a)) return false;
+  const { k, n } = a,
+    f = security(g, k);
+  fill(g, p, k, f, n, stockRate(g, p));
+  f.issued = Math.max(f.issued, held(g, k));
+  p.stockSerial = (p.stockSerial || 0) + 1;
   return true;
 }
 export function market(g) {
@@ -256,36 +288,6 @@ export function market(g) {
       d: Math.round(demand[i]) + (active ? e.d : 0),
     };
   });
-}
-function shuffle(a) {
-  for (let i = a.length - 1; i > 0; i--) {
-    let j = random(i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-// Securities alone use closing orders, one lot per buyer per pass.
-export function trade(g, k, notes) {
-  const f = stocksOnly(g).find(([id]) => id === k)?.[1];
-  if (!f) return;
-  for (const p of g.players)
-    if (p.orders[k] < 0)
-      fill(g, p, k, f, p.orders[k], p.orders[k], notes[p.id]);
-  let count = held(g, k);
-  const bought = g.players.map(() => 0);
-  while (count < 20) {
-    const buyers = g.players.filter((p) => p.orders[k] > bought[p.id]);
-    if (!buyers.length) break;
-    for (const p of shuffle(buyers)) {
-      if (count >= 20) break;
-      bought[p.id]++;
-      count++;
-    }
-  }
-  f.issued = Math.max(f.issued, count);
-  for (const p of g.players)
-    if (p.orders[k] > 0)
-      fill(g, p, k, f, p.orders[k], bought[p.id], notes[p.id]);
 }
 function businessEvent(g, f) {
   if (!tuning.enabled.events) return { news: "", impact: 0 };
@@ -416,7 +418,6 @@ export function economy(g, log, notes) {
   for (const p of g.players) delete p.openingLots;
   newEntrants(g, m, log);
   for (const [i, f] of g.stocks.entries()) {
-    trade(g, "s" + i, notes);
     const event = random(10) === 0;
     const correction = clamp(f.correction || 0, -10, 10);
     f.correction = f.pending || 0;

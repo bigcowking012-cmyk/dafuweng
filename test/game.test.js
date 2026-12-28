@@ -36,7 +36,7 @@ test("last factory request is refused in full when all shares are sold", () => {
     arrive(g, p.id);
     assert.equal(action(g, p.id, "factoryTrade", 4), p.id < 5);
   }
-  assert.equal(view(g, 1).players[0].orders, undefined);
+  assert.equal(view(g, 1).players[0].fills, undefined);
   assert.equal(view(g, 2).players[0].bid, undefined);
   const price = f.price;
   settle(g);

@@ -12,7 +12,7 @@ const deal = (g, p, k, n) =>
 import test from "node:test";
 import assert from "node:assert/strict";
 import { game, market, settle, extend, worth } from "../public/game.js";
-import { economy, order } from "../public/economy.js";
+import { economy, stockQuote, stockTrade } from "../public/economy.js";
 import {
   quote,
   interest,
@@ -157,7 +157,7 @@ test("warning, stepwise recovery and final closure settle actual holdings and pr
   assert.equal(p.hold[1], 2);
 });
 
-test("one shared visit budget, both directions consume capacity and stock orders are independent", () => {
+test("one shared visit budget, both directions consume capacity and stock trades are independent", () => {
   const g = make(),
     [p, q] = g.players;
   for (const player of [p, q]) {
@@ -179,7 +179,14 @@ test("one shared visit budget, both directions consume capacity and stock orders
   assert(!deal(g, q, 1, -4));
   p.visit = "stock";
   p.bank = 100000;
-  assert(order(g, p, "s0", 5));
+  assert(
+    stockTrade(g, p, {
+      n: 5,
+      k: "s0",
+      round: g.round,
+      ...stockQuote(g, p, g.stocks[0]),
+    }),
+  );
 });
 test("one payout draw per profitable factory, unchanged quote and no draw during losses", (t) => {
   let draw = 0,
@@ -212,19 +219,18 @@ test("one payout draw per profitable factory, unchanged quote and no draw during
   assert.equal(count, 4);
 });
 
-test("factory execution rejects stale requests, stale prices and reserved deposits", () => {
+test("factory execution rejects stale requests, stale prices and insufficient funds", () => {
   const g = make(),
     p = g.players[0],
     f = g.firms[0];
-  p.visit = "stock";
-  assert(order(g, p, "s0", 11));
+  p.bank = 1000;
   p.visit = "market";
   enterMarket(p);
   const a = { round: g.round, k: 0, n: 1, ...factoryQuote(p, f) };
   assert(!factoryTrade(g, p, a));
   assert.equal(p.factoryUsed, 0);
-  assert.equal(p.bank, 12000);
-  p.orders = {};
+  assert.equal(p.bank, 1000);
+  p.bank = 12000;
   assert(!factoryTrade(g, p, { ...a, price: a.price - 1 }));
   assert(factoryTrade(g, p, a));
   assert(!factoryTrade(g, p, a));
@@ -237,8 +243,7 @@ test("factory execution rejects stale requests, stale prices and reserved deposi
   assert.equal(p.hold[0], 0);
   assert.equal(p.basis[0], 0);
   assert.equal(p.investments[0].returned, 1824);
-  assert(!order(g, p, 0, 1));
-  assert.equal(p.orders[0], undefined);
+
   assert(deal(g, p, 1, 2));
   assert(!deal(g, p, 0, 1));
   enterMarket(p);

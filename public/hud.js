@@ -1,3 +1,4 @@
+import { stockFeeText } from "./economy.js";
 import { eligible } from "./auction.js";
 import { draw, colors } from "./art.js";
 import { balances, worth } from "./game.js";
@@ -6,9 +7,17 @@ import { tuning } from "./industry.js";
 
 import { deck } from "./deck.js";
 export const $ = (s) => document.querySelector(s);
+// Preserve the same wallet, avatars and buttons on unrelated room snapshots.
+const staticRows = new Set(["#wallet", "#ranks", "#friends", "#mode"]);
+const lastRow = new WeakMap();
 export const html = (s, x) => {
-  $(s).innerHTML = x;
-  $(s).querySelectorAll("canvas[data-art]").forEach(draw);
+  const node = $(s);
+  if (staticRows.has(s)) {
+    if (lastRow.get(node) === x) return;
+    lastRow.set(node, x);
+  }
+  node.innerHTML = x;
+  node.querySelectorAll("canvas[data-art]").forEach(draw);
 };
 export const esc = (x) =>
   String(x)
@@ -196,7 +205,7 @@ export function dashboard(g, p, code, seats) {
   $("#news .feed").scrollTop = scroll;
   const hints = {
     market: "工厂交易所 · 途中可买卖 2 份，停留 4 份。现在可查看行情和周报。",
-    stock: "证券交易所 · 查看股价和浮盈，经过或停留时可交易。",
+    stock: "股票 · 随时买卖，立即成交。双向手续费" + stockFeeText + "。",
     bank:
       "港口银行 · 到访先补欠，经过可存取，停留可贷款。周利率 " +
       tuning.bankRate * 100 +

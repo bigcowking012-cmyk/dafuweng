@@ -1,4 +1,9 @@
-import { factoryQuote, factoryTrade, enterMarket } from "../public/economy.js";
+import {
+  stockQuote,
+  factoryQuote,
+  factoryTrade,
+  enterMarket,
+} from "../public/economy.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -11,7 +16,6 @@ import {
   worth,
   autoFinish,
   capacity,
-  reserve,
 } from "../public/game.js";
 import { tiles, roads, neighbors, parcel, walk, fee } from "../public/city.js";
 import { rules, hurt, refill } from "../public/visits.js";
@@ -157,7 +161,7 @@ test("exchange pauses only the visitor, cannot bill residential rent until landi
   assert(!send(g, 0, "buy"));
   assert(!send(g, 0, "order", 1, "s0"));
   assert(send(g, 0, "factoryTrade", 2, 0));
-  assert.equal(reserve(g, p), 0);
+
   assert.equal(p.bank, 8160);
   assert(send(g, 1, "roll", 1));
   assert(send(g, 0, "resume", path[2]));
@@ -171,7 +175,7 @@ test("exchange pauses only the visitor, cannot bill residential rent until landi
   assert.equal(p.bank, 8160);
   assert.equal(capacity(g.firms[0]), 98);
 });
-test("bank at a junction: transfers while passing, loan only when stopped and debt counted once", () => {
+test("bank on a residential square: transfers while passing, loan only when stopped and debt counted once", () => {
   const g = make(),
     p = g.players[0];
   approach(g, "bank", 2);
@@ -194,25 +198,84 @@ test("bank at a junction: transfers while passing, loan only when stopped and de
   assert.equal(q.cash, cash - rules.repayment);
   assert.equal(q.loan, null);
 });
-test("stock basis, reserves, fees, valuation and transaction access", () => {
+
+test("two banks and insurer share residential stops, junctions stay clear", () => {
+  const banks = tiles.filter((t) => t.office === "bank");
+  assert.equal(banks.length, 2);
+  assert(
+    [...banks, tiles.find((t) => t.office === "insurance")].every(
+      (t) => t.price && !t.big && t.plot,
+    ),
+  );
+  assert(tiles.slice(0, 4).every((t) => !t.office));
+});
+test("immediate stock fees at home, passing and landing; private quotes reject replay", () => {
+  for (const steps of [0, 1, 2]) {
+    const g = make(),
+      [p] = g.players;
+    if (steps) approach(g, "stock", steps);
+    const before = p.bank;
+    const fee = steps ? 10 : 60;
+    const quote = () => ({
+      round: g.round,
+      op: "stockTrade",
+      k: "s1",
+      n: 2,
+      ...stockQuote(g, p, g.stocks[1]),
+    });
+    const a = quote();
+    assert(!act(g, p, { ...a, rate: 0 }));
+    assert(!act(g, p, { ...a, price: 42 }));
+    assert(!act(g, p, { ...a, k: 0 }));
+    assert(!act(g, p, { ...a, n: 0 }));
+    assert(act(g, p, a));
+    assert(!act(g, p, a));
+    assert.equal(p.bank, before - 2000 - fee);
+    assert.equal(p.basis.s1, 2000 + fee);
+    assert.equal(worth(g, p), 27000 - fee);
+    assert.equal(p.fills[0].fee, fee);
+    assert.equal(p.hold.s1, 2);
+    assert(act(g, p, { ...quote(), n: -1 }));
+    assert.equal(p.basis.s1, 1000 + fee / 2);
+    assert.equal(p.bank, before - 1000 - fee * 1.5);
+    assert(!act(g, p, { ...quote(), n: -2 }));
+    const bank = p.bank;
+    if (p.remaining) assert(send(g, 0, "resume", p.pos));
+    settle(g);
+    assert.equal(p.bank, bank);
+    assert.equal(p.hold.s1, 1);
+    assert(!act(g, p, a));
+  }
+});
+test("last stock lot, fee-inclusive funds, stale location and sale reopen availability", () => {
   const g = make(),
-    p = g.players[0];
-  const pos = approach(g, "stock");
-  assert(g.board[pos].price);
-  assert(purchaseOpen(g, p));
-  assert(send(g, 0, "order", 2, "s1"));
-  assert(!send(g, 0, "order", 11, "s0"));
-  assert(!send(g, 0, "order", 1, 0));
-  settle(g);
-  assert.equal(p.bank, 10000);
-  assert.equal(p.basis.s1, 2000);
-  const quote = g.stocks[1].price;
-  assert.equal(worth(g, p), 25000 + quote * 2);
-  approach(g, "stock");
-  assert(send(g, 0, "order", -1, "s1"));
-  settle(g);
-  assert.equal(p.bank, 10000 + Math.floor(0.95 * quote));
-  assert.equal(p.basis.s1, 1000);
+    [p, q] = g.players;
+  g.stocks[0].price = 1001;
+  q.hold.s0 = 19;
+  const buy = (r) => ({
+    op: "stockTrade",
+    k: "s0",
+    round: 1,
+    n: 1,
+    ...stockQuote(g, r, g.stocks[0]),
+  });
+  const rival = buy(q);
+  p.bank = 1031;
+  assert(!act(g, p, buy(p)));
+  p.bank++;
+  const remote = buy(p);
+  p.pos = tiles.findIndex((t) => t.office === "stock");
+  assert(!act(g, p, remote));
+  p.pos = 0;
+  assert(act(g, p, remote));
+  assert.equal(p.bank, 0);
+  assert(!act(g, q, rival));
+  assert(act(g, p, { ...buy(p), n: -1 }));
+  assert.equal(p.bank, 970);
+  assert(act(g, q, rival));
+  assert.equal(q.hold.s0, 20);
+  p.ready = true;
+  assert(!act(g, p, buy(p)));
 });
 test("insurance only on landing, with rent, renewal, event and tool payouts, no duplicate claim", () => {
   const g = make(),

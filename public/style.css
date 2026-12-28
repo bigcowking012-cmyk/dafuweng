@@ -1195,8 +1195,7 @@ dialog {
   padding: 20px;
 }
 dialog::backdrop {
-  background: #06253891;
-  backdrop-filter: blur(3px);
+  background: #062538a3;
 }
 dialog .head {
   top: -20px;
@@ -2111,11 +2110,8 @@ svg.stageBay {
 }
 @keyframes pop {
   0% {
-    scale: 0.88;
+    scale: 0.97;
     opacity: 0;
-  }
-  70% {
-    scale: 1.025;
   }
   100% {
     scale: 1;
@@ -2172,7 +2168,7 @@ body:has(dialog[open], #offer:not([hidden])) #controls .pulse {
 }
 html:not(.calm) #offer:not([hidden]),
 html:not(.calm) #dialog[open] {
-  animation: pop calc(0.2 * var(--beat)) ease-out;
+  animation: pop calc(0.14 * var(--beat)) ease-out;
 }
 html:not(.calm) #dialog[data-page="result"] .rank {
   animation: dealIn calc(0.38 * var(--beat)) both;

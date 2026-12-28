@@ -309,13 +309,15 @@ export const offices = {
   stock: "证券交易所",
   insurance: "海湾保险",
 };
-tiles[2].office = "bank";
+
 for (const i of [7, 123])
   Object.assign(tiles[i], { office: "shop", base: "shop", name: offices.shop });
 for (const [name, office] of [
   ["国际广场2号", "market"],
   ["美食街2号", "stock"],
-  ["灯塔路2号", "insurance"],
+  ["棕榈湾2号", "insurance"],
+  ["中央街2号", "bank"],
+  ["未来大道2号", "bank"],
 ])
   tiles.find((t) => t.name === name).office = office;
 // Preserve existing parcel IDs. Extra road positions reference the same parcel,
@@ -441,7 +443,7 @@ export const fee = (t) =>
     : t.sealed
       ? 0
       : Math.round(
-          (t.boom ? 1.5 : 1) * t.price * 0.24 * [1, 1.5, 2, 3, 4, 5][t.lv],
+          (t.boom ? 1.5 : 1) * t.price * 0.18 * [1, 1.5, 2, 3, 4, 5][t.lv],
         );
 // One rounding rule for both the charge and its per-property attribution.
 export function contributors(t, g, owner = t.owner) {

@@ -321,30 +321,6 @@ export function feedback(g, p, reset, landing, position) {
       labels.push("分红 · 存款 +" + amount(p.dividendPaid));
       coins({ x: origin.x - 110, y: origin.y + 100 }, origin);
     }
-    for (const r of (p.fills || [])
-      .filter((r) => !r.instant && r.day === prev.round)
-      .slice(0, 2)) {
-      note(
-        r.name +
-          " " +
-          (r.reason ||
-            (!r.filled
-              ? "未成交"
-              : r.filled === r.want
-                ? "已成交"
-                : "部分成交")) +
-          " " +
-          Math.abs(r.filled) +
-          "/" +
-          Math.abs(r.want),
-        {
-          x: origin.x - 75,
-          y: origin.y + 120 + (p.fills || []).indexOf(r) * 36,
-        },
-        "used",
-        1700,
-      );
-    }
     if (p.warnings?.some((s) => s.includes("破产清算")))
       labels.push("工厂清算");
     const trades = new Set([...Object.keys(p.hold), ...Object.keys(prev.held)]);

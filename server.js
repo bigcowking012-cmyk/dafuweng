@@ -1,5 +1,5 @@
 import { freeRole, roles } from "./public/roles.js";
-import { factoryError } from "./public/economy.js";
+import { factoryError, stockError } from "./public/economy.js";
 import { parcel } from "./public/city.js";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
@@ -354,8 +354,10 @@ wss.on("connection", (ws, req) => {
         return err(
           r.g.sale
             ? "报价未接受，请核对最新价格、资格和现金"
-            : (a.op === "factoryTrade" &&
-                factoryError(r.g, r.g.players[r.people.indexOf(p)], a)) ||
+            : (a.op === "stockTrade" &&
+                stockError(r.g, r.g.players[r.people.indexOf(p)], a)) ||
+                (a.op === "factoryTrade" &&
+                  factoryError(r.g, r.g.players[r.people.indexOf(p)], a)) ||
                 "操作未生效，请核对余额和回合",
         );
       p.accepted = a.op;
