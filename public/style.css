@@ -253,8 +253,15 @@ dialog .rank canvas {
   margin: 3px 0;
 }
 .trade button {
-  width: 54px;
-  font-size: 22px;
+  flex: 0 0 94px;
+  min-width: 94px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  font:
+    bold 20px/1 Arial,
+    sans-serif;
 }
 label {
   display: flex;
@@ -483,42 +490,38 @@ hr {
   }
 }
 #tolls {
-  position: fixed;
-  inset: 12px auto auto 50%;
-  transform: translateX(-50%);
-  z-index: 12;
+  height: 30px;
+  padding: 0 var(--pad) 5px;
   pointer-events: none;
-  border: none;
-  background: transparent;
-  padding: 0;
-  margin: 0;
-  width: max-content;
-  max-width: 94vw;
-  overflow: visible;
 }
 #tolls div {
-  background: #006a56;
-  border: 2px solid #fff5ba;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #096957;
   color: white;
-  font-size: 15px;
-  font-weight: 700;
-  border-radius: 13px;
-  margin-bottom: 6px;
-  padding: 9px 16px;
-  box-shadow: 0 4px 0 #173e54cc;
-}
-#tolls .outgoing {
-  background: #ae3429;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 25px;
+  white-space: nowrap;
+  padding: 0 8px;
 }
 #tolls strong {
-  margin-right: 12px;
-  font-size: 20px;
-  color: #ffef96;
+  font-size: 15px;
+  color: #fff2b5;
 }
-#tolls .outgoing strong {
-  color: #fff;
+#tolls span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-#wallet[data-payment] .balances div:first-child b {
+#tolls span::before {
+  content: " · ";
+  white-space: pre;
+}
+#tolls .outgoing {
+  background: #a94232;
+}
+#wallet[data-payment="income"] .balances div:nth-child(2) b {
   color: #05734e;
   background: #fff5a1;
   border-radius: 6px;
@@ -545,6 +548,10 @@ hr {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+#dialog .trade strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 #dialog .trade b {
   text-align: center;
@@ -1112,8 +1119,9 @@ aside {
 .folded .balances {
   display: none;
 }
-.folded .walletActions {
-  padding-top: var(--pad);
+.folded #tolls {
+  padding-top: 5px;
+  height: 36px;
 }
 #news {
   flex: 1;
@@ -2691,10 +2699,10 @@ body:has(dialog[open]) #mapCard {
   margin: 14px 0 4px;
 }
 #noticeDay {
-  position: fixed;
+  position: absolute;
   z-index: 9;
   pointer-events: none;
-  top: 12%;
+  top: 24px;
   left: 50%;
   transform: translateX(-50%);
   padding: 10px 30px;
@@ -2720,13 +2728,22 @@ body:has(dialog[open]) #mapCard {
   filter: drop-shadow(0 0 6px #edb02a);
 }
 html:not(.calm) #noticeDay {
-  animation: turnDay 0.27s ease-out;
+  animation: turnDay var(--duration) ease-out;
 }
 @keyframes turnDay {
   from {
     opacity: 0;
     translate: 0 -15px;
     rotate: x 35deg;
+  }
+  16%,
+  86% {
+    opacity: 1;
+    translate: 0 0;
+    rotate: none;
+  }
+  to {
+    opacity: 0;
   }
 }
 #controls .primary [data-cmd="busy"] {
@@ -4010,28 +4027,50 @@ a[href] {
   -webkit-user-select: text;
   user-select: text;
 }
-dialog[data-guarded] button {
-  opacity: 0.68;
+dialog[data-guarded] button:disabled,
+#bulletin[data-guarded] button:disabled {
+  color: #54636c !important;
+  background: #d4dadd !important;
+  border-color: #8d9aa3 !important;
+  box-shadow: 0 2px #88999f !important;
+  text-shadow: none;
+  opacity: 1;
+  transform: none !important;
+  filter: none !important;
   cursor: default;
-}
-dialog[data-guarded] button.ok {
-  background-color: #0b736b;
-  background-image: linear-gradient(#10354a66, #10354a66);
-  background-repeat: no-repeat;
-  animation: readTime 1.5s linear forwards;
-}
-@keyframes readTime {
-  from {
-    background-size: 100% 100%;
-  }
-  to {
-    background-size: 0 100%;
-  }
-}
-html.calm dialog[data-guarded] button.ok {
   animation: none;
 }
-
+.continueHint {
+  text-align: center;
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: #136b68;
+  font-weight: 700;
+}
+[data-guarded] .continueHint {
+  color: #687881;
+}
+#bulletin[open],
+#dialog[data-page="paper"] {
+  inset: 0;
+  margin: auto;
+  cursor: pointer;
+}
+#bulletin[data-guarded],
+#dialog[data-page="paper"][data-guarded] {
+  cursor: default;
+}
+#bulletin[popover]::backdrop {
+  background: none;
+  pointer-events: none;
+}
+#bulletin .previous {
+  color: #587080;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* Stationary turn controls and newspaper */
 #controls .turnBar {
   grid-template-columns: minmax(0, auto) 82px 126px clamp(154px, 13vw, 218px);
@@ -4593,13 +4632,6 @@ html.guides .bidFloat {
 #dialog[data-page="paper"] .paper .figures {
   margin-top: 9px;
 }
-.paperActions {
-  display: flex;
-  gap: 12px;
-}
-.paperActions button {
-  flex: 1;
-}
 @media (max-height: 780px) {
   #dialog[data-page="paper"] .paper .panorama {
     max-height: 27vh;
@@ -4669,15 +4701,58 @@ html.guides .bidFloat {
   box-shadow: 0 3px 0 #18374864;
 }
 #eventBar {
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 14px;
+  top: 68px;
+  left: 14px;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  background: none;
+  border: 0;
+  box-shadow: none;
   font-weight: bold;
   font-size: 13px;
-  text-align: center;
-  max-width: 54%;
   pointer-events: none;
+}
+#eventBar span,
+#eventBar > div {
+  pointer-events: auto;
+  position: relative;
+  padding: 6px 11px;
+  border: 1px solid #9bd6d4;
+  border-left: 4px solid #ffca68;
+  border-radius: 9px;
+  background: #10354cee;
+  box-shadow: 0 2px 3px #10354c44;
+}
+#eventBar em,
+#eventBar section {
+  display: none;
+}
+#eventBar span:is(:hover, :focus) {
+  z-index: 2;
+}
+#eventBar span:is(:hover, :focus) em {
+  display: block;
+  position: absolute;
+  left: -4px;
+  top: calc(100% + 4px);
+  width: 240px;
+  padding: 10px 13px;
+  line-height: 1.65;
+  background: #fff8e1;
+  color: #123b53;
+  font-style: normal;
+  border-radius: 10px;
+  border: 2px solid #17445b;
+}
+#eventBar > div:is(:hover, :focus-within) section {
+  display: grid;
+  gap: 5px;
+  position: absolute;
+  top: 100%;
+  left: -4px;
+  padding-top: 5px;
+  width: max-content;
 }
 #eventBar:empty {
   display: none;

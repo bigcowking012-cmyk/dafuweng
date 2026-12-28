@@ -1,3 +1,4 @@
+import { createScenery } from "./scenery.js";
 import { venue } from "./street-art.js";
 import { dropPlace, paintDrop, paintMark, dropHint } from "./road-items.js";
 import { interior } from "./interiors.js";
@@ -42,7 +43,7 @@ const sprites = new Map(),
   back = document.createElement("canvas");
 const pad = islands(back, world, roads, tiles);
 loadAtlas(() => {
-  islands(back, world, roads, tiles);
+  streetView = null;
   draw();
 });
 
@@ -311,8 +312,8 @@ const fronts = [
   [123, 22.97, 13.79, 1.42],
   [5, 10.53, 6.05, 1.68],
   [50, 25.42, 21.91, 1.68],
-  [34, 34.13, 9.49, 1.42],
-  [79, 1.65, 18.51, 1.37],
+  [34, 34.13, tiles[34].y, 1.42],
+  [79, 1.65, tiles[79].y, 1.37],
   [95, 13.14, 9.76, 1.38],
 ];
 // Fixed roadside lots for public sites. The road keeps its own walkable node.
@@ -325,7 +326,7 @@ const sites = [
   [32, 35.44, 6.06],
   [41, 31.8, 21.91],
   [43, 35.44, 21.94],
-  [48, 34.24, 15.3],
+  [48, 34.24, tiles[48].y],
   [52, 28.68, 25.56],
   [54, 23.77, 27.24],
   [63, 7.32, 25.56],
@@ -334,7 +335,7 @@ const sites = [
   [77, 0.56, 21.94],
   [86, 4.2, 6.09],
   [88, 0.56, 6.06],
-  [93, 1.76, 12.7],
+  [93, 1.76, tiles[93].y],
   [98, 17.52, 7.63],
   [103, 18.73, 10.35],
   [108, 18.73, 17.65],
@@ -692,14 +693,14 @@ function drawLot(c, t, size, sale, lit, age) {
 let seenPayment = 0,
   transfers = [],
   flashTimer;
-const notices = document.querySelector("#tolls"),
-  wallet = document.querySelector("#wallet");
+const paymentQueue = [];
+const wallet = document.querySelector("#wallet");
 function collectPayments(reset) {
   if (reset) {
     transfers = [];
     seenPayment = g.paymentId;
-    notices.replaceChildren();
-    if (notices.matches(":popover-open")) notices.hidePopover();
+    paymentQueue.length = 0;
+    wallet.querySelector("#tolls")?.replaceChildren();
     clearTimeout(flashTimer);
     delete wallet.dataset.payment;
     return;
@@ -731,25 +732,28 @@ function notifyPayment(e) {
   const amount = document.createElement("strong");
   amount.textContent =
     (income ? "存款 +" : "现金 −") + e.amount.toLocaleString("en-US");
-  const who = income
-    ? "收到 " + g.players[e.payer].name + " 的"
-    : "向 " + g.players[e.owner].name + " 支付";
+  const who = document.createElement("span");
+  who.textContent = income
+    ? "来自" + g.players[e.payer].name
+    : "付给" + g.players[e.owner].name;
+  node.append(amount, who);
   play("money");
-  node.append(
-    amount,
-    who + e.label + " · " + g.board[e.site].name + (e.ledger || ""),
-  );
-  notices.append(node);
-  if (notices.showPopover && !notices.matches(":popover-open"))
-    notices.showPopover();
+  if (paymentQueue.push(node) === 1) nextPayment();
+}
+function nextPayment() {
+  const node = paymentQueue[0];
+  const notices = wallet.querySelector("#tolls");
+  if (!node) {
+    notices.replaceChildren();
+    delete wallet.dataset.payment;
+    return;
+  }
+  notices.replaceChildren(node);
   wallet.dataset.payment = node.className;
-  clearTimeout(flashTimer);
-  flashTimer = setTimeout(() => delete wallet.dataset.payment, 1400);
-  setTimeout(() => {
-    node.remove();
-    if (!notices.childElementCount && notices.matches(":popover-open"))
-      notices.hidePopover();
-  }, 3100);
+  flashTimer = setTimeout(() => {
+    paymentQueue.shift();
+    nextPayment();
+  }, 3000);
 }
 function drawPayments(c, points, X, Y, ts) {
   transfers = transfers.filter(
@@ -835,6 +839,7 @@ function drawPayments(c, points, X, Y, ts) {
 // Reuse road strokes and paths while hovering, panning or following a pawn.
 // Cache only the viewport plus a small travel margin, at the current pixel ratio.
 const roadLayer = document.createElement("canvas");
+const drawScenery = createScenery(tiles, roads, entrances);
 let streetView;
 function drawRoads(target, w, h) {
   const dpr = Math.min(devicePixelRatio, 2);
@@ -854,6 +859,7 @@ function drawRoads(target, w, h) {
     const c = context(roadLayer, w + 2 * margin, h + 2 * margin);
     const X = (x) => (x - center.x) * unit + w / 2 + margin,
       Y = (y) => (y - center.y) * unit + h / 2 + margin;
+    drawScenery(c, X, Y, unit, w + 2 * margin, h + 2 * margin);
     // Connect each title sign to its frontage before painting the shared road surface.
     for (const point of tiles) {
       const t = tiles[point.parcel];

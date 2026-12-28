@@ -17,7 +17,9 @@ export const html = (s, x) => {
     if (lastRow.get(node) === x) return;
     lastRow.set(node, x);
   }
+  const tolls = s === "#wallet" && node.querySelector("#tolls");
   node.innerHTML = x;
+  if (tolls) node.querySelector("#tolls").replaceWith(tolls);
   node.querySelectorAll("canvas[data-art]").forEach(draw);
 };
 export const esc = (x) =>
@@ -75,12 +77,12 @@ const fold = (id, title) =>
 
 export function calendar(g, p) {
   const current = ((g.round - 1) % tuning.week) + 1;
-  const left = tuning.week - current;
+  const left = tuning.week - current + 1;
   html(
     "#bar",
     `<span>${icon("sun")} 第 <strong>${String(g.round).padStart(2, "0")}</strong> / ${g.limit || "∞"} 天</span>
- <span class="week" tabindex="0" data-tip="第 ${g.round + left} 天结束后，银行按每日正存款的均值结息，工厂按原持股分红。">
- <i>${Array.from({ length: tuning.week }, (_, j) => '<i class="' + (j < current ? "on" : "") + '"></i>').join("")}</i>${left ? left + " 天后周报" : "今日周报"}</span>
+ <span class="week" tabindex="0" data-tip="第 ${g.round + left - 1} 天结束时，银行按每日正存款的均值结息，工厂按原持股分红。第 ${g.round + left} 天开始时展示周报。">
+ <i>${Array.from({ length: tuning.week }, (_, j) => '<i class="' + (j < current ? "on" : "") + '"></i>').join("")}</i>${left === 1 ? "明日周报" : left + " 天后周报"}</span>
  <span>${icon("clock")}<b id="clock"></b></span>
  ${p.cover >= g.round ? "<span>保至 " + p.cover + " 天</span>" : ""}`,
   );
@@ -167,6 +169,7 @@ export function dashboard(g, p, code, seats) {
  ${fold("wallet", "资产")}
  </div>
  <div class="balances"><div>${icon("cash")} 随身现金<b>${money(p.cash)}</b></div><div>${icon("bank")} 银行存款<b>${money(p.bank)}</b></div></div>
+ <div role="status" id="tolls"></div>
  <div class="walletActions">
  ${btn(icon("factory") + "工厂" + (g.firms.some((f) => f.stage && p.hold[f.id]) ? " ⚠" : ""), "market")}${btn(icon("chart") + "股票", "stock")}${btn(icon("bank") + "银行", "bank")}
  </div>`,

@@ -10,6 +10,15 @@ export function inventory(g, p) {
   return `<div class="bagline">每天可用一张移动牌和一张主动牌，点击图标查看用法。</div>
  <div class="itemGrid">${owned.map((c) => `<button data-card="${c.index}" data-cmd="detail:${c.index}" class="itemSlot rarity${c.tier}" title="${c.name}" aria-label="${c.name} × ${p.cards[c.index]}">${pictogram(c.id)}<b>${p.cards[c.index]}</b></button>`).join("") || "<p>背包暂时为空，试试路上的道具、礼包和商城。</p>"}</div>`;
 }
+function faces(btn, disabled) {
+  return (
+    '<div class="faces">' +
+    [1, 2, 3, 4, 5, 6]
+      .map((n) => btn(n + " 点", "dice:" + n, "", disabled))
+      .join("") +
+    "</div>"
+  );
+}
 export function itemDetails(g, p, i, btn) {
   const c = deck[i],
     count = p.cards[i] || 0;
@@ -49,7 +58,8 @@ export function itemDetails(g, p, i, btn) {
                   : ["mine", "roadblock"].includes(c.id)
                     ? "此处已有障碍或全图已满"
                     : "目前没有可用目标";
-  return `<div class="cardDetail rarity${c.tier}">${pictogram(c.id)}<div><b>${rarityNames[c.tier]} · 持有 ${count} 件</b><p>${c.timing}</p></div></div><p>${c.description}</p><div class="bagline">${why}</div><div class="pair">${btn("返回背包", "items")}${automatic ? "" : btn("使用", "pick:" + i, "ok", !can)}</div>`;
+  const direct = c.id === "remote_dice";
+  return `<div class="cardDetail rarity${c.tier}">${pictogram(c.id)}<div><b>${rarityNames[c.tier]} · 持有 ${count} 件</b><p>${c.timing}</p></div></div><p>${c.description}</p><div class="bagline">${why}</div>${direct ? faces(btn, !can) : ""}<div class="${direct ? "" : "pair"}">${btn("返回背包", "items", direct ? "full" : "")}${automatic || direct ? "" : btn("使用", "pick:" + i, "ok", !can)}</div>`;
 }
 export function storefront(g, p, cash, btn) {
   return `<div class="storeHead"><b>可用现金 ¥ ${cash.toLocaleString("en-US")}</b><span>停留　每格一件 · 下次到访换货</span></div>
@@ -68,11 +78,7 @@ export function selectCard(g, p, i, btn, site) {
   let content = "";
   const use = (label, k) => btn(label, "use:" + k, "full");
   const choices = targets(g, p, id) || [];
-  if (id === "remote_dice")
-    content =
-      '<div class="faces">' +
-      [1, 2, 3, 4, 5, 6].map((n) => btn(n + " 点", "dice:" + n)).join("") +
-      "</div>";
+  if (id === "remote_dice") content = faces(btn, !available(g, p, c));
   else if (id === "double_dice")
     content = btn("确认掷双骰", "dice:7", "ok full");
   else if (id === "emergency_withdrawal") {

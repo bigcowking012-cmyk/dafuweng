@@ -497,3 +497,22 @@ test("shore parks separate independent streets and pay only on landing", () => {
   assert.equal(fee({ price: 1000, lv: 0 }), 180);
   assert.equal(fee({ price: 1000, lv: 5 }), 900);
 });
+
+test("both seafronts keep four aligned homes on each side of the central fate stop", () => {
+  for (const row of [
+    [33, 34, 35, 36, 48, 47, 46, 45, 44],
+    [78, 79, 80, 81, 93, 92, 91, 90, 89],
+  ]) {
+    const direction = Math.sign(14 - tiles[row[0]].y);
+    for (const [n, index] of row.entries()) {
+      const t = tiles[index];
+      assert.equal(t.x, tiles[row[0]].x);
+      assert(Math.abs(t.y - (14 + direction * (n - 4) * 1.395)) < 1e-8);
+      if (n) assert(neighbors[index].includes(row[n - 1]));
+      if (n === 4) {
+        assert.equal(t.base, "fate");
+        assert(!t.plot);
+      } else assert.equal(t.plot.y, t.y);
+    }
+  }
+});

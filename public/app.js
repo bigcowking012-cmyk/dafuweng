@@ -12,6 +12,9 @@ import {
   paperRead,
   duePaper,
   protect,
+  release,
+  syncGuard,
+  continueHint,
 } from "./notices.js";
 import { inspect, upgradeQuote } from "./inspection.js";
 import { preferences, enabled } from "./motion.js";
@@ -1128,7 +1131,8 @@ setInterval(() => {
     Object.keys(g.auctions).length
   )
     return;
-  if (!dlg.open && paperReady(g, player())) open("paper", null, "auto");
+  if (!dlg.open && !$("#bulletin").open && paperReady(g, player()))
+    open("paper", null, "auto");
 }, 250);
 let automaticPaper = false;
 function reading() {
@@ -1162,14 +1166,13 @@ function open(type, k, tab = "", restore = false) {
   ) {
     interrupted = { key: landingKey() + "/" + p.visit, sel };
   }
-  delete dlg.dataset.guarded;
   if (!restore && financePage(type))
     beginFinance(type, tab, tab === "company" ? k : null);
   hidePeek();
   if (k != null) sel = k;
   if (popup !== type) {
     dlg.scrollTop = 0;
-    delete dlg.dataset.guarded;
+    release(dlg);
   }
   popup = type;
   if (type === "paper") automaticPaper = tab === "auto";
@@ -1192,6 +1195,7 @@ function panel(title, body, lock = false) {
       body,
   );
 
+  syncGuard(dlg);
   dlg.scrollTop = top;
 }
 function visitPrompt() {
@@ -1458,11 +1462,7 @@ function refresh() {
         (sel === me ? btn("查看个人资金流水", "flow", "full") : ""),
     );
   if (popup === "paper")
-    panel(
-      "海湾周报",
-      newspaper(g, p, !automaticPaper) +
-        (automaticPaper ? "" : btn("知道了", "close", "ok full")),
-    );
+    panel("海湾周报", newspaper(g, p) + continueHint, true);
   if (popup === "news")
     panel(
       g.paper ? "海湾周报 · 快讯" : "海湾快讯",
@@ -1873,6 +1873,13 @@ function click(e) {
 }
 document.addEventListener("click", click);
 dlg.addEventListener("click", (e) => {
+  if (popup === "paper") {
+    e.stopPropagation();
+    acknowledgePaper();
+    if (g.over) open("result");
+    else close();
+    return;
+  }
   if (!["tile", "detail", "items", "pick"].includes(popup) || e.target !== dlg)
     return;
   const rect = dlg.getBoundingClientRect();
@@ -1956,6 +1963,7 @@ document.addEventListener("keydown", (e) => {
     !dlg.open &&
     !$("#intro").open &&
     !receipt.open &&
+    !$("#bulletin").open &&
     e.code === "Space" &&
     !e.target.closest("button,input,select")
   ) {

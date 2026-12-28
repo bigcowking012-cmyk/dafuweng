@@ -193,6 +193,8 @@ test("bank on a residential square: transfers while passing, loan only when stop
   assert(!send(h, 0, "loan"));
   assert.equal(worth(h, q), 27000 + rules.loan - rules.repayment);
   h.round = q.loan.due;
+  // Isolate the loan debit from unrelated random city transfers on this day.
+  h.checked = h.round;
   const cash = q.cash;
   settle(h);
   assert.equal(q.cash, cash - rules.repayment);

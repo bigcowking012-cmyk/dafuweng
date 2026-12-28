@@ -13,7 +13,9 @@ const button = document.querySelector("#audioButton");
 const controls = document.querySelector("#audioControls");
 const music = tracks.bay;
 music.loop = true;
-let unlocked = false;
+let unlocked = false,
+  duckUntil = 0,
+  duckFrame;
 function apply() {
   cueVolume();
   for (const [id, clip] of Object.entries(tracks)) {
@@ -110,38 +112,53 @@ function cueVolume() {
     level.gain.value =
       settings.mute || document.hidden ? 0 : settings.effects / 100;
 }
+// Temporarily make room for the turn cues without changing the saved mix.
+function duckMusic() {
+  const remaining = duckUntil - context.currentTime;
+  const factor = 1 - 0.29 * Math.min(1, Math.max(0, remaining / 0.18));
+  music.volume = Math.min(1, (settings.music / 100) * factor);
+  if (remaining > 0 && !document.hidden)
+    duckFrame = requestAnimationFrame(duckMusic);
+}
 export function turnSound(type) {
   if (!context || !level?.gain.value || !unlocked) return;
   const tap = type === "end";
   const start = Math.max(context.currentTime, nextStart);
-  const duration = tap ? 0.115 : 0.32;
-  nextStart = start + duration;
-  for (const [frequency, strength] of tap
+  nextStart = start + (tap ? 0.2 : 0.45) + 0.06;
+  duckUntil = nextStart + 0.12;
+  cancelAnimationFrame(duckFrame);
+  duckMusic();
+  const notes = tap
     ? [
-        [380, 0.066],
-        [819, 0.03],
-        [1254, 0.012],
+        [0, 0.2, 380, 0.121],
+        [0, 0.15, 819, 0.055],
+        [0, 0.12, 1254, 0.022],
       ]
     : [
-        [485, 0.048],
-        [970, 0.009],
-      ]) {
+        [0, 0.225, 485, 0.099],
+        [0, 0.17, 970, 0.018],
+        [0.17, 0.28, 625, 0.094],
+        [0.17, 0.19, 1250, 0.016],
+      ];
+  for (const [offset, duration, frequency, strength] of notes) {
+    const at = start + offset;
     const osc = context.createOscillator(),
       gain = context.createGain();
-    osc.frequency.setValueAtTime(frequency, start);
+    osc.frequency.setValueAtTime(frequency, at);
     osc.frequency.exponentialRampToValueAtTime(
-      frequency * (tap ? 0.78 : 1.26),
-      start + duration * 0.75,
+      frequency * (tap ? 0.78 : 1.025),
+      at + duration * 0.75,
     );
-    gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(
-      strength * 1.3,
-      start + (tap ? 0.006 : 0.045),
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(strength, at + (tap ? 0.006 : 0.017));
+    gain.gain.exponentialRampToValueAtTime(
+      strength * 0.32,
+      at + duration * 0.45,
     );
-    gain.gain.exponentialRampToValueAtTime(0.00005, start + duration);
+    gain.gain.exponentialRampToValueAtTime(0.00005, at + duration);
     osc.connect(gain).connect(level);
-    osc.start(start);
-    osc.stop(start + duration);
+    osc.start(at);
+    osc.stop(at + duration);
   }
 }
 apply();

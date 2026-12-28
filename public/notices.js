@@ -25,49 +25,79 @@ const reasons = {
 };
 // Guard user dismissals only. Timed phase changes always remain authoritative.
 
-export function protect(el) {
-  el.dataset.guarded = String(performance.now() + 1500);
-  const key = el.dataset.guarded;
-  setTimeout(() => {
-    if (el.dataset.guarded === key) delete el.dataset.guarded;
-  }, 1500);
+const locks = new WeakMap();
+export const continueHint =
+  '<div class="continueHint" aria-live="polite">请稍候</div>';
+export function syncGuard(el) {
+  const locked = locks.has(el);
+  for (const b of el.querySelectorAll(
+    'button:is([data-cmd="close"],[data-cmd="introAck"],[data-cmd="ack"],[aria-label="关闭事件"])',
+  ))
+    b.disabled = locked;
+  const hint = el.querySelector(".continueHint");
+  if (hint) hint.textContent = locked ? "请稍候" : "点击任意位置继续";
 }
-// Count actual foreground reading time. Holding a key or mouse down cannot dismiss on release.
-let held = null;
+export function release(el) {
+  clearTimeout(locks.get(el)?.timer);
+  locks.delete(el);
+  delete el.dataset.guarded;
+  syncGuard(el);
+}
+function resume(el, state) {
+  if (document.hidden) return;
+  state.start = performance.now();
+  state.timer = setTimeout(() => release(el), state.left);
+}
+export function protect(el) {
+  clearTimeout(locks.get(el)?.timer);
+  const state = { left: 1000 };
+  locks.set(el, state);
+  el.dataset.guarded = "";
+  syncGuard(el);
+  resume(el, state);
+}
+document.addEventListener("visibilitychange", () => {
+  for (const el of document.querySelectorAll("[data-guarded]")) {
+    const state = locks.get(el);
+    if (!state) continue;
+    if (document.hidden) {
+      clearTimeout(state.timer);
+      state.left = Math.max(0, state.left - (performance.now() - state.start));
+    } else resume(el, state);
+  }
+});
+// A press started under a guard must not close a card on a late release.
+let held = false;
 document.addEventListener(
   "pointerdown",
   (e) => {
-    const d = e.target.closest?.("dialog[data-guarded]");
-    held = d && performance.now() < Number(d.dataset.guarded) ? d : null;
+    held = !!e.target.closest?.("dialog[data-guarded]");
   },
   true,
 );
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden)
-    for (const d of document.querySelectorAll(
-      "#dialog[open][data-page=paper],#dialog[open][data-page=news],#receipt[open],#intro[open]",
-    ))
-      protect(d);
-});
-function ignoreEarly(e) {
-  const dialog = e.target.closest?.("dialog[data-guarded]");
-  const pressed =
-    e.type === "click" &&
-    held &&
-    held === e.target.closest?.("dialog") &&
-    e.detail > 0;
-  if (e.type === "click") held = null;
-  if (
-    !pressed &&
-    (!dialog || performance.now() >= Number(dialog.dataset.guarded))
-  )
-    return;
-  if (e.type === "keydown" && !["Escape", "Enter", " "].includes(e.key)) return;
-  e.preventDefault();
-  e.stopImmediatePropagation();
-}
 for (const type of ["click", "cancel", "keydown"])
-  document.addEventListener(type, ignoreEarly, true);
+  document.addEventListener(
+    type,
+    (e) => {
+      const dialog = e.target.closest?.("dialog");
+      if (!dialog) return;
+      if (type === "keydown" && !["Escape", "Enter", " "].includes(e.key))
+        return;
+      if (
+        locks.has(dialog) ||
+        (type === "click" && held && e.detail) ||
+        (type === "keydown" &&
+          e.repeat &&
+          dialog.matches(
+            "#intro,#receipt,#bulletin,[data-page=news],[data-page=paper]",
+          ))
+      ) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
 export function opening(g, p) {
   const s = g.sale,
     a = g.auctions[parcel(p.pos)];
@@ -112,7 +142,7 @@ export function opening(g, p) {
   if (!intro.open) intro.showModal();
   protect(intro);
 }
-export function newspaper(g, p, full) {
+export function newspaper(g, p, archive = false) {
   const w = g.paper,
     r = p.weeklyIncome;
   if (!w || w.day !== r?.day) return "";
@@ -120,7 +150,7 @@ export function newspaper(g, p, full) {
  ${r.subsidy ? `<div class="aid"><b>城市扶持补贴　+${money(r.subsidy)}</b><span>现金已到账 · 第 ${w.week}/${aid.weeks} 周${w.week === aid.weeks ? " · 扶持期结束" : ""}</span></div>` : ""}
  ${w.policy ? `<div class="aid">新周政策 · ${esc(w.policy)}</div>` : ""}<h3>本周关注</h3>${w.stories.map((s) => "<p>" + esc(s) + "</p>").join("")}
  <div class="figures"><div>工厂分红 · 存款<strong>+${money(r.dividend)}</strong></div><div>银行利息 · 存款<strong>+${money(r.interest)}</strong></div></div>
- ${full && w.featured != null && !g.over ? btn("查看周报企业", "firm:" + w.featured, "full") : ""}${full ? r.detail.map((s) => "<p>" + esc(s) + "</p>").join("") : '<div class="paperActions">' + btn("查看周报与快讯", "news", "full") + btn("知道了", "close", "ok full") + "</div>"}</div>`;
+ ${archive && w.featured != null && !g.over ? btn("查看周报企业", "firm:" + w.featured, "full") : ""}${r.detail.map((s) => "<p>" + esc(s) + "</p>").join("")}</div>`;
 }
 function schedule(fn, delay) {
   timers.push(setTimeout(fn, delay));
@@ -134,7 +164,8 @@ function clearDay() {
 function flash(title, sub, duration, delay = 0) {
   schedule(() => {
     if (intro.open || document.body.classList.contains("selling")) return;
-    banner.innerHTML = `<small>${sub}</small><strong>${title}</strong>`;
+    banner.innerHTML = `<strong>${esc(title)}</strong><small>${esc(sub)}</small>`;
+    banner.style.setProperty("--duration", duration + "ms");
     banner.hidden = false;
     schedule(() => (banner.hidden = true), duration);
   }, delay);
@@ -159,16 +190,27 @@ export function dayChange(g, p, reset, delay, room) {
       turnSound("day");
       $("#bar").classList.add("newDay");
       schedule(() => $("#bar").classList.remove("newDay"), 1400);
-      flash("第 " + day + " 天 · 新的一天", "第 " + lastDay + " 天结束", 1350);
+      flash("第 " + day + " 天", "新的一天", 1500);
       if (p.hotelDay === day)
         flash(
           "今日住宿休息 · 跳过移动",
           "明天恢复行动 · 可使用非移动道具",
           2300,
-          1410,
+          1560,
+        );
+      else if (p.released?.day === day)
+        flash(
+          {
+            hospital: "已出院",
+            police: "已解除拘留",
+            hotel: "退房 · 恢复行动",
+          }[p.released.type],
+          "从门口出发",
+          1600,
+          1560,
         );
       else if (p.hotelDay === day - 1)
-        flash("住宿结束 · 恢复行动", "可以正常掷骰了", 1600, 1410);
+        flash("住宿结束 · 恢复行动", "可以正常掷骰了", 1600, 1560);
     }
     if (p.hotelDay !== hotel && p.hotelDay === day + 1) {
       flash(

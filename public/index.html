@@ -43,6 +43,7 @@
     <main>
       <section id="board">
         <div id="viewport">
+          <div id="noticeDay" role="status" hidden></div>
           <canvas id="city" aria-label="晴港市可拖动地图"></canvas>
           <div id="eventBar"></div>
           <section id="proposal" hidden></section>
@@ -69,14 +70,12 @@
         <div id="news" class="panel"></div>
       </aside>
     </main>
-    <div id="noticeDay" role="status" hidden></div>
     <dialog id="intro" aria-label="竞拍开场公告"></dialog>
     <dialog id="dialog"></dialog>
     <dialog id="receipt" aria-label="竞买结果"></dialog>
     <div role="tooltip" id="peek" hidden></div>
     <div id="toast"></div>
-    <div id="bulletin" popover="manual" role="status"></div>
-    <div id="tolls" popover="manual" role="status"></div>
+    <dialog id="bulletin" aria-label="海湾动态"></dialog>
     <script type="module" src="app.js"></script>
   </body>
 </html>
