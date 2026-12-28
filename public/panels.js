@@ -1,4 +1,4 @@
-import { fateArt, drawReaction } from "./event-art.js";
+export { announce } from "./bulletins.js";
 import { pictogram, rarityNames } from "./icons.js";
 import { deck, movement, shopPrices } from "./deck.js";
 import { available, targets } from "./actions.js";
@@ -8,7 +8,7 @@ import { spendable } from "./economy.js";
 export function inventory(g, p) {
   const owned = deck.filter((c) => p.cards[c.index]);
   return `<div class="bagline">每天可用一张移动牌和一张主动牌，点击图标查看用法。</div>
- <div class="itemGrid">${owned.map((c) => `<button data-card="${c.index}" data-cmd="detail:${c.index}" class="itemSlot rarity${c.tier}" title="${c.name}" aria-label="${c.name} × ${p.cards[c.index]}">${pictogram(c.id)}<b>${p.cards[c.index]}</b></button>`).join("") || "<p>背包暂时为空，试试路上的礼盒和商城。</p>"}</div>`;
+ <div class="itemGrid">${owned.map((c) => `<button data-card="${c.index}" data-cmd="detail:${c.index}" class="itemSlot rarity${c.tier}" title="${c.name}" aria-label="${c.name} × ${p.cards[c.index]}">${pictogram(c.id)}<b>${p.cards[c.index]}</b></button>`).join("") || "<p>背包暂时为空，试试路上的道具、礼包和商城。</p>"}</div>`;
 }
 export function itemDetails(g, p, i, btn) {
   const c = deck[i],
@@ -31,8 +31,8 @@ export function itemDetails(g, p, i, btn) {
         : p.ready || g.over
           ? "本轮行动已结束"
           : movement.includes(c.id)
-            ? p.hotelDay === g.round
-              ? "住宿期间无法移动"
+            ? p.stay
+              ? "室内停留期间无法移动"
               : p.roll
                 ? "请在掷骰前使用"
                 : p.turtle === g.round
@@ -125,7 +125,14 @@ export function selectCard(g, p, i, btn, site) {
               " 级",
             k,
           );
-        if (id === "pickup") return use(tiles[k].name + " · 礼盒", k);
+        if (id === "pickup")
+          return use(
+            tiles[tiles[k].parcel].name +
+              " · " +
+              (deck.find((c) => c.id === g.drops?.[k]?.card)?.name ||
+                "神秘礼包"),
+            k,
+          );
         if (id.endsWith("_stock"))
           return use(g.stocks[k].name + " · ¥ " + g.stocks[k].price, k);
         const s = g.streets[k];
@@ -142,37 +149,4 @@ export function selectCard(g, p, i, btn, site) {
   return (
     "<p>" + c.description + "</p>" + content + btn("返回背包", "items", "full")
   );
-}
-let last = "",
-  timer;
-export function announce(g, p, esc) {
-  const f = p.fate?.day === g.round ? p.fate : null;
-  const messages = [...g.announcements, ...(p.warnings || [])];
-  const key = f ? f.key : messages.length ? "money/" + g.round : "";
-  if (!key) {
-    last = "";
-    return;
-  }
-  if (last === key) return;
-  last = key;
-  const el = document.querySelector("#bulletin");
-  el.className = f ? "tone" + f.tone : "tone0";
-  el.innerHTML = f
-    ? fateArt(f) +
-      "<small>命运 · " +
-      ["常见", "稀有", "罕见"][f.tier] +
-      " · " +
-      ["幸运", "厄运", "普通"][f.tone] +
-      "</small><b>" +
-      f.name +
-      "</b>" +
-      esc(f.result)
-    : "<b>" +
-      (p.warnings?.length ? "企业周报与结算" : "全城均富公告") +
-      "</b>" +
-      messages.map(esc).join("<br>");
-  if (f) drawReaction(el.querySelector("canvas"), p.role, f.tone);
-  el.showPopover();
-  clearTimeout(timer);
-  timer = setTimeout(() => el.hidePopover(), f ? 3200 : 6000);
 }

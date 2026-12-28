@@ -1,3 +1,4 @@
+import { stateName, nightsLeft } from "./stays.js";
 import { stockFeeText } from "./economy.js";
 import { eligible } from "./auction.js";
 import { draw, colors } from "./art.js";
@@ -179,8 +180,8 @@ export function dashboard(g, p, code, seats) {
           const state =
             code && !seats[q.id]?.online
               ? "离线"
-              : q.hotelDay === g.round
-                ? "住宿"
+              : q.stay
+                ? stateName(q) + " " + nightsLeft(g, q) + "天"
                 : q.ready
                   ? "已结束"
                   : q.roll
@@ -192,7 +193,7 @@ export function dashboard(g, p, code, seats) {
                     : "";
           return `<div class="rank ${q === p ? "self" : ""}" style="--color:${colors[q.role]};--score:${Math.max(0, score / lead) * 100}%">
  <button class="follow" data-summary="${q.id}" data-cmd="focus:${q.id}" aria-label="定位${esc(q.name)}"><em>${i === 0 ? icon("crown") : i + 1}</em><i class="rankFace">${avatar(q.role)}${bids.status(q.id)}</i><span>${esc(q.name)}${q === p ? " <small>我</small>" : ""}</span></button>
- <small>${state}</small><button class="net" data-summary="${q.id}" data-cmd="portfolio:${q.id}" aria-label="${esc(q.name)}的资产明细">${fmt(score)}</button></div>`;
+ <small title="${q.stay ? "第 " + q.stay.until + " 天恢复移动" : state}">${state}</small><button class="net" data-summary="${q.id}" data-cmd="portfolio:${q.id}" aria-label="${esc(q.name)}的资产明细">${fmt(score)}</button></div>`;
         })
         .join("") +
       "</div>",
@@ -214,7 +215,7 @@ export function dashboard(g, p, code, seats) {
       deck
         .filter((c) => p.cards[c.index])
         .map((c) => c.name + " × " + p.cards[c.index])
-        .join("、") || "背包空空，准确停在礼盒上可获得道具。",
+        .join("、") || "背包空空，停在道具或礼包上即可领取。",
     turn: "停在路口可以选择出发方向，途中经过路口时随机转向。",
     roll: "掷骰后出发。要控制点数，请先打开道具。",
   };

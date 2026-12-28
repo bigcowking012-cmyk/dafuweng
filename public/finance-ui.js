@@ -29,6 +29,8 @@ const row = (k, v, c = "") =>
   `<div class="cashRow"><span>${k}</span><b class="${c}">${v}</b></div>`;
 const metric = (k, v, c = "") =>
   `<div><small>${k}</small><b class="${c}">${v}</b></div>`;
+const feeLabel = (rate, fee) =>
+  rate ? "手续费 " + rate / 100 + "% · " + M(fee) : "免手续费（0%）";
 const stats = (...items) => '<div class="metrics">' + items.join("") + "</div>";
 const tabs = (key, list, current) =>
   `<div class="finTabs">${list.map(([id, label]) => btn(label, key + ":" + id, id === current ? "on" : "")).join("")}</div>`;
@@ -340,7 +342,7 @@ function stockView(f, p, k, rate) {
     basis = p.basis[k] || 0,
     last = f.price - f.change;
   return (
-    `<div class="quoteHead"><div>${badge(k === "s0" ? 5 : 6)}<b>${f.name}</b> <small>${f.risk > 5 ? "活跃型" : "稳健型"}</small></div>
+    `<div class="quoteHead"><div>${badge(5 + Number(k.slice(1)))}<b>${f.name}</b> <small>${f.risk > 5 ? "活跃型" : "稳健型"}</small></div>
  <strong class="${tone(f.change)}">${M(f.price)} <small>${f.change > 0 ? "▲ +" : f.change < 0 ? "▼ " : "— "}${f.change}　${((100 * f.change) / last).toFixed(2)}%</small></strong></div>` +
     tabs(
       "days",
@@ -452,14 +454,14 @@ function receipts(p, stock) {
           (x.filled > 0 ? " 买入 " : " 卖出 ") +
           Math.abs(x.filled) +
           " 份",
-        signed(x.amount) + (x.fee ? " · 手续费 " + M(x.fee) : ""),
+        signed(x.amount) + (" · " + feeLabel(x.rate, x.fee)),
       ),
     );
   return "<h3>成交回执</h3>" + (rows.join("") || empty("暂无成交回执"));
 }
-function spark(f) {
+function spark(f, key) {
   const quotes = (f.quotes || []).slice(-30).map((r) => r.price);
-  if (quotes.length < 2) return badge(f.risk > 5 ? 6 : 5);
+  if (quotes.length < 2) return badge(5 + Number(key.slice(1)));
   const low = Math.min(...quotes),
     span = Math.max(...quotes) - low;
   const points = quotes
@@ -552,7 +554,7 @@ function ticket(g, p, k, f, stock, m) {
     impact.classList.toggle("sale15", sell);
     impact.innerHTML = invalid
       ? "当前最多买 " + ui.hi + " 份、卖 " + -ui.lo + " 份，请调整"
-      : `<span>${sell ? "净到账" : "本次花费"}<b>${M(net)}</b>${stock || sell ? "<small>含手续费 " + M(fee) + "</small>" : ""}</span><span>${leaving ? "当前可用" : "剩余可用存款"}<b>${M(availableAfter)}</b></span>`;
+      : `<span>${sell ? "净到账" : "本次花费"}<b>${M(net)}</b>${!leaving ? "<small>" + feeLabel(rate ?? (sell ? 500 : 0), fee) + "</small>" : ""}</span><span>${leaving ? "当前可用" : "剩余可用存款"}<b>${M(availableAfter)}</b></span>`;
     const ok = $(".commit13");
     ok.disabled = invalid || !!ui.pending;
     ok.classList.toggle("buy", n > 0);
@@ -568,7 +570,7 @@ function ticket(g, p, k, f, stock, m) {
           : "确认" + status + " " + abs * 5 + "% · " + abs + " 份";
   };
   return `<div class="ticket">
- <div class="brief13"><div><b>${f.name}　${M(f.price)} / 份</b><span>${summary}</span></div>${stock ? spark(f) : factoryScene(f, m[f.type])}${btn("查看详情 ›", "more13", "more13")}</div>
+ <div class="brief13"><div><b>${f.name}　${M(f.price)} / 份</b><span>${summary}</span></div>${stock ? spark(f, k) : factoryScene(f, m[f.type])}${btn("查看详情 ›", "more13", "more13")}</div>
  <div class="line13"><span>市场可购 <b>${free} 份</b>　持股 <b>${own} 份</b></span><span>确认即成交 · 不可撤销</span></div>
  <div class="actions13"><div>当前持股<strong>${own * 5}%</strong>${own} 份</div>${btn("<b>−</b>卖出", "step:-1", "ok")}<div class="qty13"></div>${btn("<b>＋</b>买入", "step:1", "ok buy")}<div class="after13"></div></div>
  <div class="lots13"></div><div class="legend13">金色 · 已持有　　 条纹 · 本次调整　　 深灰 · 其他玩家　　 浅灰 · 可购买</div>
@@ -759,7 +761,7 @@ export function financeAck(op, p, error) {
       sign(tx.amount) +
       " 份 · 存款 " +
       signed(r.amount) +
-      (r.fee ? " · 手续费 " + M(r.fee) : "") +
+      (" · " + feeLabel(r.rate, r.fee)) +
       " · 持股 " +
       (own - tx.amount) * 5 +
       "% → " +

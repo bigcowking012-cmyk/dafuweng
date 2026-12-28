@@ -10,6 +10,7 @@ import {
   service,
   businesses,
   cost,
+  baseCost,
   fee,
   rent,
   salePrice,
@@ -21,7 +22,7 @@ import { factoryLimit, stockFeeText } from "./economy.js";
 import { rules } from "./visits.js";
 import { valueOfLot } from "./auction.js";
 import { tuning } from "./industry.js";
-import { cards, discount } from "./deck.js";
+import { cards, deck, discount } from "./deck.js";
 import { roles } from "./roles.js";
 import { fmt, money, esc, icon } from "./hud.js";
 
@@ -47,15 +48,27 @@ export function upgradeQuote(g, t, current = rent(t, g)) {
     ? null
     : fee({ ...t, lv: t.lv + 1 }) + current - fee(t);
 }
+export const asFacility = (t) => ({
+  ...t,
+  plot: null,
+  name: offices[t.office || t.civic] || t.name,
+  office: t.office || t.civic,
+  price: 0,
+  venue: true,
+});
 function facilities(g, t, p) {
   const left = tuning.week - ((g.round - 1) % tuning.week) - 1;
   const entries = [];
   if (t.office) {
     const info = {
+      hospital:
+        "轻伤免费住院 1 天，重伤 2 天。到期从医院门口出发。普通经过或停下不会入院。",
+      police:
+        "特定命运事件拘留 1～3 天。期满从门口出发，普通经过或停下不会被拘留。",
       shop: "仅停留可用现金选购 3～5 件道具。每人独立货架，售罄后下次到访补货。",
       bank: `到访先用正余额补欠，可存取款，停下可贷款。周息 ${tuning.bankRate * 100}%。贷款 ${money(rules.loan)}，${rules.term} 天后还 ${money(rules.repayment)}。`,
       insurance: `停下强制投保，现金缴费，存款收赔款。每点保 ${rules.insuranceDays} 天，每天 ${rules.premium} 元。${p.cover >= g.round ? "已保至第 " + p.cover + " 天" : "当前未投保"}。`,
-      market: `存款买卖，确认即时成交，途经可交易 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份，每份 5%。${left ? left + " 天后" : "今天"}结算分红。`,
+      market: `存款买卖，确认即时成交，途经可交易 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份，每份 5%。买入免手续费，卖出扣 5%。${left ? left + " 天后" : "今天"}结算分红。`,
       stock: `随时可用存款买卖，每份 5%，即时成交。双向手续费${stockFeeText}。${g.stocks.map((s) => s.name + " " + money(s.price)).join(" · ")}`,
     }[t.office];
     entries.push([offices[t.office], info]);
@@ -87,7 +100,35 @@ function facilities(g, t, p) {
   }
   const boxes = g.boxes.filter((i) => parcel(i) === t.parcel);
   if (boxes.length)
-    entries.push(["礼盒", "准确停在有礼盒的道路格可领取道具，经过不触发。"]);
+    entries.push([
+      "道路物品",
+      boxes
+        .map((i) => deck[cards[g.drops?.[i]?.card]]?.name || "神秘礼包")
+        .join("、") + " · 准确停下领取",
+    ]);
+  if (
+    t.price &&
+    g.policy &&
+    [t.rentPct, t.buildPct, t.servicePct].some((n) => n != null && n !== 100)
+  ) {
+    const build = g.policy.type === "build";
+    const before = build
+      ? baseCost(t)
+      : fee({ ...t, rentPct: 100, servicePct: 100 });
+    const after = build ? cost(t) : fee(t);
+    entries.push([
+      "本周政策",
+      g.policy.label +
+        " · 至第" +
+        g.policy.end +
+        "天" +
+        (before !== after && (!build || t.lv < 5)
+          ? "<br>原价 " + money(before) + " → " + money(after)
+          : ""),
+    ]);
+  }
+  if (t.promo)
+    entries.push(["街区推广", t.boom ? "涨价卡优先" : "基础租金 +30%"]);
   return entries
     .map(([k, v]) => `<div class="facility"><b>${k}</b> ${v}</div>`)
     .join("");
@@ -300,7 +341,7 @@ function commerce(t) {
 export function inspect(g, t, p) {
   const extra = facilities(g, t, p);
   if (!t.price)
-    return `<div class="fileBody"><h3>${icon(t.office === "bank" ? "bank" : "pin")} ${districts[t.d]} · ${t.name}</h3>${extra}</div>`;
+    return `<div class="fileBody">${t.office ? `<canvas class="venuePic" data-art="${landmarkId(t.office, 1)}"></canvas>` : ""}<h3>${icon(t.office === "bank" ? "bank" : "pin")} ${districts[t.d]} · ${t.name}</h3>${extra}</div>`;
   const data = profile(g, t, p);
   const {
     st,

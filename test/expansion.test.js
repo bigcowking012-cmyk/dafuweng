@@ -327,13 +327,15 @@ test("same economy snapshot produces identical capacity with or without trading"
   }
   assert(g.firms[0].scale > 98);
 });
-test("unlimited and repeated extension keep dates, assets and pending effects", () => {
+test("unlimited and repeated extension keep dates, assets and pending effects", (t) => {
+  // Keep the calendar test independent of unscheduled auctions and story letters.
+  t.mock.method(Math, "random", () => 0.5);
   const g = make(),
     p = g.players[0];
   assert.equal(g.limit, 300);
   g.round = 300;
   p.cover = 328;
-  p.art = 234;
+  p.bonus = 2;
   for (const day of [300, 350, 400]) {
     while (!g.over && g.round <= day) settle(g);
     assert(g.over);

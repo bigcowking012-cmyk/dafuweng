@@ -41,7 +41,7 @@ export function bay(dusk = false) {
  </g></svg>`;
 }
 
-const emblem = {
+export const emblem = {
   city_expropriation: "demolition",
   citywide_expropriation: "demolition",
   forced_auction: "auction_card",
@@ -56,7 +56,38 @@ const emblem = {
   rare_card: "gift",
   insurance_gift: "insurance",
   travel_bonus: "acceleration",
-  antique: "vase",
+  found_item: "gift",
+  shopping_discount: "consumption_coupon",
+  lost_wallet: "bill",
+  pocket_money: "coins",
+  construction_gift: "building_coupon",
+  street_cleanup: "sweeper",
+  neighbor_gift: "gift",
+  port_trespass: "roadblock",
+  loan_relief: "coins",
+  hardship_aid: "coins",
+  business_renovation: "remodel",
+  investment_loss: "black_stock",
+  item_exchange: "shuffle",
+  neighborhood_build: "worker",
+  street_promotion: "boom",
+  business_inspection: "tools",
+  forged_permit: "roadblock",
+  stock_award: "red_stock",
+  equipment_damage: "tools",
+  smuggling_arrest: "roadblock",
+  vacant_land_auction: "auction_card",
+  property_swap: "shuffle",
+  bay_postcard: "navigation",
+  ferry_notice: "navigation",
+  lighthouse_relay: "gift",
+  civic_award: "coins",
+  neighborhood_gift: "gift",
+  bank_draw: "coins",
+  transit_gift: "double_dice",
+  property_service: "tools",
+  cash_to_bank: "coins",
+  bank_to_cash: "coins",
   fine: "bill",
   repair: "tools",
   dinner: "meal",
@@ -80,7 +111,6 @@ const drawings = {
   meal: '<path fill="#ffd784" d="M3 23h42Q35 45 24 40Q9 41 3 23Z"/><path fill="#ed5e48" d="M5 29h38l-6 7H11Z"/><path fill="none" d="M14 18q-4-4 0-10M24 18q-4-4 0-10M34 18q-4-4 0-10"/>',
   leak: '<path fill="#fff4dc" d="M9 21h29v20H9Z"/><path fill="#ff7c52" d="M3 21L23 4l20 17-4 5-16-13L7 26Z"/><path fill="#3ccafb" d="M33 21q-19 22 0 23 19-1 0-23Z"/>',
   lost: '<path fill="#fff3ae" d="M6 8l27-3 5 35-28 3Z"/><path fill="none" d="M17 17c-1-11 19-7 12 2q-6 4-5 7m0 5v1"/><path d="M1 22h8M4 29h10"/>',
-  vase: '<path fill="#5dd5cc" d="M14 5h20v5q-11 5 1 12 12 7-2 19H15Q1 29 13 22q12-7 1-12Z"/><path fill="#ffdc60" d="M12 3h24v6H12ZM10 26h28v8H10Z"/>',
 };
 export function fateArt(event) {
   const item = emblem[event.id];

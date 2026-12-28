@@ -16,6 +16,7 @@ let lastIntro = "",
   lastPaper = 0,
   timers = [];
 const reasons = {
+  vacant_land_auction: "市政挂牌一块空地，成交仅取得地皮",
   debt_purchase: "本周结算后流动资金不足，系统按估值的 75% 收购地产",
   auction_card: "拍卖卡选中其他玩家的一栋建筑",
   city_expropriation: "市政征收随机选中的一栋建筑",
@@ -98,7 +99,9 @@ export function opening(g, p) {
       " 人同时购买 · " +
       a.members.map((i) => esc(g.players[i].name)).join("、");
   const text = pub
-    ? `原业主 ${esc(g.players[s.owner].name)}　估值 ${money(s.value)}<br>${s.source === "debt_purchase" ? "收购补偿已存入银行 ·  75% · " + money(s.base) + "。原业主不能竞拍，成交款归系统。" : s.seized ? "已征收，补偿入存款 " + money(s.base) + "，成交款归系统。原业主可参与。" : "未征收，原业主不可出价，成交款全额存入原业主银行账户。"}`
+    ? s.source === "vacant_land_auction"
+      ? "全员可拍 · 成交款归系统，流拍仍无主。"
+      : `原业主 ${esc(g.players[s.owner].name)}　估值 ${money(s.value)}<br>${s.source === "debt_purchase" ? "收购补偿已存入银行 ·  75% · " + money(s.base) + "。原业主不能竞拍，成交款归系统。" : s.seized ? "已征收，补偿入存款 " + money(s.base) + "，成交款归系统。原业主可参与。" : "未征收，原业主不可出价，成交款全额存入原业主银行账户。"}`
     : `暗标限时 ${bidSeconds} 秒，每人秘密报价一次。高价成交，同价抽签。超时按底价，未中标全额退回预付底价。`;
   html(
     "#intro",
@@ -115,7 +118,7 @@ export function newspaper(g, p, full) {
   if (!w || w.day !== r?.day) return "";
   return `<div class="paper">${panorama("weekly")}<div class="paperKicker">晴港市　/　第 ${w.week} 周　·　第 ${w.day - tuning.week + 1}～${w.day} 天</div>
  ${r.subsidy ? `<div class="aid"><b>城市扶持补贴　+${money(r.subsidy)}</b><span>现金已到账 · 第 ${w.week}/${aid.weeks} 周${w.week === aid.weeks ? " · 扶持期结束" : ""}</span></div>` : ""}
- <h3>本周关注</h3>${w.stories.map((s) => "<p>" + esc(s) + "</p>").join("")}
+ ${w.policy ? `<div class="aid">新周政策 · ${esc(w.policy)}</div>` : ""}<h3>本周关注</h3>${w.stories.map((s) => "<p>" + esc(s) + "</p>").join("")}
  <div class="figures"><div>工厂分红 · 存款<strong>+${money(r.dividend)}</strong></div><div>银行利息 · 存款<strong>+${money(r.interest)}</strong></div></div>
  ${full && w.featured != null && !g.over ? btn("查看周报企业", "firm:" + w.featured, "full") : ""}${full ? r.detail.map((s) => "<p>" + esc(s) + "</p>").join("") : '<div class="paperActions">' + btn("查看周报与快讯", "news", "full") + btn("知道了", "close", "ok full") + "</div>"}</div>`;
 }

@@ -1,5 +1,6 @@
 import { purchaseOpen } from "../public/game.js";
-import { roads } from "../public/city.js";
+import { resting } from "../public/stays.js";
+import { exits, roads } from "../public/city.js";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
@@ -22,7 +23,9 @@ test(
     const [output] = await once(proc.stdout, "data");
     const port = String(output).match(/Ready on (\d+)/)[1];
     async function until(check) {
+      // A vacant-land public auction has its own 5s preview and three 5s calls.
       for (let i = 0; i < 400; i++) {
+        if (clients.some((c) => c.data?.g?.sale)) i = 0;
         if (check()) return;
         await wait(5);
       }
@@ -58,6 +61,7 @@ test(
     );
     for (let round = 1; round <= 350; round++) {
       for (const c of clients) {
+        if (resting(c.data.g, c.data.g.players[c.data.id])) continue;
         if (round === 1) c.send("direction", { round, n: roads[4].path[1] });
         c.send("roll", { round, n: round === 1 ? 5 : undefined });
         if (round === 1)
@@ -70,7 +74,9 @@ test(
           });
       }
       await until(() =>
-        clients.every((c) => c.data.g?.players.every((p) => p.roll > 0)),
+        clients.every((c) =>
+          c.data.g?.players.every((p) => p.roll > 0 || resting(c.data.g, p)),
+        ),
       );
       if (round === 1) {
         const old = clients[4];
@@ -90,10 +96,18 @@ test(
           (c) => c.data.g.players[c.data.id].remaining,
         );
         const positions = pending.map((c) => c.data.g.players[c.data.id].pos);
-        pending.forEach((c, i) => c.send("resume", { round, n: positions[i] }));
+        const visits = pending.map((c) => c.data.g.players[c.data.id].visit);
+        pending.forEach((c, i) => {
+          const p = c.data.g.players[c.data.id];
+          if (p.visit === "navigate")
+            c.send("navigate", { round, k: p.pos, n: exits(p)[0] });
+          else c.send("resume", { round, n: positions[i] });
+        });
         await until(() =>
           pending.every(
-            (c, i) => c.data.g?.players[c.data.id].pos !== positions[i],
+            (c, i) =>
+              c.data.g?.players[c.data.id].pos !== positions[i] ||
+              c.data.g?.players[c.data.id].visit !== visits[i],
           ),
         );
       }
@@ -101,6 +115,8 @@ test(
         const pos = c.data.g.players[c.data.id].pos;
         if (purchaseOpen(c.data.g, c.data.g.players[c.data.id]))
           c.send("decline", { round, k: pos });
+        if (c.data.g.players[c.data.id].rentDue)
+          c.send("rent", { round, n: 0 });
         c.send("ready", { round });
       }
       await until(() =>

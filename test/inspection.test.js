@@ -12,7 +12,8 @@ function finishDay(g) {
   }
   settle(g, 0);
 }
-test("weekly aid is paid in cash to all seats on days 7 and 84, ends before day 91", () => {
+test("weekly aid is paid in cash to all seats on days 7 and 84, ends before day 91", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
   for (const day of [7, 84, 91]) {
     const g = game(["A", "B", "auto"], day);
     g.round = day - 1;

@@ -215,7 +215,7 @@ export function draw(c) {
   if (a.startsWith("tower-")) {
     const [, k, l] = a.split("-");
     use(c, 264, 174);
-    ctx.drawImage(landmark(+k, +l), 0, 0, 264, 174);
+    ctx.drawImage(landmark(isNaN(+k) ? k : +k, +l), 0, 0, 264, 174);
   } else if (a.startsWith("hero")) {
     use(c, 100, 100);
     portrait(ctx, +a.slice(4), 0, 0, 100);

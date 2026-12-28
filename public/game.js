@@ -1,3 +1,7 @@
+import { newWeek } from "./seasons.js";
+import { letters } from "./stories.js";
+import { checkout, resting } from "./stays.js";
+import { checkSwap, answerSwap } from "./exchange.js";
 import { post } from "./ledger.js";
 import {
   previewMs,
@@ -81,7 +85,6 @@ export function balances(g, p) {
     存款: p.bank,
     地产: property,
     持股: shares,
-    珍藏品: p.art,
     贷款: -(p.loan?.amount || 0),
     竞购预付: pending,
   };
@@ -98,7 +101,6 @@ export function game(names, limit = defaultDays, roles = []) {
     direction: null,
     cash: openingCash,
     bank: openingBank,
-    art: 0,
     hold: {},
     basis: {},
     visit: null,
@@ -155,8 +157,12 @@ export function game(names, limit = defaultDays, roles = []) {
 }
 export function nextDay(g) {
   g.round++;
+  if (g.relay?.end < g.round) delete g.relay;
+  newWeek(g);
   policyPrices(g);
   for (const p of g.players) {
+    checkout(g, p);
+    letters(g, p);
     deliver(g, p);
     if (p.auto) autoProjects(g, p);
   }
@@ -227,8 +233,10 @@ function commitSale(g, i, a) {
       });
     }
   delete g.auctions[i];
+  policyPrices(g);
 }
 export function expire(g, now = Date.now()) {
+  checkSwap(g, now);
   if (g.sale) return tickSale(g, now);
   for (const p of g.players) {
     if (p.rentDue?.end <= now) resolveRent(g, p, false);
@@ -271,6 +279,7 @@ export function purchaseOpen(g, p, now = Date.now()) {
     a = g.auctions[parcel(p.pos)];
   return !!(
     p.roll &&
+    !p.stay &&
     !p.remaining &&
     !p.ready &&
     !p.managed &&
@@ -285,6 +294,7 @@ export function upgradeOpen(g, p) {
   const t = g.board[parcel(p.pos)];
   return !!(
     p.roll &&
+    !p.stay &&
     !p.remaining &&
     !g.over &&
     !p.ready &&
@@ -309,17 +319,17 @@ export function act(g, p, a, now = Date.now()) {
       return false;
   }
   if (p.project != null) return op === "complete" && completeJob(g, p, n, k);
+  if (op === "swap") return answerSwap(g, p, n, k, now);
   if (op === "decline" && purchaseOpen(g, p, now) && k === p.pos) {
     p.declined = true;
     return true;
   }
   if (op === "ready" && purchaseOpen(g, p, now) && !p.declined) return false;
-  if (p.hotelDay === g.round && op === "ready" && !p.ready) {
+  if (resting(g, p) && op === "ready" && !p.ready) {
     p.ready = true;
     return true;
   }
-  if (p.hotelDay === g.round && !["card", "stockTrade"].includes(op))
-    return false;
+  if (resting(g, p) && !["card", "stockTrade"].includes(op)) return false;
   const coupon = n === 1 && (op === "buy" || op === "build");
   const cardId = op === "buy" ? "buy_coupon" : "building_coupon";
   if (coupon && (p.active || !p.cards[cards[cardId]])) return false;
@@ -479,7 +489,7 @@ function autoProjects(g, p) {
 }
 export function autoFinish(g, p, now = Date.now()) {
   autoProjects(g, p);
-  if (p.hotelDay === g.round) return;
+  if (resting(g, p)) return;
   if (!p.roll) act(g, p, { op: "roll", round: g.round }, now);
   if (p.visit === "bank") coverDebt(g, p, locked(g, p));
   if (p.visit === "navigate") p.nav = false;
@@ -492,7 +502,7 @@ export function autoFinish(g, p, now = Date.now()) {
 export function bot(g, p, now = Date.now()) {
   p.auto = true;
   autoProjects(g, p);
-  if (p.hotelDay === g.round) {
+  if (resting(g, p)) {
     p.ready = true;
     return;
   }
@@ -572,12 +582,27 @@ export function view(g, id) {
     };
   return {
     ...g,
+    swap: g.swap?.ids.includes(id)
+      ? {
+          ...g.swap,
+          votes: undefined,
+          voted: g.swap.votes[g.swap.ids.indexOf(id)] != null,
+        }
+      : undefined,
     closing: undefined,
     deferred: undefined,
     auctions,
     players: g.players.map((p, i) => {
       if (i === id) return p;
       const {
+        serial,
+        journal,
+        readStories,
+        rents,
+        lastTrip,
+        fate,
+        reward,
+        effect,
         cards,
         cardFX,
         shelf,
@@ -677,11 +702,15 @@ function publishWeek(g, log) {
     );
   const urgent = log.find((x) => x.includes("破产") || x.includes("清算"));
   if (urgent) stories.unshift(urgent);
+  for (const n of g.headlines || [])
+    if (n.day > day - 7)
+      stories.push(n.title + " · " + n.player + " · " + n.result);
   g.closing = { day, week, stories, average, featured: featured?.id };
 }
 export function settle(g, now = Date.now()) {
   if (g.sale || g.over || Object.keys(g.auctions).length) return;
   const ps = g.players;
+  if (g.swap) checkSwap(g, Infinity);
   if (g.closing) return finalize(g, g.live);
   for (const p of ps) autoFinish(g, p, now);
   if (g.queue.length) {
@@ -766,4 +795,10 @@ function finalize(g, log) {
     g.final = true;
   } else if (g.round === g.limit) g.over = true;
   else nextDay(g);
+  if (g.final) finishStories(g);
+}
+export function finishStories(g) {
+  if (!g.over) return;
+  g.final = true;
+  for (const p of g.players) letters(g, p, true);
 }

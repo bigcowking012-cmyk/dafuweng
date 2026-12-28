@@ -1,3 +1,4 @@
+import { facilities } from "./stays.js";
 import { post, operatingDebit } from "./ledger.js";
 import { discount, take, cards, drawCard, rarity, choose } from "./deck.js";
 export { powers } from "./deck.js";
@@ -303,6 +304,8 @@ for (const side of [0, 1]) {
 }
 roads.push({ name: "海湾休闲路", path: [...promenade, 2], shortcut: true });
 export const offices = {
+  hospital: facilities.hospital.name,
+  police: facilities.police.name,
   shop: "道具商城",
   bank: "港口银行",
   market: "工厂交易所",
@@ -310,6 +313,8 @@ export const offices = {
   insurance: "海湾保险",
 };
 
+for (const [key, facility] of Object.entries(facilities))
+  tiles[facility.gate].civic = key;
 for (const i of [7, 123])
   Object.assign(tiles[i], { office: "shop", base: "shop", name: offices.shop });
 for (const [name, office] of [
@@ -439,11 +444,20 @@ export const fee = (t) =>
   t.big
     ? t.lv === 0
       ? 0
-      : businesses[t.kind][1][t.lv - 1]
+      : Math.round(
+          (businesses[t.kind][1][t.lv - 1] * (t.servicePct ?? 100)) / 100,
+        )
     : t.sealed
       ? 0
       : Math.round(
-          (t.boom ? 1.5 : 1) * t.price * 0.18 * [1, 1.5, 2, 3, 4, 5][t.lv],
+          (t.price *
+            18 *
+            [1, 1.5, 2, 3, 4, 5][t.lv] *
+            Math.min(
+              17500,
+              (t.boom ? 150 : t.promo ? 130 : 100) * (t.rentPct ?? 100),
+            )) /
+            1000000,
         );
 // One rounding rule for both the charge and its per-property attribution.
 export function contributors(t, g, owner = t.owner) {
@@ -459,6 +473,17 @@ export function contributors(t, g, owner = t.owner) {
   }
   return parts;
 }
+// Nearest by road steps. Only the first hop depends on the arrival direction.
+export function closestPark(p) {
+  const seen = new Set([p.pos]),
+    queue = [...exits(p)];
+  for (const i of queue) {
+    if (seen.has(i)) continue;
+    if (tiles[i].base === "park") return i;
+    seen.add(i);
+    for (const j of neighbors[i]) if (!seen.has(j)) queue.push(j);
+  }
+}
 export function rent(t, g) {
   if (t.owner === -1) return 0;
   return contributors(t, g).reduce((total, [, v]) => total + v, 0);
@@ -466,25 +491,41 @@ export function rent(t, g) {
 export function upgrade(t) {
   return t.owner >= 0 && !t.sealed && !t.queued && t.lv < 5;
 }
-export const cost = (t) =>
+export const baseCost = (t) =>
   t.big ? 2100 * Math.max(1, t.lv) : 900 + t.lv * 300;
+export const cost = (t) =>
+  Math.round((baseCost(t) * (t.buildPct ?? 100)) / 100);
 export const canImprove = (g, t) =>
   upgrade(t) && t.changed !== g.round && !g.auctions[t.parcel];
 export function improve(g, t) {
   t.changed = g.round;
+  if (!t.big)
+    for (const p of g.players)
+      if (p.serial?.id === "S16" && p.serial.day < g.round)
+        p.serial.flag = true;
   t.lv++;
+  if (g.policy?.id === "material_shortage") t.buildPct = 115;
   t.built = g.round;
 }
 export function damage(g, t) {
   if (take(g.players[t.owner], "property_insurance"))
     return t.name + " · 地产保险抵消损失";
   t.lv--;
+  if (!t.lv && g.policy?.id === "material_shortage") t.buildPct = 100;
   return t.name + " 降至 " + t.lv + " 级";
 }
 export function policyPrices(g) {
   for (const t of g.board) {
-    if (!t.price || t.big) continue;
+    if (!t.price) continue;
+    const w = g.policy;
+    t.buildPct = w?.type === "build" && (t.lv || w.pct < 0) ? 100 + w.pct : 100;
+    const local = w?.district === t.d ? w : null;
+    t.servicePct = local?.type === "shop" ? 100 + local.pct : 100;
+    if (t.big) continue;
+    t.rentPct = local?.type === "rent" ? 100 + local.pct : 100;
     const st = g.streets[t.street];
+    const promo = st.promo?.[t.owner];
+    t.promo = !!(promo && promo.start <= g.round && promo.end >= g.round);
     t.sealed = st.closed >= g.round;
     t.boom = st.raise?.[t.owner] >= g.round;
     t.normal ??= t.price;
@@ -519,6 +560,13 @@ function payOwner(g, p, t, amount, label, parts = [[t.parcel, amount]]) {
   post(g, p, -amount, 0, t.name + " · 支付" + label, "地产");
   post(g, owner, 0, amount, t.name + " · 收到" + p.name + "的" + label, "地产");
   owner.notes.push(t.name + " " + label + " · 存款 +" + amount);
+  if (!t.big) {
+    (p.rents ??= []).push({ day: g.round, id: t.owner });
+    p.rents = p.rents.slice(-4);
+    const s = owner.serial;
+    if (s?.id === "S07" && s.street === t.street && s.day < g.round)
+      s.flag = true;
+  }
   g.payments.push({
     id: ++g.paymentId,
     round: g.round,
@@ -588,6 +636,12 @@ function visit(g, p, t) {
     if (self) return;
     p.hotelDay = g.round + 1;
     p.hotelSite = t.parcel;
+    p.stay = {
+      type: "hotel",
+      gate: p.pos,
+      entered: g.round,
+      until: g.round + 2,
+    };
     result = "第 " + p.hotelDay + " 天住宿，不能移动";
   } else if (k === 1 || k === 3) {
     const tier = k === 1 ? rarity(common, rare) : rarity(40, labRare);

@@ -1,6 +1,7 @@
+import { resting } from "./stays.js";
 import { post } from "./ledger.js";
 import { enqueue, candidates } from "./auction.js";
-import { cards, deck, movement, choose, take } from "./deck.js";
+import { cards, deck, movement, choose, take, give } from "./deck.js";
 import {
   neighbors,
   tiles,
@@ -63,9 +64,13 @@ export function targets(g, p, id) {
 export function available(g, p, c) {
   if (!c || !p.cards[c.index] || p.ready || p.rentDue || g.over) return false;
   const id = c.id;
+  if (p.stay && ["shuffle", "mine", "roadblock", "pickup"].includes(id))
+    return false;
+  if (id === "shuffle" && !g.players.some((q) => q !== p && !q.stay))
+    return false;
   if (id === "auction_card" && !candidates(g, p.id).length) return false;
   if (movement.includes(id)) {
-    if (p.hotelDay === g.round) return false;
+    if (resting(g, p)) return false;
     if (id === "sweeper" && p.remaining && !p.moveId && !p.sweep) return true;
     if (
       p.roll ||
@@ -157,7 +162,7 @@ export function useCard(g, p, n, k) {
       g.deferred.push({
         id,
         user: p.id,
-        target: choose(g.players.filter((q) => q !== p)).id,
+        target: choose(g.players.filter((q) => q !== p && !q.stay)).id,
       });
       detail = "日末随机换位";
       break;
@@ -186,7 +191,7 @@ export function useCard(g, p, n, k) {
 }
 
 export function move(g, p, n, id, now) {
-  if (p.roll || p.hotelDay === g.round) return false;
+  if (p.roll || resting(g, p)) return false;
   const fixed = p.turtle === g.round;
   if (id == null && n != null) id = n === 7 ? "double_dice" : "remote_dice";
   if (
@@ -215,7 +220,7 @@ export function move(g, p, n, id, now) {
       record(g, p, "传送至" + tiles[p.pos].name + " · 不触发落脚");
     } else {
       advance(g, p, now);
-      enterOffice(p, tiles[p.pos].office || null);
+      if (!p.stay) enterOffice(p, tiles[p.pos].office || null);
     }
     return true;
   }
@@ -247,8 +252,11 @@ export function move(g, p, n, id, now) {
           (p.slow || 0),
       );
   p.boost = p.roll - raw;
-  if (ordinary) p.bonus = 0;
-  p.slow = 0;
+  if (ordinary) {
+    p.bonus = 0;
+    p.ride = false;
+  }
+  if (!fixed) p.slow = 0;
   p.remaining = p.roll;
   advance(g, p, now);
   return true;
@@ -294,6 +302,11 @@ export function resolveCards(g, log) {
     } else if (id === "shuffle") {
       const a = g.players[user],
         b = g.players[target];
+      if (a.stay || b.stay) {
+        give(a, cards.shuffle);
+        a.notes.push("换位目标已进入建筑，退回换位卡");
+        continue;
+      }
       for (const k of ["pos", "from", "direction"]) [a[k], b[k]] = [b[k], a[k]];
       log.unshift(a.name + " 与 " + b.name + " 交换位置");
     } else if (id === "boom") {

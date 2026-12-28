@@ -4034,7 +4034,7 @@ html.calm dialog[data-guarded] button.ok {
 
 /* Stationary turn controls and newspaper */
 #controls .turnBar {
-  grid-template-columns: minmax(0, auto) 82px 100px clamp(154px, 13vw, 218px);
+  grid-template-columns: minmax(0, auto) 82px 126px clamp(154px, 13vw, 218px);
   gap: 9px;
 }
 #controls .paperButton {
@@ -4097,7 +4097,7 @@ html.guides .newIssue {
 }
 @media (max-width: 1160px) {
   #controls .turnBar {
-    grid-template-columns: minmax(0, auto) 65px 85px 142px;
+    grid-template-columns: minmax(0, auto) 65px 112px 142px;
     gap: 6px;
   }
   #controls .paperButton {
@@ -4613,4 +4613,113 @@ html.guides .bidFloat {
   #dialog[data-page="paper"] .paper .figures {
     padding: 6px;
   }
+}
+
+/* Bay stories and non-blocking invitations */
+#bulletin {
+  pointer-events: auto;
+  max-height: 75vh;
+  overflow: auto;
+  cursor: pointer;
+}
+#bulletin:has(.fateArt) {
+  width: min(475px, 80vw);
+  overflow: auto;
+}
+#bulletin p,
+#bulletin details {
+  font-size: 16px;
+  line-height: 1.55;
+  padding: 0 20px;
+  margin: 7px auto;
+}
+#bulletin summary {
+  padding: 4px;
+  color: #477888;
+  font-size: 13px;
+}
+#bulletin strong {
+  display: block;
+  margin: 10px 14px 2px;
+  padding: 8px;
+  background: #173f58;
+  color: #fff2a5;
+  border-radius: 9px;
+}
+#bulletin button {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  border-radius: 50%;
+  width: 34px;
+  min-height: 34px;
+  height: 34px;
+  padding: 0;
+  background: #fff9dc;
+}
+#proposal,
+#eventBar,
+#viewRoom {
+  position: absolute;
+  z-index: 4;
+  border: 2px solid #fff3b5;
+  border-radius: 12px;
+  background: #143851ef;
+  color: #fff7df;
+  box-shadow: 0 3px 0 #18374864;
+}
+#eventBar {
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  font-weight: bold;
+  font-size: 13px;
+  text-align: center;
+  max-width: 54%;
+  pointer-events: none;
+}
+#eventBar:empty {
+  display: none;
+}
+#proposal {
+  bottom: 66px;
+  right: 14px;
+  padding: 13px;
+  font-size: 14px;
+}
+#proposal p {
+  margin: 9px auto;
+}
+#viewRoom {
+  bottom: 18px;
+  left: 16px;
+  padding: 6px 14px;
+}
+.venuePic {
+  display: block;
+  width: min(260px, 60%);
+  margin: 12px auto;
+}
+.journal p {
+  border-bottom: 1px solid #93b5ae;
+  padding-bottom: 10px;
+}
+#controls [data-cmd="items"] {
+  white-space: nowrap;
+  padding-inline: 6px;
+}
+#viewport.indoors :is(#camera, #labels, #mini, #radar, #mapCard) {
+  display: none;
+}
+#viewport.indoors #city {
+  pointer-events: none;
+}
+.openingGift {
+  width: 72px;
+  height: 72px;
+}
+.openingGift svg {
+  width: 100%;
+  height: 100%;
 }

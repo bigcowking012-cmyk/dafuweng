@@ -1,7 +1,9 @@
 import { venue } from "./street-art.js";
-import { pictogram } from "./icons.js";
+import { dropPlace, paintDrop, paintMark, dropHint } from "./road-items.js";
+import { interior } from "./interiors.js";
+import { resting } from "./stays.js";
 import { landmark } from "./landmarks.js";
-import { quickCard } from "./inspection.js";
+import { asFacility, quickCard } from "./inspection.js";
 import { fx as motion, enabled, quiet } from "./motion.js";
 import { coins, note } from "./feedback.js";
 import { loadAtlas } from "./atlas.js";
@@ -30,6 +32,7 @@ import {
   arrow,
   fee,
   districts,
+  closestPark,
   offices,
 } from "./city.js";
 
@@ -37,15 +40,6 @@ const map = document.querySelector("#city"),
   mini = document.querySelector("#mini");
 const sprites = new Map(),
   back = document.createElement("canvas");
-const gift = new Image();
-gift.src =
-  "data:image/svg+xml;charset=utf-8," +
-  encodeURIComponent(
-    pictogram("gift").replace(
-      "<svg ",
-      '<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" ',
-    ),
-  );
 const pad = islands(back, world, roads, tiles);
 loadAtlas(() => {
   islands(back, world, roads, tiles);
@@ -74,6 +68,15 @@ export function playerPoint(who = id) {
   if (face?.width)
     return { x: face.x + face.width / 2, y: face.y + face.height / 2 };
   return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+}
+export function dropPoint(index) {
+  const t = tiles[index],
+    b = map.getBoundingClientRect();
+  const x = b.width / 2 + (t.x - center.x) * unit,
+    y = b.height / 2 + (t.y - center.y) * unit;
+  return !inside && x > 0 && y > 0 && x < b.width && y < b.height
+    ? { x: b.left + x, y: b.top + y, road: true }
+    : playerPoint();
 }
 export function arrivalDelay() {
   return Math.max(0, (anim[id]?.end || 0) - performance.now());
@@ -119,7 +122,11 @@ function captureLots(reset) {
         p.id,
         "hurt",
         at(p.id),
-        p.accident.covered ? "已理赔" : "−" + p.accident.value,
+        p.accident.covered
+          ? "已理赔"
+          : p.accident.source === "fate"
+            ? "免费住院"
+            : "−" + p.accident.value,
       );
     }
     accidents[p.id] = p.accident?.id;
@@ -217,11 +224,89 @@ function showDice(p) {
     "</strong>";
   dice.hidden = false;
 }
+const doors = new Map(),
+  lastStay = new Map(),
+  births = new Map(),
+  roomToggle = document.querySelector("#viewRoom");
+let touring = false,
+  inside = false;
+roomToggle.onclick = (e) => {
+  e.stopPropagation();
+  touring = !touring;
+  hover = -1;
+  draw();
+};
+function syncDoors(reset) {
+  const now = performance.now();
+  if (reset) {
+    doors.clear();
+    lastStay.clear();
+    births.clear();
+    touring = false;
+  }
+  for (const i of births.keys()) if (!g.boxes.includes(i)) births.delete(i);
+  for (const i of g.boxes)
+    if (!births.has(i)) births.set(i, reset ? -Infinity : now);
+  for (const p of g.players) {
+    const prev = lastStay.get(p.id);
+    const next =
+      p.stay?.type === "hotel" && p.ready && p.hotelDay === g.round
+        ? null
+        : p.stay;
+    if (prev?.entered !== next?.entered) {
+      if (p.id === id) touring = false;
+      if (!reset && enabled("actors") && (p.id === id || motion.others)) {
+        const stay = next || prev,
+          start = Math.max(now, anim[p.id]?.end || 0);
+        const outside = next ? start : start + 360 / motion.speed;
+        doors.set(p.id, {
+          stay,
+          out: !next,
+          start,
+          outside,
+          end: outside + 510 / motion.speed,
+        });
+      }
+    }
+    lastStay.set(p.id, next);
+  }
+}
+function doorway(p, ts) {
+  const a = doors.get(p.id),
+    stay = a?.stay || lastStay.get(p.id);
+  if (!stay || (a && ts < a.start)) return null;
+  const from = tiles[stay.gate],
+    to = stay.type === "hotel" ? tiles[from.parcel].plot : gates.get(stay.gate);
+  if (!to) return null;
+  const t = a
+    ? Math.max(0, Math.min(1, (ts - a.outside) / (a.end - a.outside)))
+    : 1;
+  const k = (a?.out ? 1 - t : t) * 0.83,
+    dx = to.x - from.x,
+    dy = to.y - from.y;
+  return {
+    x: from.x + k * dx,
+    y: from.y + k * dy,
+    moving: !!a,
+    frame: Math.floor(ts / 88) % 6,
+    dir:
+      Math.abs(dx) > Math.abs(dy)
+        ? dx > 0 !== !!a?.out
+          ? "right"
+          : "left"
+        : dy > 0 !== !!a?.out
+          ? "down"
+          : "up",
+    indoors: !a || ts < a.outside,
+  };
+}
 export function inMotion() {
-  return !!anim[id]?.route?.length;
+  return !!anim[id]?.route?.length || doors.has(id);
 }
 // View-only anchors. Each facade points back to its existing road stop.
 const fronts = [
+  [116, 13.19, 11.16, 1.58],
+  [125, 24.86, 15.14, 1.56],
   [7, 7.58, 1.94, 1.42],
   [123, 22.97, 13.79, 1.42],
   [5, 10.53, 6.05, 1.68],
@@ -454,7 +539,7 @@ function position(p, ts) {
       };
     }
   }
-  return tiles[p.pos];
+  return doorway(p, ts) || tiles[p.pos];
 }
 function heading(a, b, t) {
   const v = roadPoint(a, b, Math.min(1, t + 0.01)),
@@ -904,7 +989,14 @@ function draw(ambient = false) {
     c.restore();
   }
   const me = g.players[id],
-    highlight = g.sale ? null : g.board[hover];
+    highlight = g.sale
+      ? null
+      : hover >= 2000
+        ? { parcel: hover - 2000, drop: true }
+        : hover >= 1000
+          ? asFacility(g.board[hover - 1000])
+          : g.board[hover];
+  const park = me.postcard >= g.round ? closestPark(me) : null;
   const choices = availableExits();
   const preview = choices.includes(pointedExit) ? pointedExit : me.direction;
   if (!ambient) {
@@ -1024,15 +1116,27 @@ function draw(ambient = false) {
         y = Y(cy),
         size = unit * scale;
       if (x < -size || x > w + size || y < -size || y > h + size) continue;
-      const key = tiles[i].office;
+      const key = tiles[i].office || tiles[i].civic;
       c.save();
       c.translate(x, y);
       c.scale(size / 100, size / 100);
-      box(c, -49, -27, 98, 62, 10, "#82c8ad", hover === i ? "#ff713d" : ink, 2);
+      box(
+        c,
+        -49,
+        -27,
+        98,
+        62,
+        10,
+        "#82c8ad",
+        hover === i + 1000 ? "#ff713d" : ink,
+        2,
+      );
       box(c, -48, -29, 96, 60, 9, "#ffe7af", "#fffbd6", 2);
       c.drawImage(landmark(key), -50, -36, 100, 66);
       if (!overview) {
         const label = {
+          hospital: "海湾医院",
+          police: "警察局",
           market: "工厂交易所",
           stock: "证券交易所",
           shop: "道具商城",
@@ -1070,7 +1174,9 @@ function draw(ambient = false) {
         giftHere = g.boxes.includes(i),
         trap = g.traps[i];
       const marker =
-        !t.office && ["park", "plaza", "fate", "start"].includes(t.base);
+        !!t.civic ||
+        (!t.office && ["park", "plaza", "fate", "start"].includes(t.base));
+      if (marker && !overview && !arrowHere) paintMark(c, t.civic || t.base);
       if (t.price) {
         // Short matching tabs tie both road cells to their one roadside plot.
         const horizontal =
@@ -1127,16 +1233,12 @@ function draw(ambient = false) {
           size,
         );
       }
-      if (giftHere && gift.naturalWidth) {
-        const offset = marker || trap || arrowHere,
-          size = offset ? 40 : 52;
-        const x = offset ? -34 : t.office ? 20 : 0,
-          y = arrowHere ? -33 : offset ? -27 : t.office ? -18 : -4;
-        c.drawImage(gift, x - size / 2, y - size / 2, size, size);
-      }
       c.restore();
-      if (overview && t.office) {
-        const label = offices[t.office],
+      if (i === park) {
+        box(c, x - 36, y - 41, 72, 21, 6, "#077b72", "#fff3b5", 2);
+        text(c, "公园盖章", x, y - 30, 13, "white");
+      } else if (overview && (t.office || t.civic)) {
+        const label = offices[t.office || t.civic],
           w = label.length * 12 + 10;
         box(c, x - w / 2, y - 10, w, 20, 7, "#173a50", "#ffed99", 1);
         text(c, label, x, y, 12, "#ffefab");
@@ -1147,6 +1249,30 @@ function draw(ambient = false) {
     }
   }
   c.drawImage(front, 0, 0, w, h);
+  for (const i of g.boxes) {
+    const t = tiles[i],
+      x = X(t.x),
+      y = Y(t.y);
+    if (x < -unit || y < -unit || x > w + unit || y > h + unit) continue;
+    c.save();
+    c.translate(x, y);
+    c.scale(unit / 100, unit / 100);
+    paintDrop(
+      c,
+      g,
+      i,
+      dropPlace(
+        g,
+        i,
+        t.civic || ["park", "plaza", "fate", "start"].includes(t.base),
+        choices.includes(i),
+      ),
+      ts,
+      overview,
+      births.get(i),
+    );
+    c.restore();
+  }
   // Only trace forced continuations. The next junction remains random.
   if (choices.includes(preview)) {
     let from = me.pos,
@@ -1217,6 +1343,12 @@ function draw(ambient = false) {
         const x = X(q.x) + ((rank % cols) - (count - 1) / 2) * s * 0.98;
         const y = Y(q.y) + (n >= 3 ? (row - 0.5) * s * 1.02 : 0);
         actorPoints[i] = { x, y };
+        if (q.indoors && !overview) {
+          const d = Math.max(24, s * 0.48);
+          ellipse(c, x, y, d * 0.51, d * 0.51, color(i), ink, 2);
+          c.drawImage(art("hero" + p.role), x - d / 2, y - d / 2, d, d);
+          return;
+        }
         if (
           !overview &&
           q.moving &&
@@ -1353,6 +1485,19 @@ function draw(ambient = false) {
     track(m, mx, my, mw / width, true);
     for (const t of g.board) {
       const size = t.big ? 5 : Math.max(2, mw / width);
+      if (
+        g.policy?.district === t.d &&
+        t.price &&
+        (g.policy.type === "shop") === !!t.big
+      ) {
+        m.fillStyle = g.policy.pct > 0 ? "#ff943b" : "#4beaf5";
+        m.fillRect(
+          mx(t.plot.x) - size / 2 - 2,
+          my(t.plot.y) - size / 2 - 2,
+          size + 4,
+          size + 4,
+        );
+      }
       m.fillStyle =
         visibleOwner(g, t) >= 0
           ? color(visibleOwner(g, t))
@@ -1377,17 +1522,28 @@ function draw(ambient = false) {
       );
     }
     for (const t of tiles)
-      if (t.office === "shop" || t.office === "bank") {
+      if (t.civic || t.office === "shop" || t.office === "bank") {
         box(m, mx(t.x) - 6, my(t.y) - 6, 12, 12, 3, "#ac3943");
         text(
           m,
-          t.office === "shop" ? "商" : "银",
+          t.civic
+            ? t.civic === "hospital"
+              ? "医"
+              : "警"
+            : t.office === "shop"
+              ? "商"
+              : "银",
           mx(t.x),
           my(t.y),
           10,
           "white",
         );
       }
+    if (park != null) {
+      const t = tiles[park];
+      ellipse(m, mx(t.x), my(t.y), 7, 7, "#077b72", "#fff3b5", 1);
+      text(m, "章", mx(t.x), my(t.y), 10, "white");
+    }
     // Place the nearest free name tag, even when all six pawns share a gate.
     const labels = [];
     m.font = "bold 11px sans-serif";
@@ -1467,8 +1623,32 @@ function draw(ambient = false) {
       );
       text(c, i, x, y, Math.min(13, s * 0.48), "white");
     }
-  const landed = inMotion() && ts >= anim[id].end;
-  if (!inMotion() || ts >= anim[id].at) dice.hidden = true;
+  const a = doors.get(id),
+    stay = lastStay.get(id),
+    duringExit = a?.out && ts < a.outside;
+  const showRoom =
+    !g.sale &&
+    !g.over &&
+    (duringExit || (stay && !a && !anim[id]?.route?.length));
+  roomToggle.hidden = !showRoom || !!a;
+  roomToggle.textContent = touring ? "回到室内" : "查看地图";
+  inside = showRoom && !touring;
+  if (inside) {
+    card.hidden = true;
+    interior(
+      c,
+      w,
+      h,
+      me,
+      duringExit ? a.stay : stay,
+      enabled("actors") ? ts : 0,
+      duringExit ? (ts - a.start) / (a.outside - a.start) : 0,
+    );
+  }
+  map.parentNode.classList.toggle("indoors", !!inside);
+  const landed = inMotion() && ts >= (a?.end ?? anim[id].end);
+  for (const [who, step] of doors) if (ts >= step.end) doors.delete(who);
+  if (!anim[id]?.route?.length || ts >= anim[id].at) dice.hidden = true;
   for (const a of anim) if (a?.route?.length && ts >= a.end) a.route = [];
   for (const [k, e] of changes)
     if ((ts - e.at) * motion.speed >= 1450) changes.delete(k);
@@ -1476,6 +1656,7 @@ function draw(ambient = false) {
     if ((ts - e.at) * motion.speed >= 1150) expressions.delete(k);
   if (
     landed ||
+    doors.size ||
     transfers.length ||
     changes.size ||
     expressions.size ||
@@ -1484,7 +1665,8 @@ function draw(ambient = false) {
     frame = requestAnimationFrame(draw);
   else if (
     !overview &&
-    (enabled("water") ||
+    ((enabled("items") && g.boxes.length) ||
+      enabled("water") ||
       enabled("actors") ||
       (enabled("guides") && choices.length)) &&
     !document.hidden &&
@@ -1551,6 +1733,7 @@ export function updateMap(newGame, me, reset) {
       };
     }
   }
+  syncDoors(reset);
   if (g.sale) {
     savedCamera ??= { focusId, center, overview, zoom };
     overview = false;
@@ -1563,6 +1746,7 @@ export function updateMap(newGame, me, reset) {
   }
   captureLots(reset);
   collectPayments(reset);
+  if (lastRound !== g.round && lastStay.get(id)) touring = false;
   if (lastRound !== g.round || inMotion() || reset) {
     hover = -1;
     pointedExit = null;
@@ -1585,6 +1769,8 @@ export function camera(cmd, n) {
     draw();
     return;
   }
+  if (cmd === "overview" || (cmd === "focus" && n != null && n !== id))
+    touring = true;
   if (cmd === "focus") warping = false;
   if (g.sale) return;
   if (cmd === "labels") {
@@ -1624,7 +1810,7 @@ function availableExits() {
     p.ready ||
     p.remaining ||
     p.rentDue ||
-    p.hotelDay === g.round ||
+    resting(g, p) ||
     p.project != null
   )
     return [];
@@ -1646,6 +1832,21 @@ function hit(e, road = true) {
   const b = map.getBoundingClientRect(),
     x = (e.clientX - b.left - b.width / 2) / unit + center.x,
     y = (e.clientY - b.top - b.height / 2) / unit + center.y;
+  if (!road && !overview)
+    for (const i of g.boxes) {
+      const t = tiles[i],
+        a = dropPlace(
+          g,
+          i,
+          t.civic || ["park", "plaza", "fate", "start"].includes(t.base),
+          availableExits().includes(i),
+        );
+      if (
+        Math.hypot((x - t.x) * 100 - a.x, (y - t.y) * 100 - a.y) <
+        a.size * 0.48
+      )
+        return i + 2000;
+    }
   const lot = tiles.findIndex(
     (t) =>
       t.plot &&
@@ -1655,7 +1856,7 @@ function hit(e, road = true) {
   if (lot >= 0) return lot;
   for (const [i, gate] of gates)
     if (Math.abs(x - gate.x) < gate.w / 2 && Math.abs(y - gate.y) < gate.h / 2)
-      return i;
+      return (tiles[i].office || tiles[i].civic) && !overview ? 1000 + i : i;
   if (!road) return -1;
   let nearest = 0.52,
     index = -1;
@@ -1718,8 +1919,8 @@ function showPreview(t, p, X, Y, w, h) {
     clearTimeout(delay);
     return;
   }
-  if (t.parcel !== waitingFor) {
-    waitingFor = t.parcel;
+  if (hover !== waitingFor) {
+    waitingFor = hover;
     showAfter = performance.now() + 180;
     card.hidden = true;
   }
@@ -1731,14 +1932,16 @@ function showPreview(t, p, X, Y, w, h) {
     );
     return;
   }
-  const content = quickCard(g, t, p) + "<footer>左键查看完整详情　›</footer>";
+  const content = t.drop
+    ? dropHint(g, t.parcel)
+    : quickCard(g, t, p) + "<footer>左键查看完整详情　›</footer>";
   if (content !== markup) {
     markup = content;
     card.innerHTML = content;
     card.querySelectorAll("canvas").forEach(drawArt);
   }
   card.hidden = false;
-  const a = t.plot || gates.get(t.parcel) || t,
+  const a = t.drop ? tiles[t.parcel] : t.plot || gates.get(t.parcel) || t,
     x = X(a.x),
     y = Y(a.y),
     dx = (a.w || 0.8) * unit * 0.5 + 12,

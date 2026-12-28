@@ -118,7 +118,8 @@ test("promenade stop, stay, and teleport distinguish real visits from relocation
   assert(!q.shelf);
 });
 
-test("both shops are transparent in transit, including the promenade", () => {
+test("both shops are transparent in transit, including the promenade", (t) => {
+  t.mock.method(Math, "random", () => 0);
   for (const [j, id] of [
     [0, 7],
     [6, 123],

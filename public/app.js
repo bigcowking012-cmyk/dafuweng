@@ -1,3 +1,6 @@
+import { resting, stateName } from "./stays.js";
+import { archive, resetCards, eventBar } from "./bulletins.js";
+import { asFacility } from "./inspection.js";
 import { panorama, bay } from "./event-art.js";
 import { landmarkId } from "./landmarks.js";
 import { foldPaper } from "./feedback.js";
@@ -52,6 +55,7 @@ import {
   fee,
   rent,
   cost,
+  baseCost,
   tiles,
   exits,
   arrow,
@@ -59,6 +63,7 @@ import {
 } from "./city.js";
 import {
   playerPoint,
+  dropPoint,
   arrivalDelay,
   updateMap,
   camera,
@@ -76,6 +81,7 @@ import {
   bidSeconds,
   game,
   extend,
+  finishStories,
   act,
   bot,
   settle,
@@ -168,6 +174,7 @@ function solo(limit = defaultDays) {
     limit,
     lineup,
   );
+  for (const p of g.players.slice(1)) p.auto = true;
   close();
   render();
 }
@@ -209,7 +216,7 @@ function action(op, n, k, quote) {
   }
   if (op === "extend" || op === "finish") {
     if (op === "extend") extend(g, g.round);
-    else if (g.over) g.final = true;
+    else if (g.over) finishStories(g);
     else if (!g.limit) g.endRequested = true;
     close();
     render();
@@ -230,7 +237,7 @@ function action(op, n, k, quote) {
   expire(g);
   cue(op);
   const current = g;
-  if (op === "roll" || (op === "ready" && player().hotelDay === g.round))
+  if (op === "roll" || (op === "ready" && resting(g, player())))
     g.players.slice(1).forEach((p, i) =>
       setTimeout(
         () => {
@@ -254,6 +261,7 @@ function finish() {
   const pending = Object.values(g.auctions);
   const deadlines = pending.map((a) => a.end);
   if (g.sale) deadlines.push(g.sale.next);
+  if (g.swap) deadlines.push(g.swap.end);
   for (const p of g.players)
     if (p.rentDue || p.navEnd) deadlines.push(p.rentDue?.end ?? p.navEnd);
   if (deadlines.length) {
@@ -496,7 +504,10 @@ function offer() {
       copy +
       "</small></div></div>" +
       '<div class="prices">' +
-      (building ? "升级费" : "售价") +
+      (building && baseCost(t) !== amount
+        ? "原价 " + money(baseCost(t)) + " · "
+        : "") +
+      (building ? "建设费" : "售价") +
       " <b>" +
       money(amount) +
       "</b>　现金 " +
@@ -595,7 +606,7 @@ function controls(p, t) {
       : t.owner < 0 && salePrice(g, t)
         ? "停留可购买，竞争报名 " + joinSeconds + " 秒"
         : "");
-  const hotel = p.hotelDay === g.round;
+  const hotel = resting(g, p);
   const waiting = !!pendingTurn || inMotion();
   const blocked = awaitingPurchase(p);
   let main = "",
@@ -723,10 +734,15 @@ function controls(p, t) {
   if (p.remaining)
     hint = mandatory(p) ? "请先在银行补欠" : "办理或跳过后继续移动";
   if (p.reward?.day === g.round)
-    hint = "礼盒 · " + powers[p.reward.kind] + " +1　" + hint;
+    hint =
+      (p.reward.hidden ? "礼包 · " : "捡到 · ") +
+      powers[p.reward.kind] +
+      " +1　" +
+      hint;
   if (hotel && !p.ready) {
-    label = "酒店住宿 · 今日休息";
-    hint = "可用非移动道具 · 第 " + (g.round + 1) + " 天恢复行动";
+    label = stateName(p) + "中 · 暂停移动";
+    hint =
+      "可用非移动道具 · 第 " + (p.stay?.until ?? g.round + 1) + " 天恢复行动";
   }
   if (g.endRequested) hint = "本轮结束后公布最终排名";
   if (remind)
@@ -797,6 +813,11 @@ function auctionPanel() {
   );
 }
 function tilePanel() {
+  if (sel >= 1000) {
+    const venue = asFacility(g.board[sel - 1000]);
+    panel(icon("pin") + venue.name, inspect(g, venue, player()));
+    return;
+  }
   const t = g.board[sel],
     p = player(),
     a = g.auctions[sel];
@@ -899,6 +920,8 @@ function render() {
   );
   html("#friends", icon("friends") + (code ? "房间信息" : "好友联机"));
   const fresh = resetMap;
+  if (fresh) resetCards(g, p, code);
+  eventBar(g, p, esc);
   updateMap(g, me, resetMap);
   resetMap = false;
   calendar(g, p);
@@ -923,7 +946,7 @@ function render() {
   visitPrompt();
   clock();
   dashboard(g, p, code, seats);
-  feedback(g, p, fresh, arrivalDelay(), playerPoint);
+  feedback(g, p, fresh, arrivalDelay(), playerPoint, dropPoint);
   if (
     (popup === "insurance" && !p.visit) ||
     (grace && ["stock", "market", "bank"].includes(popup))
@@ -963,6 +986,7 @@ function render() {
       popup === "market" ||
       popup === "stock" ||
       popup === "insurance" ||
+      popup === "pick" ||
       popup === "tile" ||
       popup === "bank" ||
       popup === "news" ||
@@ -1025,7 +1049,7 @@ function salePanel() {
   const saved = el.dataset.id === String(s.id) ? $("#publicPrice")?.value : "";
   const typing = document.activeElement?.id === "publicPrice";
   el.dataset.id = s.id;
-  const owner = esc(g.players[s.owner].name);
+  const owner = esc(g.players[s.owner]?.name ?? "系统");
   const submit = (label, v) => btn(label, "raisePublic:" + v, "", cash < v);
   const bid = !can
     ? "原业主仅旁观"
@@ -1049,7 +1073,7 @@ function salePanel() {
           btn("放弃", "drop") +
           "</div>";
   el.innerHTML = `<small>公开拍卖 · ${sources[s.source]}</small><h3>${t.name} · ${t.big ? (t.lv ? businesses[t.kind][0] : "大型地皮") : levels[t.lv]} ${t.lv} 级</h3>
- <p>${s.source === "debt_purchase" ? "75% 收购 · " + owner + " 存款已收 " + money(s.base) + "，款付系统" : s.seized ? "系统持有 · " + owner + " 存款获补偿 " + s.base + "，款付系统" : "业主 " + owner + " 存款收取全部成交款"}<br>估值 ${fmt(s.value)} · 起拍 ${fmt(s.base)}</p>
+ <p>${s.source === "vacant_land_auction" ? "闲置地皮 · 款付系统" : s.source === "debt_purchase" ? "75% 收购 · " + owner + " 存款已收 " + money(s.base) + "，款付系统" : s.seized ? "系统持有 · " + owner + " 存款获补偿 " + s.base + "，款付系统" : "业主 " + owner + " 存款收取全部成交款"}<br>估值 ${fmt(s.value)} · 起拍 ${fmt(s.base)}</p>
  <div class="high">${s.high ? esc(g.players[s.leader].name) + " 领先" : "等待首价"}<strong>${money(s.high || s.base)}</strong></div>
  <p>${["等待叫价", "一次", "两次"][s.calls]} · <b data-time="${s.next}"></b> 后${s.calls === 2 ? "三次落槌" : "叫价"}<br>可用现金 ${fmt(cash)} · 最低报价 ${fmt(price)}</p>${bid}`;
   if ($("#publicPrice")) {
@@ -1395,7 +1419,16 @@ function refresh() {
           : build
             ? " · 升级"
             : " · 购地"),
-      (initial ? "<p>确认后建成一级建筑。以后更换业态需要改建卡。</p>" : "") +
+      (build && amount !== baseCost(t)
+        ? "<p>" +
+          g.policy.label +
+          " · 原价 " +
+          money(baseCost(t)) +
+          " → " +
+          money(amount) +
+          "</p>"
+        : "") +
+        (initial ? "<p>确认后建成一级建筑。以后更换业态需要改建卡。</p>" : "") +
         (hasCoupon
           ? "<p>" +
             deck[coupon].description +
@@ -1434,6 +1467,7 @@ function refresh() {
     panel(
       g.paper ? "海湾周报 · 快讯" : "海湾快讯",
       newspaper(g, p, true) +
+        archive(g, p, esc) +
         '<div class="feed">' +
         report(g, p, true) +
         "</div>",
@@ -1445,7 +1479,7 @@ function refresh() {
         (!code && g.round === 1 && !p.roll
           ? btn("选择角色", "mode", "full")
           : "") +
-        "<h3>每天一回合 · 按净资产排名</h3><p>新一周第一天展示上周周报，底栏可随时重看，开局前 12 周每人每周获得 1,000 元现金补贴。到银行时用另一账户正余额尽量补欠。周末结算后现金加存款仍为负，系统按估值的 75% 随机收购一处地产并公开拍卖。竞拍有 5 秒准备期，之后正式计时。</p><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。准确停在礼盒上可领道具。开局选择北岸环路，用遥控骰走 4 步，经过银行后继续，停在道具商城。经过商城不暂停。商城只用现金，每次到访独立抽取 3～5 件，重复道具可分别买入。打开道具栏，点击图标查看详情后再使用。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停地块或设施看详情，点击排行金额查看资产明细，左上角切换精简、租金与资产地图。按住 Tab 临时看租金，点地产查看档案和街道。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
+        "<h3>每天一回合 · 按净资产排名</h3><p>新一周第一天展示上周周报，底栏可随时重看，开局前 12 周每人每周获得 1,000 元现金补贴。到银行时用另一账户正余额尽量补欠。周末结算后现金加存款仍为负，系统按估值的 75% 随机收购一处地产并公开拍卖。竞拍有 5 秒准备期，之后正式计时。</p><p>所有人同步行动。停在岔路可直接点击路面箭头选方向，途中随机。环路连接两条近道和海湾休闲路。路上明牌道具停下即领，少数神秘礼包落脚揭晓。住院、拘留与酒店停留时可交易股票、收租和使用非移动道具。开局选择北岸环路，用遥控骰走 4 步，经过银行后继续，停在道具商城。经过商城不暂停。商城只用现金，每次到访独立抽取 3～5 件，重复道具可分别买入。打开道具栏，点击图标查看详情后再使用。选北湾近道走 5 步则途经工厂交易所，再到命运格。拖动、滚轮、点小地图或排行头像查看位置，空格回到自己。悬停地块或设施看详情，点击排行金额查看资产明细，左上角切换精简、租金与资产地图。按住 Tab 临时看租金，点地产查看档案和街道。资产地图标出住宅业主和地价。</p><h3>买地与收租</h3><p>落脚弹出提示，先购买或取消才能手动结束，取消后仍能从底栏购买。点击购买立即扣底价，" +
         joinSeconds +
         " 秒内有对手报名则暗标 " +
         bidSeconds +
@@ -1513,7 +1547,7 @@ function refresh() {
           .join("　") +
         "</div>" +
         '<div class="resultChoices">' +
-        (g.paper ? btn("查看海湾周报", "news", "full") : "") +
+        btn("海湾周报与故事回顾", "news", "full") +
         actions +
         (code ? btn("退出房间", "leave", "full") : "") +
         "</div>",
@@ -1639,6 +1673,7 @@ function click(e) {
     n = Number(arg);
   hidePeek();
   if (cmd === "busy" || el.disabled) return;
+  if (cmd === "swap") return action("swap", n, Number(el.dataset.offer));
   if (
     financePage(popup) &&
     financeClick(g, player(), cmd, arg, action, refresh, leaveOffice)
@@ -1883,6 +1918,7 @@ function canWarp() {
     !code &&
     !ws &&
     diceGranted &&
+    !p.stay &&
     !g.over &&
     !g.sale &&
     !inMotion() &&

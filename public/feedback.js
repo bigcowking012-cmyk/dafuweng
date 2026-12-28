@@ -145,7 +145,7 @@ function cardFlight(card, count, from, row) {
   if (!el || !enabled("items") || document.hidden) return;
   const to = at(el);
   const offer = $("#offer:not([hidden])");
-  if (offer) {
+  if (offer && !from.road) {
     const r = offer.getBoundingClientRect();
     from = { x: r.left + r.width / 2, y: r.top + 8 };
   }
@@ -197,13 +197,31 @@ const effects = {
   navigation: "导航开启",
   auction_card: "拍卖锤落下",
 };
-function showCard({ index, count }, from, row, p) {
+function showCard({ index, count, seq }, from, row, p, dropPoint) {
   const card = deck[index];
   if (count > 0) {
     if (!$("#dialog[open][data-page=items]") && p.cards[index])
       newCards.add(index);
     getBag();
-    cardFlight(card, count, from, row);
+    const reward = seq && seq === p.reward?.seq ? p.reward : null;
+    if (reward && dropPoint) from = dropPoint(reward.pos);
+    const fly = () => cardFlight(card, count, from, row);
+    if (reward?.hidden && enabled("items") && !document.hidden) {
+      const gift = document.createElement("div");
+      gift.className = "openingGift";
+      gift.innerHTML = pictogram("gift");
+      animate(
+        gift,
+        [
+          { transform: point(from, 0.85, -9) },
+          { transform: point(from, 1.2, 12) },
+          { transform: point(from, 1.4), opacity: 0 },
+        ],
+        310,
+        0,
+        fly,
+      );
+    } else fly();
     if (!row) play("item");
   } else if (enabled("items")) {
     const msg =
@@ -271,7 +289,7 @@ function rollMoney(el, prev, next) {
   }
   draw(start);
 }
-export function feedback(g, p, reset, landing, position) {
+export function feedback(g, p, reset, landing, position, dropPoint) {
   const prev = snapshot;
   snapshot = {
     cash: p.cash,
@@ -301,7 +319,7 @@ export function feedback(g, p, reset, landing, position) {
   if (gained.length) {
     const arrive = () => {
       if (token === epoch)
-        gained.forEach((e, i) => showCard(e, position(), i, p));
+        gained.forEach((e, i) => showCard(e, position(), i, p, dropPoint));
     };
     if (landing > 0) setTimeout(arrive, landing);
     else arrive();

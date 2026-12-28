@@ -44,14 +44,14 @@ const send = (g, p, op, n, k, now = 100) =>
   act(g, p, { op, n, k, round: g.round }, now);
 const add = (p, id) => give(p, cards[id]);
 const use = (g, p, id, k) => send(g, p, "card", cards[id], k);
-test("33 cards, 27 fates, six stops and exact rarity boundaries", (t) => {
+test("33 cards, 51 fates, six stops and exact rarity boundaries", (t) => {
   assert.deepEqual(
     [0, 1, 2].map((i) => deck.filter((c) => c.tier === i).length),
     [10, 13, 10],
   );
   assert.deepEqual(
     [0, 1, 2].map((i) => fates.filter((c) => c.tier === i).length),
-    [13, 8, 6],
+    [22, 17, 12],
   );
   assert.equal(tiles.filter((t) => t.base === "fate").length, 6);
   assert(!deck.some((c) => [22, 31].includes(c.no)));
@@ -73,6 +73,27 @@ test("every fate is reachable in its own tier, resolves just once and records it
     home.lv = 2;
     p.hold[0] = 1;
     p.cover = 1;
+    const neighbor = g.board.find(
+      (t) => !t.big && t.price && t.street === home.street && t !== home,
+    );
+    Object.assign(neighbor, { owner: 1, lv: 2 });
+    Object.assign(
+      g.board.find((t) => t.price && !t.big && t.street !== home.street),
+      { owner: 1, lv: 2, price: home.price },
+    );
+    for (const [i, t] of g.board
+      .filter((t) => t.big)
+      .slice(0, 2)
+      .entries())
+      Object.assign(t, { owner: i, kind: 1, lv: 2 });
+    p.loan = { amount: 3150, due: 11 };
+    g.traps[neighbors[p.pos][0]] = "mine";
+    if (event.id === "item_exchange") give(p, 0);
+    if (event.id === "pocket_money") p.cash = 100;
+    if (event.id === "hardship_aid") {
+      p.cash = p.bank = 0;
+      p.hold = {};
+    }
     const list = fates.filter((x) => x.tier === event.tier);
     const rolls = [
       [0.1, 0.8, 0.99][event.tier],
@@ -87,17 +108,15 @@ test("every fate is reachable in its own tier, resolves just once and records it
     assert.deepEqual(p, before);
     if (["fall", "crash"].includes(event.id)) {
       const n = event.id === "fall" ? 300 : 800;
-      assert.equal(p.cash, 15000 - n);
+      assert.equal(p.cash, 15000);
+      assert.equal(p.stay.type, "hospital");
       assert.equal(p.bank, 12000 + n);
       assert.deepEqual(
         p.ledger.slice(0, 2).map((r) => [r.cash, r.bank]),
-        [
-          [0, n],
-          [-n, 0],
-        ],
+        [[0, n]],
       );
     }
-    if (event.id === "investment_subsidy") assert.equal(p.bank, 12096);
+    if (event.id === "investment_subsidy") assert.equal(p.bank, 12057);
     if (event.id === "renovation") assert.equal(home.lv, 3);
     if (event.id === "property_damage") assert.equal(home.lv, 1);
     if (event.id === "lost_card") assert.equal(p.cards[0], 0);

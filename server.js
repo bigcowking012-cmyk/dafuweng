@@ -12,6 +12,7 @@ import {
   view,
   expire,
   extend,
+  finishStories,
   autoFinish,
 } from "./public/game.js";
 
@@ -30,6 +31,14 @@ const server = http.createServer(async (req, res) => {
     ![
       "index.html",
       "app.js",
+      "bulletins.js",
+      "exchange.js",
+      "interiors.js",
+      "road-items.js",
+      "seasons.js",
+      "stays.js",
+      "stories.js",
+      "story-data.js",
       "icons.js",
       "street-art.js",
       "event-art.js",
@@ -135,6 +144,7 @@ function schedule(r) {
   const times = Object.values(r.g.auctions).map((a) => a.end);
   for (const p of r.g.players)
     if (p.rentDue || p.navEnd) times.push(p.rentDue?.end ?? p.navEnd);
+  if (r.g.swap) times.push(r.g.swap.end);
   if (r.g.sale) times.push(r.g.sale.next);
   if (r.until) times.push(r.until);
   if (r.grace) times.push(r.grace);
@@ -312,7 +322,8 @@ wss.on("connection", (ws, req) => {
       }
     } else if (r.g.over) {
       if (host && a.op === "extend" && extend(r.g, a.round)) startRound(r);
-      if (host && a.op === "finish" && a.round === r.g.round) r.g.final = true;
+      if (host && a.op === "finish" && a.round === r.g.round)
+        finishStories(r.g);
       if (host && a.op === "again" && r.g.final) {
         r.people = r.people.filter((x) => x.ws);
         r.g = null;

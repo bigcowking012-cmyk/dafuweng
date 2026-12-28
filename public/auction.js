@@ -5,6 +5,7 @@ export const valueOfLot = (t) => t.price + t.lv * (t.big ? 700 : 350);
 export const previewMs = 5000;
 export const callMs = 5000;
 export const sources = {
+  vacant_land_auction: "闲置土地拍卖",
   debt_purchase: "财务困难强制收购",
   city_expropriation: "城市征收",
   citywide_expropriation: "全城征收",
@@ -20,8 +21,12 @@ export const candidates = (g, exclude = -1) =>
       !t.queued &&
       !g.auctions[t.parcel],
   );
-export function enqueue(g, source, p) {
-  const pool = candidates(g, source === "auction_card" ? p.id : -1);
+export function enqueue(
+  g,
+  source,
+  p,
+  pool = candidates(g, source === "auction_card" ? p.id : -1),
+) {
   if (!pool.length) return "";
   const targets =
     source === "citywide_expropriation"
@@ -183,7 +188,9 @@ export function tickSale(g, now) {
   delete t.queued;
   if (buyer) {
     post(g, buyer, -s.high, 0, t.name + " · 竞拍购入", "地产");
-    if (!s.seized) post(g, seller, 0, s.high, t.name + " · 拍卖成交", "地产");
+    buyer.wonLot = { day: g.round, name: t.name };
+    if (!s.seized && seller)
+      post(g, seller, 0, s.high, t.name + " · 拍卖成交", "地产");
     t.owner = buyer.id;
     t.history = { price: s.high };
     delete t.ask;
@@ -197,8 +204,13 @@ export function tickSale(g, now) {
         " 以现金 " +
         s.high +
         " 成交，款付" +
-        (s.seized ? "系统" : seller.name + "的存款账户")
-      : "流拍，" + (s.seized ? "系统暂持" : seller.name + " 保留产权"));
+        (s.seized || !seller ? "系统" : seller.name + "的存款账户")
+      : "流拍，" +
+        (!seller
+          ? "仍为无主地"
+          : s.seized
+            ? "系统暂持"
+            : seller.name + " 保留产权"));
   if (s.source === "debt_purchase")
     g.closing.stories.push(
       seller.name +

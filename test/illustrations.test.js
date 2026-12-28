@@ -24,3 +24,18 @@ test("every fate has a reaction canvas and a drawable foreground symbol", () => 
     assert.doesNotMatch(html, /undefined|NaN/, f.id);
   }
 });
+
+test("all 172 event slots have an art backlog entry and all news icons render", async () => {
+  const { news, list } = await import("../public/story-data.js");
+  const md = readFileSync(
+    new URL("../docs/event-art-backlog.md", import.meta.url),
+    "utf8",
+  );
+  assert.equal(md.match(/\| 待绘制 \|/g)?.length, 172);
+  for (const [id, n] of Object.entries(news)) {
+    assert(md.includes("| " + n.id + " |"));
+    assert.match(fateArt({ id, tone: 1 }), /<i><svg/);
+  }
+  for (const s of list)
+    assert(md.includes("| " + s.id + (s.next ? "-1" : "") + " |"));
+});

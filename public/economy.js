@@ -82,12 +82,12 @@ export function factory(type, n = 1, existing = []) {
   };
 }
 export const stocks = () =>
-  ["港口银行", "海湾保险"].map((name, i) => ({
+  ["港口银行", "海湾保险", "海湾医院", "道具商城"].map((name, i) => ({
     name,
     price: 1000,
     issued: 0,
     change: 0,
-    risk: i ? 8 : 4,
+    risk: [4, 8, 5, 7][i],
     news: "挂牌上市",
   }));
 
@@ -203,7 +203,9 @@ function fill(g, p, k, f, n, rate) {
     f.name + " · " + (n < 0 ? "卖出 " : "买入 ") + Math.abs(n) + " 份",
     "投资",
   );
-  receipt(g, p, f, n, value, fee);
+  receipt(g, p, f, n, value, fee, rate);
+  if (n < 0 && p.serial?.stock === k && p.serial.day < g.round)
+    p.serial.flag = true;
   p.notes.push(
     f.name +
       (n < 0 ? " 卖出 " : " 买入 ") +
@@ -211,7 +213,7 @@ function fill(g, p, k, f, n, rate) {
       " 份 · 存款 " +
       (value > 0 ? "+" : "") +
       value +
-      (fee ? " · 手续费 " + fee : ""),
+      (" · 手续费 " + (rate ?? (n < 0 ? 500 : 0)) / 100 + "% · " + fee),
   );
 }
 export function factoryTrade(g, p, a) {
@@ -302,12 +304,12 @@ function businessEvent(g, f) {
     f.story = ["海盐点心", "折叠书桌", "船票印花衫", "新品种草莓", "再生板材"][
       f.type
     ];
-    news = "发布新品「" + f.story + "」，首批试销开始。";
+    news = "发布新品「" + f.story + "」，下次经营结算公布试销结果。";
   }
   if (g.round % tuning.week === 1) {
     if (f.incident && Math.random() < tuning.recovery) {
       f.incident = false;
-      news += " 重组成功，生产线恢复。";
+      news += " 产线复工，维修附加成本解除。";
     } else if (!f.incident && Math.random() < tuning.accidentRate) {
       f.incident = true;
       news += " 设备故障，维修成本上升。";
@@ -422,22 +424,24 @@ export function economy(g, log, notes) {
     const correction = clamp(f.correction || 0, -10, 10);
     f.correction = f.pending || 0;
     f.pending = 0;
-    const pct =
-      correction +
-      random(f.risk * 2 + 1) -
-      f.risk +
-      (event ? (random(2) ? 5 : -5) : 0);
+    const swing = random(f.risk * 2 + 1) - f.risk,
+      newsChange = event ? (random(2) ? 5 : -5) : 0;
+    const pct = correction + swing + newsChange;
     const old = f.price;
     f.price = clamp(Math.round((old * (100 + pct)) / 100), 100, 5000);
     f.change = f.price - old;
     f.news = event
-      ? i
-        ? pct > 0
-          ? "安全季带动投保意愿"
-          : "风暴预警引发理赔担忧"
-        : pct > 0
-          ? "新商圈带来开户潮"
-          : "市场担忧贷款逾期"
+      ? [
+          ["市场担忧贷款逾期", "新商圈带来开户潮"],
+          ["风暴预警引发理赔担忧", "安全季带动投保意愿"],
+          ["新院区交付延期", "康复中心获捐设备"],
+          ["物流延误，补货承压", "联名礼盒热销"],
+        ][i][Number(newsChange > 0)] +
+        (newsChange > 0 ? " +5" : " −5") +
+        " 个百分点 · 收盘" +
+        (f.change > 0 ? " +" : " ") +
+        f.change +
+        " 元"
       : "随市场波动";
     if (correction)
       f.news +=

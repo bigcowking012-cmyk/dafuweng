@@ -49,6 +49,14 @@ const logos = [
     path("M24 3L10 20H16L5 34H43L32 20H38Z", "#55c391"),
   bank,
   shield,
+  rect(6, 10, 36, 32, cream, 5) +
+    rect(16, 5, 16, 6, teal) +
+    path("M20 14h8v8h8v8h-8v8h-8v-8h-8v-8h8Z", "#eb5750"),
+  rect(6, 18, 36, 24, cream) +
+    rect(12, 25, 12, 17, teal) +
+    rect(28, 24, 9, 9, blue) +
+    path("M4 18L9 6h30l5 12v4H4Z", gold) +
+    path("M16 6l-2 15m15-15 2 15"),
 ];
 export const badge = (k) => svg(48, 48, logos[k]);
 export function purse(vault) {

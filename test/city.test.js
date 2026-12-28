@@ -403,7 +403,8 @@ test("upgrade eligibility excludes full and managed properties, lack of cash cos
     assert(!send(g, 0, "build"));
   }
 });
-test("opening assets and first quiet-round delta", () => {
+test("opening assets and first quiet-round delta", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
   const g = setup();
   for (const p of g.players) {
     assert.deepEqual(

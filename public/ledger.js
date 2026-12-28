@@ -14,7 +14,7 @@ export function account(p, k) {
   return ((p.investments ??= {})[k] ??= { paid: 0, returned: 0, dividends: 0 });
 }
 export const proceeds = (n, price) => Math.floor(n * price * 0.95);
-export function receipt(g, p, f, filled, amount, fee) {
+export function receipt(g, p, f, filled, amount, fee, rate) {
   const rows = (p.fills ??= []);
   rows.unshift({
     stock: !Number.isInteger(f.id),
@@ -23,6 +23,7 @@ export function receipt(g, p, f, filled, amount, fee) {
     filled,
     amount,
     fee,
+    rate: rate ?? (filled < 0 ? 500 : 0),
   });
   if (rows.length > 40) rows.pop();
 }

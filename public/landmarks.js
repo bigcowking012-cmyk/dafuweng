@@ -261,6 +261,37 @@ export function landmark(kind, level = 1) {
           rect(u - 12, 94, 24, 5, cream);
         }
     }
+  } else if (kind === "hospital" || kind === "police") {
+    const med = kind === "hospital",
+      color = med ? teal : navy;
+    wing(24, 40, 128, 58, med ? cream : "#99c7ff", color);
+    for (const x of [30, 117]) {
+      glass(x, 51, 28, 33);
+      rect(x - 2, 40, 32, 7, color);
+    }
+    rect(58, 22, 60, 76, cream, 4);
+    rect(54, 20, 68, 10, color, 4);
+    if (med) {
+      circle(88, 40, 17, cream);
+      rect(83, 27, 10, 26, red, 1, null);
+      rect(75, 35, 26, 10, red, 1, null);
+      rect(29, 81, 26, 17, "white", 4);
+      rect(38, 77, 11, 5, red, 2);
+      for (const x of [34, 49]) circle(x, 99, 4, ink);
+    } else {
+      line(
+        [70, 30, 88, 23, 106, 30, 102, 46, 88, 56, 74, 46, 70, 30],
+        ink,
+        2,
+        blue,
+      );
+      label(88, 38, "★", 25, gold);
+      rect(34, 31, 17, 9, red, 4);
+      rect(126, 31, 17, 9, ice, 4);
+    }
+    rect(57, 58, 62, 12, color);
+    label(88, 64, med ? "医 院" : "警 察 局", 10, cream);
+    door(88, 73);
   } else if (kind === "bank") {
     wing(34, 42, 104, 56, cream, teal);
     glass(45, 52, 82, 42);

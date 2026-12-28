@@ -1,6 +1,6 @@
 import { deck, choose, rarity, give, shopPrices } from "./deck.js";
 import { post } from "./ledger.js";
-import { hurt, openBox, fate } from "./encounters.js";
+import { hurt, openBox, fate, cityEncounter, progress } from "./encounters.js";
 export { hurt };
 import { coverDebt, enterMarket } from "./economy.js";
 import { tiles, random, walk, land, record, exits } from "./city.js";
@@ -27,6 +27,10 @@ export function refill(g) {
     const list = candidates.length ? candidates : free;
     const id = list[random(list.length)];
     g.boxes.push(id);
+    (g.drops ??= {})[id] = {
+      day: g.round,
+      card: Math.random() < 0.9 ? choose(pools[rarity(60, 34)]).id : null,
+    };
     free.splice(free.indexOf(id), 1);
   }
 }
@@ -70,6 +74,8 @@ export function advance(g, p, now, skip = false) {
   while (p.remaining) {
     p.route.push(...walk(p, 1));
     p.remaining--;
+    if (p.serial?.id === "S08" && p.serial.day < g.round && exits(p).length > 1)
+      p.serial.flag = true;
     const trap = g.traps[p.pos];
     if (trap) {
       delete g.traps[p.pos];
@@ -82,7 +88,7 @@ export function advance(g, p, now, skip = false) {
         p.remaining = 0;
     }
     const office = tiles[p.pos].office;
-    if (skip && p.nav && exits(p).length > 1) p.nav = false;
+    if (skip && p.nav && p.remaining && exits(p).length > 1) p.nav = false;
     if (skip && office === "bank") coverDebt(g, p);
     if (
       office &&
@@ -101,8 +107,16 @@ export function advance(g, p, now, skip = false) {
   if (p.remaining) return;
   p.landedAt = now;
   openBox(g, p, p.pos);
-  if (tiles[p.pos].base === "fate") fate(g, p);
+  const site = p.pos,
+    t = g.board[tiles[site].parcel];
+  if (tiles[site].base === "fate") fate(g, p, now);
   else land(g, p);
+  progress(g, p, t);
+  p.lastTrip = {
+    day: g.round,
+    store: t.big && t.lv > 0 && t.owner === p.id,
+    one: !p.moveId && p.dice.length === 1 && p.dice[0] === 1 && p.roll === 1,
+  };
 }
 export function insure(g, p) {
   if (p.visit !== "insurance") return false;
@@ -144,14 +158,7 @@ export function borrow(g, p) {
   return true;
 }
 export function closeDay(g) {
-  // Low frequency city accident. The target is drawn by the game.
-  if (g.round % 5 === 0 && random(2))
-    hurt(
-      g,
-      g.players[random(g.players.length)],
-      random(2) ? "fall" : "crash",
-      g.round,
-    );
+  cityEncounter(g);
   for (const p of g.players) {
     if (p.loan?.due === g.round) {
       post(g, p, -p.loan.amount, 0, "自动偿还贷款", "贷款");
