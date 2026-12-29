@@ -66,7 +66,7 @@ export const businesses = [
   [
     "研究所",
     [500, 750, 1050, 1450, 1950],
-    "研发失败率 40%，成功获得稀有或珍稀道具。",
+    "研发失败率 40%，成功获得稀有或珍贵道具。",
   ],
   [
     "游乐园",
@@ -85,9 +85,9 @@ export function service(k, lv) {
     labRare = 56 - lv;
   const info = [
     "住宿 1 天",
-    "常见 " + common + "% · 稀有 " + rare + "% · 珍稀 " + (lv + 1) + "%",
+    "普通 " + common + "% · 稀有 " + rare + "% · 珍贵 " + (lv + 1) + "%",
     wait + " 天后交付",
-    "稀有 " + labRare + "% · 珍稀 " + (lv + 4) + "%",
+    "稀有 " + labRare + "% · 珍贵 " + (lv + 4) + "%",
     "奖金 0～" + unit * 6,
     "普通骰 +" + bonus + " 步",
   ][k];
@@ -512,9 +512,11 @@ export function improve(g, t) {
   if (g.policy?.id === "material_shortage") t.buildPct = 115;
   t.built = g.round;
 }
-export function damage(g, t) {
-  if (take(g.players[t.owner], "property_insurance"))
-    return t.name + " · 地产保险抵消损失";
+export function damage(g, t, outcome = {}) {
+  if (take(g.players[t.owner], "property_insurance")) {
+    outcome.protectedLot = true;
+    return t.name + " · 地产保单抵消损失";
+  }
   t.lv--;
   if (!t.lv && g.policy?.id === "material_shortage") t.buildPct = 100;
   return t.name + " 降至 " + t.lv + " 级";
@@ -670,7 +672,7 @@ function visit(g, p, t) {
     if (k === 3 && !tier) result = "研发失败，未获得道具";
     else {
       const card = drawCard(p, tier);
-      result = ["常见", "稀有", "珍稀"][tier] + " · " + card.name + " +1";
+      result = ["普通", "稀有", "珍贵"][tier] + " · " + card.name + " +1";
     }
   } else if (k === 2) {
     (p.jobs ??= []).push(g.round + wait);
@@ -744,11 +746,11 @@ export function resolveRent(g, p, use) {
     after,
     bankAfter,
     bankBefore: bankAfter - amount,
-    card: free ? "免租卡" : reduced ? "减租券" : "",
+    card: free ? "免租券" : reduced ? "减租券" : "",
     large: amount >= 1500 || (p.cash >= 0 && after < 0),
     atBank: t.office === "bank",
   };
-  if (free) record(g, p, "免租卡 · 免付 " + due.amount);
+  if (free) record(g, p, "免租券 · 免付 " + due.amount);
   else {
     if (amount) payOwner(g, p, t, amount, "过路费", due.parts);
     record(

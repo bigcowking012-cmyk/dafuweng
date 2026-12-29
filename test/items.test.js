@@ -436,3 +436,8 @@ test("shuffle swaps direction without landing and black card cancels red", (t) =
   assert(use(g, q, "black_stock", 0));
   assert.equal(g.stocks[0].pending, 0);
 });
+
+test("physical items, coupons and policies have the agreed labels and traditional cards keep theirs",()=>{
+ const names={4:"导航罗盘",8:"拾取磁铁",9:"人身保单",13:"购地补贴券",14:"免租券",15:"护身盾",16:"路障",17:"地雷",24:"地产保单",25:"涨价卡",27:"拆除卡",29:"红卡",30:"黑卡",32:"降价卡"};
+ for(const [no,name] of Object.entries(names))assert.equal(deck.find(c=>c.no===Number(no)).name,name);
+});

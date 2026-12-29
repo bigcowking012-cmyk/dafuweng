@@ -38,7 +38,7 @@ export function hurt(g, p, type, id, source = "road") {
   const value = source === "city" ? (type === "fall" ? 1000 : 2000) : normal;
   const blocked = take(p, "shield");
   const covered = p.cover >= g.round;
-  let result = "护身卡挡下" + name + " · 净损失 0";
+  let result = "护身盾挡下" + name + " · 净损失 0";
   if (source === "fate") p.hurtDay = g.round;
   if (!blocked) {
     p.accident = { id, covered, value, source };
@@ -60,7 +60,7 @@ export function hurt(g, p, type, id, source = "road") {
     if (source === "road") p.wreck = { day: g.round, result };
   }
   if (source === "road") record(g, p, result);
-  return { blocked, result };
+  return { blocked, covered: covered && !blocked, result };
 }
 export function insureFree(g, p) {
   p.cover = Math.max(p.cover, g.round - 1) + 10;
@@ -204,6 +204,11 @@ function effects(g, p, key, info, now) {
         t.owner === -1 && !t.lv && !t.ask && clearLot(g, t) && affordable(t),
     ),
   };
+  const injury = (type) => {
+    const { blocked, covered, result } = hurt(g, p, type, key, "fate");
+    Object.assign(info, { blocked, covered });
+    return result;
+  };
   const transfer =
     (cash, bank = 0) =>
     () => {
@@ -251,18 +256,18 @@ function effects(g, p, key, info, now) {
     cash_tax: tax && transfer(-tax),
     property_damage: selected(
       homes.filter((t) => t.lv),
-      (t) => damage(g, t),
+      (t) => damage(g, t, info),
     ),
     equipment_damage: selected(
       shops.filter((t) => t.lv >= 2),
-      (t) => damage(g, t),
+      (t) => damage(g, t, info),
     ),
     lost_card: selected(heldCards, (i) => {
       take(p, deck[i].id);
       return deck[i].name + " −1";
     }),
-    fall: () => hurt(g, p, "fall", key, "fate").result,
-    crash: () => hurt(g, p, "crash", key, "fate").result,
+    fall: () => injury("fall"),
+    crash: () => injury("crash"),
     traffic_delay:
       !p.slow &&
       (() => {
@@ -298,7 +303,7 @@ function effects(g, p, key, info, now) {
         b = drawCard(q, 0);
       info.partnerResult = "邻里联欢 · " + b.name + " +1";
       q.notes.push(info.partnerResult);
-      info.public = p.name + " 和 " + q.name + " 各得一张普通道具";
+      info.public = p.name + " 和 " + q.name + " 各得一件普通道具";
       return "与" + q.name + "同桌 · " + a.name + " +1";
     }),
     port_trespass: () => admit(g, p, "police", 1),
@@ -388,7 +393,7 @@ function effects(g, p, key, info, now) {
           (day + 1) +
           "～" +
           g.relay.end +
-          "天，两人停在不同城区住宅，全员得卡"
+          "天，两人停在不同城区住宅，全员获得道具"
         );
       }),
   };
@@ -437,6 +442,7 @@ export function fate(g, p, now = Date.now()) {
     }
     const f = (p.fate = {
       key,
+      vehicle: bike ? "ebike" : "car",
       id: lost ? "vehicle_loss" : "vehicle_gift",
       name: title,
       title,
@@ -467,7 +473,15 @@ export function fate(g, p, now = Date.now()) {
     result += " · 抵商业服务费，商城购物除外";
   if (event.id === "rare_card")
     result += " · " + deck[p.cardFX.at(-1).index].description;
-  const f = (p.fate = { ...event, key, day: g.round, result });
+  const f = (p.fate = {
+    ...event,
+    key,
+    day: g.round,
+    result,
+    blocked: info.blocked,
+    covered: info.covered,
+    protectedLot: info.protectedLot,
+  });
   const story = tell(g, p, f, info);
   f.name = story.title;
   f.body = story.body;
@@ -500,7 +514,7 @@ export function progress(g, p, t) {
   if (r.visits.some((v) => v.id !== p.id && v.d !== t.d)) {
     for (const q of g.players)
       q.notes.push("灯塔亮了 · " + drawCard(q, 0).name + " +1");
-    g.live.unshift("点亮灯塔 · 接力成功，全员各获一张普通道具");
+    g.live.unshift("点亮灯塔 · 接力成功，全员各获一件普通道具");
     delete g.relay;
   }
 }
@@ -532,7 +546,9 @@ export function cityEncounter(g) {
   if (!id) return;
   const n = news[id],
     key = "city/" + g.round + "/" + p.id;
-  let lot = "",
+  let blocked = false,
+    covered = false,
+    lot = "",
     result = "";
   function money(c, b) {
     post(g, p, c, b, n.title, c === -b ? "转账" : "其他");
@@ -562,7 +578,7 @@ export function cityEncounter(g) {
       break;
     case "fall":
     case "crash":
-      result = hurt(g, p, id, key, "city").result;
+      ({ result, blocked, covered } = hurt(g, p, id, key, "city"));
       break;
     case "lost_wallet":
       result = money(-1500, 0);
@@ -588,8 +604,11 @@ export function cityEncounter(g) {
     id,
     tone,
     title: n.title,
-    body: result.includes("护身卡")
-      ? p.name + " 及时用护身卡避开了险情。"
+    story: n.id,
+    blocked,
+    covered,
+    body: blocked
+      ? p.name + " 及时用护身盾避开了险情。"
       : n.body.replaceAll("{楼名}", lot).replaceAll("{玩家}", () => p.name),
     day: g.round,
     role: p.role,

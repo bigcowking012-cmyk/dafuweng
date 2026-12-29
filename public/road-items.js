@@ -41,17 +41,31 @@ function image(id) {
   }
   return images.get(id);
 }
-export function dropHint(g, i) {
+export function trapPlace(marker, gift, arrow) {
+  return {
+    x: 34,
+    y: arrow ? -33 : -27,
+    size: marker || gift || arrow ? 40 : 48,
+  };
+}
+export function dropHint(g, i, trap = false) {
+  if (trap)
+    return (
+      "<header><b>已布设 · 经过触发</b></header>" +
+      (g.traps[i] === "mine"
+        ? "地雷 · 命中时扣 800 现金并停步，载具损坏。护身盾可抵挡，有保险可理赔。"
+        : "路障 · 立即停步，正常落脚。")
+    );
   const item = deck[cards[g.drops?.[i]?.card]];
   return item
-    ? "<header><b>" +
+    ? "<header><b>可拾取 · " +
         item.name +
         "</b><span>" +
         rarityNames[item.tier] +
         "</span></header>" +
         item.description +
         (g.drops[i].until ? " · 空投保留至第 " + g.drops[i].until + " 天" : "")
-    : "<header><b>神秘礼包</b></header>停在此格，随机获得一件道具。";
+    : "<header><b>可拾取 · 神秘礼包</b></header>停在此格，随机获得一件道具。";
 }
 export function dropPlace(g, i, marker, arrow) {
   const offset = marker || arrow || g.traps[i];
@@ -108,35 +122,12 @@ export function paintDrop(c, g, i, place, ts, overview, born) {
     c.rotate(
       0.13 * Math.sin(phase * 7) * Math.max(0, Math.cos(phase / 2)) ** 6,
     );
-  if (tier) {
-    c.fillStyle = tier === 1 ? "#d699ff" : "#ffce38";
-    c.beginPath();
-    c.arc(0, 0, size * 0.51, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = "#fff4ce";
-    c.lineWidth = 2;
-    c.stroke();
-  }
   c.drawImage(pic, -size / 2, -size / 2, size, size);
   if (tier && active) {
-    c.save();
-    c.beginPath();
-    c.arc(0, 0, size * 0.49, 0, Math.PI * 2);
-    c.clip();
-    c.strokeStyle = "#ffffff7a";
-    c.lineWidth = 6;
-    const a = ((phase % 9) - 1) * size * 0.8;
-    c.beginPath();
-    c.moveTo(a, -size * 0.6);
-    c.lineTo(a - size * 0.4, size * 0.6);
-    c.stroke();
-    c.restore();
-    if (tier === 2) {
-      c.translate(19, -20);
-      c.scale(
-        0.38 + 0.16 * Math.sin(phase * 2),
-        0.46 + 0.2 * Math.sin(phase * 2),
-      );
+    const glint = Math.max(0, Math.sin(phase * 1.5)) ** 6;
+    if (glint > 0.05) {
+      c.translate(size * 0.34, -size * 0.34);
+      c.scale(glint * 0.42, glint * 0.55);
       c.fillStyle = "#fffcd9";
       c.fill(stencil.get("fate"));
     }

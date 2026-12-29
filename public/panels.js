@@ -114,7 +114,7 @@ export function itemDetails(g, p, i, btn) {
           bell: "请在道具商城有余货时使用",
           checkout: "仅限酒店休息日",
           crane: "需要一栋可搬住宅和一块可用自有住宅空地",
-          barter: "需要同款两张可用道具",
+          barter: "需要同款两件可用道具",
           airdrop: "已有空投或空位不足",
           home: "需要一栋不在脚下的自有住宅",
         }[c.id] || why;
@@ -217,7 +217,7 @@ export function selectCard(g, p, i, btn, site, cash) {
     content = choices
       .map((k) =>
         use(
-          "交出 1 张" +
+          "交出 1 件" +
             deck[k].name +
             " · 换" +
             rarityNames[deck[k].tier] +

@@ -2,7 +2,12 @@ import { landmark } from "./landmarks.js";
 import { deck, cards } from "./deck.js";
 import { tiles } from "./city.js";
 import { protect, release, continueHint } from "./notices.js";
-import { fateArt, drawReaction } from "./event-art.js";
+import {
+  fateArt,
+  drawReaction,
+  illustration,
+  storyBackdrop,
+} from "./event-art.js";
 import { valueOfLot } from "./auction.js";
 
 const box = document.querySelector("#bulletin");
@@ -224,7 +229,7 @@ export function announce(g, p, esc) {
     push({
       key: c.key,
       html,
-      tone: c.tone,
+      tone: c.blocked || c.protectedLot || (c.covered && c.player) ? 2 : c.tone,
       role: c.role ?? p.role,
       duration: c.player ? 5000 : 6000,
     });
@@ -325,7 +330,7 @@ export function eventBar(g, p, esc) {
       g.relay.visits.length ? "灯塔接力 · 等待搭档" : "灯塔接力",
       g.relay.start,
       g.relay.end,
-      "两名玩家分别停在不同城区住宅，全员各得一张普通道具。",
+      "两名玩家分别停在不同城区住宅，全员各得一件普通道具。",
     );
   if (p.postcard >= g.round)
     chip(
@@ -370,6 +375,7 @@ export function eventBar(g, p, esc) {
     );
   });
   swap.innerHTML =
+    storyBackdrop(illustration({ id: "property_swap" }).scene) +
     "<b>" +
     esc(g.players[s.ids[0]].name) +
     " 抽中命运 · 地产互换</b><p>双方同意才换地，不补差价，超时取消。</p> <small data-time='" +

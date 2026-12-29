@@ -2222,7 +2222,7 @@ html:not(.calm) #dialog[data-page="result"] .rank {
 .flyingCard {
   font-size: 18px;
   padding: 9px 14px 9px 8px;
-  --gem: #42bca8;
+  --gem: #438f8f;
   background: #16405b;
   border-color: var(--gem);
   box-shadow:
@@ -2241,9 +2241,11 @@ html:not(.calm) #dialog[data-page="result"] .rank {
   font-size: 23px;
 }
 .reward1 {
-  --gem: #9663e5;
+  --gem: #496cd0;
 }
-.reward2,
+.reward2 {
+  --gem: #ab59be;
+}
 .milestone {
   --gem: #ffc841;
   background: #773d21;
@@ -4513,6 +4515,33 @@ html.guides .bidFloat {
 }
 .tone1 .fateArt {
   background: linear-gradient(#7d7eb7, #ffc795 80%);
+}
+.storyScene {
+  background-image: url("stories.webp");
+  background-size: 400% 1000%;
+  background-repeat: no-repeat;
+  aspect-ratio: 500/196;
+}
+#proposal .storyScene {
+  border-radius: 7px;
+  margin-bottom: 9px;
+  width: 100%;
+}
+.fateArt:has(.storyScene) {
+  height: auto;
+}
+.fateArt .storyScene ~ canvas {
+  left: 2%;
+  height: 88%;
+  top: 10%;
+  filter: drop-shadow(0 2px 1px #11274073) drop-shadow(0 0 2px #fff8c8);
+}
+.fateArt .storyScene ~ i {
+  left: 25%;
+  top: 53%;
+  height: 40%;
+  border-width: 2px;
+  box-shadow: 0 3px 0 #31405b77;
 }
 .fateArt canvas {
   height: 101%;

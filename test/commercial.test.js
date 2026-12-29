@@ -98,7 +98,7 @@ test("shop and lab: one reward, exact tier boundaries, owner pays even on failur
           assert.match(
             p.effect,
             new RegExp(
-              expected === -1 ? "研发失败" : ["常见", "稀有", "珍稀"][expected],
+              expected === -1 ? "研发失败" : ["普通", "稀有", "珍贵"][expected],
             ),
           );
         }

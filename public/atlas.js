@@ -11,7 +11,7 @@ export const cuts = [
   [865, 847, 372, 404],
 ];
 // One row per district, in level order. Coordinates in the original texture.
-const neighborhoods = [
+export const neighborhoods = [
   [
     [38, 211, 217, 143],
     [308, 138, 231, 216],

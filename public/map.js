@@ -1,6 +1,12 @@
 import { createScenery } from "./scenery.js";
 import { venue } from "./street-art.js";
-import { dropPlace, paintDrop, paintMark, dropHint } from "./road-items.js";
+import {
+  trapPlace,
+  dropPlace,
+  paintDrop,
+  paintMark,
+  dropHint,
+} from "./road-items.js";
 import { interior } from "./interiors.js";
 import { resting } from "./stays.js";
 import { landmark } from "./landmarks.js";
@@ -1142,11 +1148,15 @@ function draw(ambient = false) {
   const me = g.players[id],
     highlight = g.sale
       ? null
-      : hover >= 2000
-        ? { parcel: hover - 2000, drop: true }
-        : hover >= 1000
-          ? asFacility(g.board[hover - 1000])
-          : g.board[hover];
+      : hover >= 3000
+        ? g.traps[hover - 3000]
+          ? { parcel: hover - 3000, drop: true, trap: true }
+          : null
+        : hover >= 2000
+          ? { parcel: hover - 2000, drop: true }
+          : hover >= 1000
+            ? asFacility(g.board[hover - 1000])
+            : g.board[hover];
   const park = me.postcard >= g.round ? closestPark(me) : null;
   const choices = availableExits();
   const preview = choices.includes(pointedExit) ? pointedExit : me.direction;
@@ -1324,12 +1334,7 @@ function draw(ambient = false) {
       const arrowHere = choices.includes(i),
         giftHere = g.boxes.includes(i),
         trap = g.traps[i];
-      const marker =
-        !!t.civic ||
-        (!t.office &&
-          ["park", "school", "charge", "plaza", "fate", "start"].includes(
-            t.base,
-          ));
+      const marker = hasRoadMark(t);
       if (marker && !overview && !arrowHere) paintMark(c, t.civic || t.base);
       if (t.price) {
         // Short matching tabs tie both road cells to their one roadside plot.
@@ -1378,14 +1383,8 @@ function draw(ambient = false) {
         c.restore();
       }
       if (trap) {
-        const size = marker || giftHere || arrowHere ? 40 : 48;
-        c.drawImage(
-          art(trap),
-          34 - size / 2,
-          (arrowHere ? -33 : -27) - size / 2,
-          size,
-          size,
-        );
+        const { x, y, size } = trapPlace(marker, giftHere, arrowHere);
+        c.drawImage(art(trap), x - size / 2, y - size / 2, size, size);
       }
       c.restore();
       if (i === park) {
@@ -1418,15 +1417,7 @@ function draw(ambient = false) {
       c,
       waitingDrops.find((e) => e.pos === i) || g,
       i,
-      dropPlace(
-        g,
-        i,
-        t.civic ||
-          ["park", "school", "charge", "plaza", "fate", "start"].includes(
-            t.base,
-          ),
-        choices.includes(i),
-      ),
+      dropPlace(g, i, hasRoadMark(t), choices.includes(i)),
       ts,
       overview,
       births.get(i),
@@ -1999,28 +1990,34 @@ function arrowHit(e) {
     ) ?? null
   );
 }
+function hasRoadMark(t) {
+  return (
+    !!t.civic ||
+    (!t.office &&
+      ["park", "school", "charge", "plaza", "fate", "start"].includes(t.base))
+  );
+}
 function hit(e, road = true) {
   const b = map.getBoundingClientRect(),
     x = (e.clientX - b.left - b.width / 2) / unit + center.x,
     y = (e.clientY - b.top - b.height / 2) / unit + center.y;
-  if (!road && !overview)
-    for (const i of g.boxes) {
+  if (!road && !overview) {
+    const exits = availableExits();
+    const touches = (i, trap) => {
       const t = tiles[i],
-        a = dropPlace(
-          g,
-          i,
-          t.civic ||
-            ["park", "school", "charge", "plaza", "fate", "start"].includes(
-              t.base,
-            ),
-          availableExits().includes(i),
-        );
-      if (
-        Math.hypot((x - t.x) * 100 - a.x, (y - t.y) * 100 - a.y) <
-        a.size * 0.48
-      )
-        return i + 2000;
-    }
+        arrow = exits.includes(i);
+      const marker = hasRoadMark(t);
+      const a = trap
+        ? trapPlace(marker, g.boxes.includes(i), arrow)
+        : dropPlace(g, i, marker, arrow);
+      return (
+        Math.hypot((x - t.x) * 100 - a.x, (y - t.y) * 100 - a.y) < a.size * 0.48
+      );
+    };
+    for (const i of Object.keys(g.traps).map(Number))
+      if (touches(i, true)) return 3000 + i;
+    for (const i of g.boxes) if (touches(i, false)) return 2000 + i;
+  }
   const lot = tiles.findIndex(
     (t) =>
       t.plot &&
@@ -2107,7 +2104,7 @@ function showPreview(t, p, X, Y, w, h) {
     return;
   }
   const content = t.drop
-    ? dropHint(g, t.parcel)
+    ? dropHint(g, t.parcel, t.trap)
     : quickCard(g, t, p) + "<footer>左键查看完整详情　›</footer>";
   if (content !== markup) {
     markup = content;

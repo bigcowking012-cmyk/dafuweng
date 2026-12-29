@@ -112,17 +112,131 @@ const drawings = {
   leak: '<path fill="#fff4dc" d="M9 21h29v20H9Z"/><path fill="#ff7c52" d="M3 21L23 4l20 17-4 5-16-13L7 26Z"/><path fill="#3ccafb" d="M33 21q-19 22 0 23 19-1 0-23Z"/>',
   lost: '<path fill="#fff3ae" d="M6 8l27-3 5 35-28 3Z"/><path fill="none" d="M17 17c-1-11 19-7 12 2q-6 4-5 7m0 5v1"/><path d="M1 22h8M4 29h10"/>',
 };
+// Indices refer to the 4 x 10 atlas produced by scripts/art-pack.mjs.
+// A shared scene never determines a payout, injury or character.
+const scenesByStory = {
+  city_expropriation: 29,
+  citywide_expropriation: 29,
+  forced_auction: 29,
+  found_cash: 14,
+  bonus: 10,
+  tax_refund: 36,
+  inheritance: 12,
+  jackpot: 8,
+  deposit_bonus: 36,
+  investment_subsidy: 37,
+  renovation: 38,
+  rare_card: 39,
+  insurance_gift: 2,
+  travel_bonus: 3,
+  fine: 31,
+  repair: 15,
+  dinner: 19,
+  cash_tax: 8,
+  bank_fee: 9,
+  property_damage: 7,
+  lost_card: 39,
+  fall: 30,
+  crash: 30,
+  traffic_delay: 3,
+  save_cash: 36,
+  ordinary_day: 22,
+  found_item: 39,
+  shopping_discount: 39,
+  lost_wallet: 6,
+  pocket_money: 9,
+  construction_gift: 38,
+  street_cleanup: 23,
+  neighbor_gift: 22,
+  port_trespass: 31,
+  loan_relief: 36,
+  hardship_aid: 8,
+  business_renovation: 38,
+  investment_loss: 37,
+  item_exchange: 39,
+  neighborhood_build: 38,
+  street_promotion: 39,
+  business_inspection: 39,
+  forged_permit: 31,
+  stock_award: 37,
+  equipment_damage: 15,
+  smuggling_arrest: 31,
+  vacant_land_auction: 29,
+  property_swap: 28,
+  bay_postcard: 27,
+  ferry_notice: 14,
+  lighthouse_relay: 27,
+  vehicle_loss_ebike: 32,
+  vehicle_loss_car: 33,
+  vehicle_gift_ebike: 34,
+  vehicle_gift_car: 35,
+};
+for (const [group, ids] of Object.entries({
+  N: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  S: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26],
+  A: [13, 7, 9, 37, 22, 27, 36, 12, 36, 37, 37, 29],
+  B: [10, 10, 14, 23, 13, 6, 30, 31, 31, 31, 27, 14],
+  C: [14, 19, 38, 7, 21, 22, 0, 19, 9, 38, 19, 38],
+  D: [1, 30, 18, 23, 18, 39, 16, 39, 15, 29, 38, 38],
+  E: [19, 28, 27, 19, 39, 28, 16, 3, 3, 17, 39, 18],
+}))
+  ids.forEach((scene, i) => {
+    scenesByStory[group + String(i + 1).padStart(2, "0")] = scene;
+  });
+const followups = {
+  S01: ["navigation", "gift"],
+  S02: ["meal", "bill"],
+  S03: ["mail", "lost"],
+  S04: ["gift", "mail"],
+  S05: ["lost", "navigation"],
+  S06: ["tools", "worker"],
+  S07: ["stay", "mail"],
+  S08: ["mirror", "parity_dice"],
+  S09: ["acceleration", "bill"],
+  S10: ["meal", "net"],
+  S11: ["lost", "mail"],
+  S12: ["coins", "mail"],
+  S13: ["stay", "home"],
+  S14: ["navigation", "shield"],
+  S15: ["lost", "home"],
+  S16: ["double_dice", "gift"],
+  S17: ["mail", "lost"],
+};
+export function illustration(event) {
+  const vehicle = event.id === "vehicle_loss" || event.id === "vehicle_gift";
+  const key = vehicle
+    ? event.id + "_" + event.vehicle
+    : (event.story ?? event.id);
+  const scene = event.blocked
+    ? event.id === "fall"
+      ? 4
+      : 5
+    : event.protectedLot
+      ? 28
+      : scenesByStory[key];
+  const item = event.blocked
+    ? "shield"
+    : event.protectedLot
+      ? "property_insurance"
+      : event.covered
+        ? "insurance"
+        : vehicle
+          ? event.id === "vehicle_loss"
+            ? event.vehicle
+            : "gift"
+          : (followups[key]?.[event.part - 2] ?? emblem[event.id]);
+  return { scene, item };
+}
+export function storyBackdrop(scene) {
+  if (!Number.isInteger(scene)) return "";
+  return `<div class="storyScene" data-scene="${scene}" aria-hidden="true" style="background-position:${((scene % 4) * 100) / 3}% ${(Math.floor(scene / 4) * 100) / 9}%"></div>`;
+}
 export function fateArt(event) {
-  const item =
-    event.id === "vehicle_loss"
-      ? "car"
-      : event.id === "vehicle_gift"
-        ? "gift"
-        : emblem[event.id];
+  const { scene, item } = illustration(event);
   const symbol = drawings[item]
     ? `<svg viewBox="0 0 48 48" stroke="#203451" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">${drawings[item]}</svg>`
     : pictogram(item);
-  return `<div aria-hidden="true" class="fateArt">${bay(event.tone === 1)}<canvas width="256" height="288"></canvas><i>${symbol}</i></div>`;
+  return `<div aria-hidden="true" class="fateArt">${storyBackdrop(scene) || bay(event.tone === 1)}<canvas width="256" height="288"></canvas><i>${symbol}</i></div>`;
 }
 export function drawReaction(canvas, role, tone) {
   canvas

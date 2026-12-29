@@ -194,7 +194,7 @@ function profile(g, t, p) {
       note = "已计入减租券";
     }
     if (!t.big && p.cards[cards.free_pass])
-      note += (note ? " · " : "") + "可选免租卡";
+      note += (note ? " · " : "") + "可选免租券";
   }
   return {
     basis,
@@ -322,14 +322,14 @@ function commerce(t) {
     t.kind === 3
       ? [
           ["稀有道具", s.labRare],
-          ["珍稀道具", 60 - s.labRare],
+          ["珍贵道具", 60 - s.labRare],
           ["研发失败", 40],
         ]
       : t.kind === 1
         ? [
-            ["常见道具", s.common],
+            ["普通道具", s.common],
             ["稀有道具", s.rare],
-            ["珍稀道具", 100 - s.common - s.rare],
+            ["珍贵道具", 100 - s.common - s.rare],
           ]
         : [];
   return (

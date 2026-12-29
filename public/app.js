@@ -1474,13 +1474,13 @@ function refresh() {
   }
   if (popup === "rent" && p.rentDue)
     panel(
-      "是否使用免租卡？",
+      "是否使用免租券？",
       `<p>${g.board[parcel(p.pos)].name} · 房东 ${esc(g.players[g.board[parcel(p.pos)].owner].name)}<br>本地 ${money(p.rentDue.parts[0][1])} ＋ 同街半租 ${money(p.rentDue.amount - p.rentDue.parts[0][1])}</p><p>整街租金 ` +
         money(p.rentDue.amount) +
         " · 剩余 <b data-time='" +
         p.rentDue.end +
-        "'></b></p><p>超时按普通方式支付，优先保留免租卡。</p>" +
-        btn("使用免租卡 · 实付 ¥ 0", "payRent:1", "gold full") +
+        "'></b></p><p>超时按普通方式支付，优先保留免租券。</p>" +
+        btn("使用免租券 · 实付 ¥ 0", "payRent:1", "gold full") +
         btn(
           p.cards[cards.half_rent]
             ? "使用减租券 · 支付 " + money(discount(p.rentDue.amount))
@@ -1538,7 +1538,7 @@ function refresh() {
             btn(
               build
                 ? "建设券 · 支付 " + money(discount(amount))
-                : "使用补贴卡 · 先付 " + money(amount),
+                : "使用购地补贴券 · 先付 " + money(amount),
               "confirmPay:1",
               "gold full",
               p.cash < (build ? discount(amount) : amount),

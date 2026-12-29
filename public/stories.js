@@ -74,9 +74,9 @@ export function tell(g, p, event, info) {
       q.readStories = read.filter((x) => !all.some((y) => y.id === x));
     if (!q.readStories.includes(s.id)) q.readStories.push(s.id);
     const title = fill(s.title, fields),
-      body = event.result?.includes("挡下")
-        ? "护身卡及时生效，这一趟有惊无险。"
-        : event.result?.includes("抵消损失")
+      body = event.blocked
+        ? "护身盾及时生效，这一趟有惊无险。"
+        : event.protectedLot
           ? "理赔员赶在维修账单之前到了，保险已经处理好一切。"
           : fill(s.body, { ...fields, 街坊: friend?.name });
     const card = {
@@ -88,6 +88,9 @@ export function tell(g, p, event, info) {
       id: key,
       tier: event.tier,
       tone: event.tone,
+      blocked: event.blocked,
+      covered: event.covered,
+      protectedLot: event.protectedLot,
       story: s.id,
       part: s.next ? 1 : 0,
       result: q === p ? event.result : info.partnerResult,

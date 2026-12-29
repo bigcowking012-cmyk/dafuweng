@@ -1,6 +1,6 @@
 # 海湾大亨 · dafuweng
 
-电脑浏览器里的好友地产桌游，当前 **0.21.0 试玩版**。私人学习和朋友开黑，不商用。新增晴港夜校、谢得子、落脚后预用、分场景收租回执和可选跨日音。现行设计已整编，旧稿放入历史归档。
+电脑浏览器里的好友地产桌游，当前 **0.22.0 试玩版**。私人学习和朋友开黑，不商用。本版更新道具名称与图标，补齐事件场景。[查看素材目录与跨项目导出方法](docs/assets.md)。
 
 ## 启动
 Node.js 22 或更新，在仓库根目录：
@@ -8,7 +8,7 @@ Node.js 22 或更新，在仓库根目录：
 npm ci
 npm start
 ```
-浏览器访问 http://localhost:3000 。PORT 可配置。单人包解压直接打开 `solo-0.21.0.html`；从源代码可用 `ESBUILD=/path/to/esbuild node scripts/solo.mjs solo-0.21.0.html` 生成。联机2～6人使用同一可访问服务，局域网先用主机LAN地址打开再分享邀请链接；localhost或个人云预览地址不能用于异地好友。房主开局，默认300天可续50天或不限时。当前未自动部署。
+浏览器访问 http://localhost:3000 。PORT 可配置。单人包解压直接打开 `solo-0.22.0.html`；从源代码可用 `ESBUILD=/path/to/esbuild node scripts/solo.mjs solo-0.22.0.html` 生成。联机2～6人使用同一可访问服务，局域网先用主机LAN地址打开再分享邀请链接；localhost或个人云预览地址不能用于异地好友。房主开局，默认300天可续50天或不限时。当前未自动部署。
 
 ## 试玩
 - 默认单人本人＋3位机器人。默认四人每人现金24,000、存款21,000，随人数调整、遥控骰1枚，掷骰后自动移动，停岔路下次可选向，途经随机。
@@ -22,7 +22,7 @@ npm start
 ## 设计与开发入口
 - **[现行设计总览与专题索引](docs/design.md)**：当前有效规则与源代码映射。
 - **[下一版待办](docs/backlog.md)**：后续评审与素材候选。
-- [协作约定](AGENTS.md) · [当前版本试玩/验证](docs/release-0.21.md) · [所有历史稿和版本记录](docs/archive/README.md)。
+- [协作约定](AGENTS.md) · [当前版本试玩/验证](docs/release-0.22.md) · [所有历史稿和版本记录](docs/archive/README.md)。
 - [滨海美术样板](docs/seaside-sample.md) 与原 [历史版本0.14 Release](https://github.com/bigcowking012-cmyk/dafuweng/releases/tag/v0.14.0) 仅供对照。
 
 作者采用原生 ES 模块、Canvas、Node.js 和 ws，单人复用联机规则。当前版本124项定向测试与同机2条连接验证不代表异机公网或真人全局验证；没有部署或发布新的游戏版本。

@@ -105,7 +105,11 @@ test("shield stops a city injury or fate before insurance, repeated IDs do nothi
   p.cover = 4;
   give(p, cards.shield, 2);
   setRolls(t)(0, 0, 0.5, 0);
-  assert.match(cityEncounter(g).result, /护身/);
+  const headline = cityEncounter(g);
+  assert.match(headline.result, /护身盾/);
+  assert.match(headline.body, /避开了险情/);
+  assert.equal(headline.blocked, true);
+  assert.equal(headline.covered, false);
   assert(hurt(g, p, "crash", "one", "fate").blocked);
   assert(!hurt(g, p, "crash", "one", "fate"));
   assert(!p.stay);

@@ -209,7 +209,7 @@ function commitSale(g, i, a) {
       record(g, q, "购地补贴 · 现金 +" + back);
     } else {
       give(q, cards.buy_coupon);
-      record(g, q, "落标退回购地补贴卡");
+      record(g, q, "落标退回购地补贴券");
     }
   }
   if (!t.lv) t.kind = -1;
@@ -499,7 +499,7 @@ export function act(g, p, a, now = Date.now()) {
     if (coupon) {
       take(p, cardId);
       p.active = true;
-      record(g, p, "预留购地补贴卡");
+      record(g, p, "预留购地补贴券");
       auction.subsidies.push(p.id);
     }
     auction.members.push(p.id);

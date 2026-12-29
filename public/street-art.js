@@ -146,27 +146,21 @@ function roadblock({ path, box, dot }) {
   path("M9 59H87", null, "#98433a61", 6);
   for (const x of [15, 81]) dot(x, 46, 3, ink, null);
 }
-function mine({ path, dot, box }) {
-  path("M53 35Q49 10 74 17", null, ink, 9);
-  path("M53 35Q49 10 74 17", null, gold, 4);
-  path(
-    "M76 4L79 12L89 9L85 18L92 24L82 25L80 34L73 27L65 31L67 22L60 16L70 14Z",
-    gold,
-    ink,
-    3,
-  );
-  dot(76, 19, 5, ivory, null);
-  box(33, 23, 27, 19, 5, "#eb6850");
-  dot(44, 59, 31, "#233352");
-  path(
-    "M17 55Q22 30 46 31Q60 31 68 46Q40 39 31 74Q17 69 17 55Z",
-    "#546e96",
-    null,
-  );
-  path("M23 50Q26 43 34 40", null, "#bfdbf5", 5);
-  path("M46 45L61 71H31Z", gold, ink, 3);
-  path("M46 54V60", null, ink, 4);
-  dot(46, 66, 2, ink, null);
+function mine({ path, dot }) {
+  path("M5 49Q48 26 91 49V70C84 90 12 90 5 70Z", ink);
+  path("M5 49L14 34C22 19 74 19 82 34L91 49C88 71 8 71 5 49Z", "#697fa1");
+  path("M15 37C15 11 81 11 81 37V43C79 62 17 62 15 43Z", "#b71742");
+  path("M15 36C15 12 81 12 81 36C81 55 15 55 15 36Z", red);
+  path("M26 32Q33 26 46 26", null, ivory, 5);
+  for (const [x, y] of [
+    [11, 61],
+    [27, 67],
+    [44, 69],
+    [61, 67],
+    [77, 61],
+  ])
+    path("M" + x + " " + y + "l8 1-5 10-8-1Z", gold, null);
+  path("M9 14L17 21M48 5V12M87 14L79 21", null, red, 5);
 }
 function sloop({ path, dot, box }, cloth, shade) {
   path("M12 88H82", null, "#a4ebf6", 3);

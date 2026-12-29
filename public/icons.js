@@ -125,6 +125,19 @@ const graph = (down) =>
     1.9,
   ) +
   shine("M9 8h7");
+const policy = (color, mark) =>
+  at(
+    24,
+    24,
+    9,
+    box(-16, -20, 32, 40, 4, color) +
+      box(-16, -20, 32, 35, 4, white) +
+      line("M-9 8H7M-9 12H1", night, 2) +
+      mark +
+      circle(10, 12, 5, gold, ink, 1.8) +
+      circle(10, 12, 2, amber),
+  );
+const houseSign = at(-14, -10, 0, cottage, 0.47);
 const features = {
   ebike:
     [11, 37]
@@ -137,7 +150,8 @@ const features = {
     box(6, 18, 15, 5, 2, coral) +
     box(21, 8, 12, 5, 2, cyan) +
     path("M31 12H45L42 22H33Z", gold) +
-    shine("M35 15h6"),
+    shine("M35 15h6") +
+    path("M24 16L14 29H21L19 38L30 24H24Z", sun, ink, 1.8),
   car:
     box(7, 29, 8, 13, 3, ink) +
     box(33, 29, 8, 13, 3, ink) +
@@ -182,7 +196,8 @@ const features = {
     box(20, 19, 8, 26, 2, night) +
     at(24, 19, 45, box(-14, -14, 28, 28, 4, gold)) +
     line("M24 10V28M15 19H33", ink, 5) +
-    line("M4 34H14M8 40H14M34 34H44M34 40H40", cherry, 3),
+    box(5, 31, 38, 10, 3, red) +
+    line("M13 36H35", white, 3),
   checkout:
     at(
       18,
@@ -193,7 +208,7 @@ const features = {
         line("M-5 11H6", pine),
     ) +
     circle(33, 29, 10, sun, ink) +
-    line("M33 12v4M45 17l-3 4M20 16l3 4", amber, 3) +
+    path("M22 9H35V4L45 12L35 20V15H22Z", coral, ink, 2) +
     box(21, 36, 24, 6, 3, coral),
   crane:
     line("M8 41V8H42M8 13L23 4L36 10", ink, 7) +
@@ -246,7 +261,12 @@ const features = {
     box(13, 29, 22, 15, 3, violet) +
     box(11, 27, 26, 6, 2, lilac) +
     box(21, 27, 6, 17, 1, gold) +
-    at(40, 36, 12, star, 0.5),
+    line(
+      "M39 3v3M39 14v3M32 10h3M43 10h3M34 5l2 2M42 13l2 2M43 6l1-1M35 14l-1 1",
+      cherry,
+      2.2,
+    ) +
+    circle(39, 10, 3.5, sun, ink, 1.6),
   remote_dice:
     at(15, 27, -13, die(blue, white, three)) +
     at(
@@ -325,18 +345,22 @@ const features = {
       box(-17, -17, 11, 10, 2, cyan) +
       box(6, -17, 11, 10, 2, cyan) +
       shine("M-13-4v8") +
-      at(0, -11, 0, coin, 0.65),
+      box(-6, -16, 12, 11, 2, gold, ink, 1.7) +
+      box(-7, -18, 14, 5, 1, mint, ink, 1.6) +
+      line("M0-17V-6", cherry, 3) +
+      line("M-4-21L0-18L4-21", cherry, 2.7),
   ),
-  insurance:
-    crest(white, red, cherry) +
-    path("M20 13H28V19H34V27H28V33H20V27H14V19H20Z", white, ink, 1.9),
+  insurance: policy(
+    red,
+    path("M-4-16H4V-10H10V-2H4V4H-4V-2H-10V-10H-4Z", red, ink, 1.8),
+  ),
   consumption_coupon: ticket(
-    coral,
-    cherry,
-    line("M-12 6H7", ink, 3) +
-      circle(-3, -7, 2.5, gold, ink, 1.8) +
-      path("M-11 3A8 8 0 0 1 5 3Z", cream, ink, 2) +
-      shine("M-8 0l2-2"),
+    gold,
+    amber,
+    box(-11, -3, 16, 12, 1, cream, ink, 2) +
+      box(-8, 0, 6, 9, 1, blue, ink, 1.7) +
+      path("M-11-8H5L8-2Q7 4 1 0Q-3 4-7 0Q-13 4-14-2Z", red, ink, 2) +
+      facet("M-5-7H-1L0-1Q-3 2-6-1Z", white),
   ),
   worker:
     robot(cream, amber, cyan) +
@@ -344,43 +368,50 @@ const features = {
     box(19, 4, 10, 15, 3, amber) +
     box(4, 16, 40, 6, 3, sun) +
     shine("M11 14l3-4M22 8v3"),
-  buy_coupon: at(1, 0, 0, cottage, 0.93) + at(34, 33, 0, coin, 1.14),
-  free_pass: at(
-    24,
-    24,
-    13,
-    box(-16, -20, 32, 40, 5, sea) +
-      facet("M-14 14L14 2V14Q14 18 9 18H-10Q-14 18-14 14Z", pine) +
-      line("M-8-14H8", ink, 3) +
-      path("M-13 3L-8-2L-3 3L8-9L13-4L-3 13Z", white, ink, 2.2) +
-      shine("M-13-14v6"),
-  ),
+  buy_coupon: ticket(mint, sea, houseSign) + at(35, 33, 0, coin, 0.98),
+  free_pass:
+    ticket(cyan, blue, houseSign) +
+    box(26, 22, 17, 22, 7, white) +
+    box(32, 28, 5, 10, 2.5, pine, pine, 1),
   shield: crest(gold, lilac, violet) + at(24, 23, 0, star, 1.1),
   roadblock:
-    box(3, 35, 42, 9, 3, cherry) +
-    path("M8 37L19 7Q20 5 23 5H25Q28 5 29 7L40 37Z", coral) +
-    facet("M28 10L38 35H30Z", red) +
-    path("M15 18H33L36 27H12Z", white, ink, 2) +
-    shine("M20 15L22 9M15 32l-1 2"),
-  mine:
-    line("M22 18Q20 5 35 11", ink, 4) +
-    at(37, 10, 22, star, 0.83) +
+    line("M11 40L21 9M37 40L27 9", ink, 7) +
+    line("M11 40L21 9M37 40L27 9", gold, 3) +
+    box(4, 37, 15, 6, 2, ink) +
+    box(29, 37, 15, 6, 2, ink) +
     at(
-      21,
-      29,
-      14,
-      box(-6, -20, 12, 9, 2, "#869bbc") +
-        circle(0, 0, 15, "#414d77", ink) +
-        facet("M-13 3Q-1 10 12-5Q14 3 9 9Q-5 20-13 3Z", ink) +
-        shine("M-11-3Q-10-9-5-10") +
-        line("M-4-4L5 5M-4 5L5-4", red, 4),
-    ),
+      24,
+      23,
+      -12,
+      box(-16, -7, 32, 14, 2, white) +
+        facet("M-15 5L-9-5H-2L-8 5ZM-3 5L3-5H10L4 5ZM9 5L15-5V5Z", red),
+    ) +
+    box(19, 4, 10, 9, 3, coral) +
+    shine("M22 7h2"),
+  mine:
+    line("M17 17V11Q17 4 24 4Q31 4 31 11V17", ink, 6) +
+    line("M17 17V11Q17 4 24 4Q31 4 31 11V17", cyan, 2) +
+    path("M3 25Q24 9 45 25V34C44 45 4 45 3 34Z", night) +
+    path("M3 25L9 16C14 10 34 10 39 16L45 25C43 36 5 36 3 25Z", "#849db9") +
+    path("M11 18C11 9 37 9 37 18V21C36 29 12 29 11 21Z", cherry) +
+    path("M11 18C11 10 37 10 37 18C37 25 11 25 11 18Z", red, ink, 1.8) +
+    shine("M16 17l6-2") +
+    line("M11 34v3M37 34v3", gold, 3) +
+    line("M20 37H28", cyan, 2),
   sweeper:
     line("M18 17L12 8M30 17L36 8") +
     circle(12, 7, 4, red, ink) +
     circle(36, 7, 4, red, ink) +
     robot(cyan, blue, sun) +
-    path("M11 35Q23 40 37 35L42 41Q23 47 6 41Z", mint, ink, 2.2),
+    at(
+      32,
+      34,
+      18,
+      box(-3, -12, 6, 14, 2, coral, ink, 2) +
+        path("M-8 0H8L12 9H-12Z", gold, ink, 2) +
+        line("M-4 5L-5 8M2 5V8", amber, 2) +
+        box(-10, -3, 20, 6, 2, sea, ink, 2),
+    ),
   turtle:
     circle(13, 34, 6, sea, ink) +
     circle(29, 34, 6, sea, ink) +
@@ -407,14 +438,11 @@ const features = {
     path("M12 18H36Q36 35 31 44H7Q12 34 12 18Z", mint) +
     facet("M13 20H34L34 23L13 25Z", pine) +
     at(22, 31, 0, coin, 0.85),
-  property_insurance:
-    at(1, 0, 0, cottage, 0.9) + at(18, 15, 0, crest(gold, cyan, blue), 0.64),
+  property_insurance: policy(blue, at(-12, -17, 0, cottage, 0.5)),
   boom:
-    box(5, 30, 10, 12, 2, cyan) +
-    box(19, 24, 10, 18, 2, sea) +
-    box(33, 18, 10, 24, 2, gold) +
-    path("M3 21L17 8L26 13L32 8L28 4H43V17L38 13L27 22L18 17L8 26Z", red) +
-    shine("M9 21L17 13M36 23v7"),
+    at(0, 6, 0, cottage, 0.81) +
+    path("M22 18L34 3L46 18H40V32H28V18Z", mint) +
+    at(34, 34, 0, coin, 1.03),
   rent_control:
     cottage +
     at(
@@ -427,16 +455,16 @@ const features = {
         line("M-4-4L4 4M4-4L-4 4", white, 3.5),
     ),
   demolition:
+    line("M7 19V9H13M18 9H24M29 9H36V14", night, 2.6) +
+    at(0, 15, 0, cottage, 0.67) +
     at(
-      27,
-      17,
-      38,
-      box(-4, -4, 8, 36, 3, gold) +
-        box(-5, 19, 10, 15, 3, red) +
-        box(-15, -8, 30, 16, 2, night) +
-        box(-9, -8, 18, 16, 1, cyan) +
-        shine("M-6-4h9"),
-    ) + line("M5 11l5 6M3 22l6 1M35 34l4 7M40 31l5 3", amber, 3.1),
+      33,
+      16,
+      30,
+      box(-3, 1, 7, 27, 2, amber) +
+        path("M-13-6H2L10-2L12 4L3 2V6H-5V2H-13Z", cyan) +
+        shine("M-10-3h6"),
+    ),
   shuffle:
     path(
       "M4 8H11C23 8 24 28 33 28V22L45 32L33 43V37C16 37 17 17 10 17H4Z",
@@ -450,10 +478,15 @@ const features = {
   red_stock: graph(false),
   black_stock: graph(true),
   price_drop:
-    at(0, -1, 0, cottage, 0.85) +
-    path("M26 18H37V30H44L31 45L18 30H26Z", cyan) +
-    facet("M22 32L31 37L40 32L31 43Z", blue) +
-    shine("M29 22V28"),
+    at(0, 0, 0, cottage, 0.84) +
+    at(
+      31,
+      33,
+      -10,
+      path("M-15 0L-9-10H13V10H-9Z", gold) +
+        circle(-10, 0, 1.5, ink) +
+        line("M-6-3L-4-5V3M-2 6L3-6M5-3Q9-7 10-3L5 4H10", ink, 2.2),
+    ),
   teleport:
     at(
       29,

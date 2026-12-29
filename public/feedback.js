@@ -118,7 +118,7 @@ export function readBag() {
   getBag();
 }
 function burst(from, tier) {
-  const colors = ["#fff4ad", "#dccaff", "#ffcb3b"];
+  const colors = ["#438f8f", "#496cd0", "#ab59be"];
   for (let j = 0; j < 5 + tier * 2; j++) {
     const star = document.createElement("span");
     star.className = "sparkle";
@@ -184,7 +184,7 @@ function cardFlight(card, count, from, row, road) {
   );
 }
 const effects = {
-  shield: "护盾抵挡",
+  shield: "护身盾抵挡",
   free_pass: "免付",
   half_rent: "租金减免",
   double_dice: "双骰",
