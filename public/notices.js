@@ -173,9 +173,10 @@ function clearDay() {
   banner.hidden = true;
   $("#bar").classList.remove("newDay");
 }
-function flash(title, sub, duration, delay = 0) {
+function flash(title, sub, duration, delay = 0, dawn = false) {
   schedule(() => {
     if (intro.open || document.body.classList.contains("selling")) return;
+    banner.classList.toggle("dawn", dawn);
     banner.innerHTML = `<strong>${esc(title)}</strong><small>${esc(sub)}</small>`;
     banner.style.setProperty("--duration", duration + "ms");
     banner.hidden = false;
@@ -200,9 +201,13 @@ export function dayChange(g, p, reset, delay, room) {
     if (day > lastDay) {
       clearDay();
       turnSound("day");
-      $("#bar").classList.add("newDay");
+      const bar = $("#bar");
+      $("#dayNumber").dataset.previous = String(lastDay).padStart(2, "0");
+      // A very fast second day may interrupt the previous animation.
+      void bar.offsetWidth;
+      bar.classList.add("newDay");
       schedule(() => $("#bar").classList.remove("newDay"), 1400);
-      flash("第 " + day + " 天", "新的一天", 1500);
+      flash("第 " + day + " 天", "新的一天", 1500, 0, true);
       if (p.hotelDay === day)
         flash(
           "今天住店，不能掷骰",

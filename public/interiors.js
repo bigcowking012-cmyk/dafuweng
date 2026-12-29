@@ -100,7 +100,9 @@ function backdrop(type) {
   label("出 口", 676, 49, 20);
   rect(596, 270, 159, 30, accent, 8);
   line(618, 285, 733, 285, ivory, 3);
-  // Clock
+  // The TV occupies the centre of the wall. Keep the clock by the door.
+  c.save();
+  c.translate(360, -15);
   dot(464, 140, 43, ink);
   dot(464, 140, 38, ivory);
   line(464, 141, 464, 115);
@@ -112,6 +114,7 @@ function backdrop(type) {
       2,
       ink,
     );
+  c.restore();
   if (police) {
     rect(110, 242, 264, 60, "#b97c56");
     rect(110, 328, 21, 55, ink);
@@ -155,10 +158,10 @@ function backdrop(type) {
       line(777, 267, 795, 267, "#7fefa0", 3);
       rect(750, 340, 32, 52, "#ec6353", 1, 0);
       rect(740, 351, 52, 30, "#ec6353", 1, 0);
-      line(394, 322, 394, 154);
-      line(394, 154, 427, 154);
-      rect(406, 158, 35, 52, "#f2ffff");
-      rect(410, 184, 27, 19, "#6ccedc", 3, 0);
+      line(394, 322, 394, 211);
+      line(394, 211, 427, 211);
+      rect(406, 215, 35, 52, "#f2ffff");
+      rect(410, 241, 27, 19, "#6ccedc", 3, 0);
     }
   }
   c.beginPath();

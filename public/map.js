@@ -7,6 +7,7 @@ import {
   paintMark,
   dropHint,
 } from "./road-items.js";
+import { television } from "./television.js";
 import { interior } from "./interiors.js";
 import { resting } from "./stays.js";
 import { landmark } from "./landmarks.js";
@@ -235,6 +236,7 @@ const doors = new Map(),
   lastStay = new Map(),
   births = new Map(),
   roomToggle = document.querySelector("#viewRoom");
+const tv = television(document.querySelector("#roomTV"), draw);
 let touring = false,
   inside = false;
 roomToggle.onclick = (e) => {
@@ -246,6 +248,7 @@ roomToggle.onclick = (e) => {
 function syncDoors(reset) {
   const now = performance.now();
   if (reset) {
+    tv.hide();
     doors.clear();
     lastStay.clear();
     births.clear();
@@ -1076,10 +1079,23 @@ function draw(ambient = false) {
   if (!w || !h) return;
   ghosts = ghosts.filter((e) => ts < e.at + 550 / motion.speed);
   const points = g.players.map((p) => position(p, ts));
+  const a = doors.get(id),
+    stay = lastStay.get(id),
+    duringExit = a?.out && ts < a.outside;
+  const showRoom =
+    !g.sale &&
+    !g.over &&
+    (duringExit || (stay && !a && !anim[id]?.route?.length));
+  const watching = showRoom && !touring && !duringExit;
+  const outdoorCamera = watching && { center, overview, unit };
+  if (watching) {
+    overview = false;
+    center = points[tv.follow(g.players, id, points)];
+  } else tv.hide();
   unit = overview
     ? Math.min(w / width, h / height)
-    : Math.min(w / (w < 540 ? 5.2 : 8.7), h / 6.4) * zoom;
-  if (focusId != null) center = { ...points[focusId] };
+    : Math.min(w / (w < 540 ? 5.2 : 8.7), h / 6.4) * (watching ? 1.22 : zoom);
+  if (!watching && focusId != null) center = { ...points[focusId] };
   if (overview) center = { x: world.width / 2, y: world.height / 2 };
   const X = (x) => (x - center.x) * unit + w / 2,
     Y = (y) => (y - center.y) * unit + h / 2;
@@ -1638,7 +1654,7 @@ function draw(ambient = false) {
     overviewButton.setAttribute("aria-pressed", String(overview));
     document.querySelector("#viewport").classList.toggle("overview", overview);
   }
-  if (!mini.hidden && !ambient && miniDue(ts)) {
+  if (!watching && !mini.hidden && !ambient && miniDue(ts)) {
     const m = context(mini),
       mw = mini.clientWidth,
       mh = mini.clientHeight;
@@ -1785,13 +1801,10 @@ function draw(ambient = false) {
       );
       text(c, i, x, y, Math.min(13, s * 0.48), "white");
     }
-  const a = doors.get(id),
-    stay = lastStay.get(id),
-    duringExit = a?.out && ts < a.outside;
-  const showRoom =
-    !g.sale &&
-    !g.over &&
-    (duringExit || (stay && !a && !anim[id]?.route?.length));
+  if (watching) {
+    tv.broadcast(map, w, h);
+    ({ center, overview, unit } = outdoorCamera);
+  }
   roomToggle.hidden = !showRoom || !!a;
   roomToggle.textContent = touring ? "回到室内" : "查看地图";
   inside = showRoom && !touring;

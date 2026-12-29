@@ -41,7 +41,6 @@ const paths = {
   map: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16M15 5v16",
   layers: "M2 8l10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5",
   compass: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM16 8l-6 2-2 6 6-2Z",
-  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
   down: "M6 9l6 6 6-6",
   info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v6m0-10h.01",
 
@@ -79,10 +78,14 @@ const fold = (id, title) =>
 export function calendar(g, p) {
   const current = ((g.round - 1) % tuning.week) + 1;
   const left = tuning.week - current + 1;
+  // The date and the harbour keep their animation across same-day snapshots.
+  const number = $("#dayNumber");
+  const day = String(g.round).padStart(2, "0");
+  if (number.textContent !== day) number.textContent = day;
+  $("#dayLimit").textContent = "/ " + (g.limit || "∞");
   html(
-    "#bar",
-    `<span>${icon("sun")} 第 <strong>${String(g.round).padStart(2, "0")}</strong> / ${g.limit || "∞"} 天</span>
- <span class="week" tabindex="0" data-tip="第 ${g.round + left - 1} 天结束时，银行按本周日均存款发利息，工厂按当天开始时持有的份数分红。第 ${g.round + left} 天开始时展示周报。">
+    "#dayStats",
+    `<span class="week" tabindex="0" data-tip="第 ${g.round + left - 1} 天结束时，银行按本周日均存款发利息，工厂按当天开始时持有的份数分红。第 ${g.round + left} 天开始时展示周报。">
  <i>${Array.from({ length: tuning.week }, (_, j) => '<i class="' + (j < current ? "on" : "") + '"></i>').join("")}</i>${left === 1 ? "明日周报" : left + " 天后周报"}</span>
  <span>${icon("clock")}<b id="clock"></b></span>
  ${p.cover >= g.round ? `<span tabindex="0" data-tip="人身保险 · ${insuranceStatus(g.round, p.cover)}">保险剩 ${insuredDays(g.round, p.cover)} 天</span>` : ""}`,
@@ -210,8 +213,12 @@ export function dashboard(g, p, code, seats) {
   );
   $("#news .feed").scrollTop = scroll;
   const hints = {
-    market: "路过工厂交易所，买卖合计最多 2 份。正好停下，最多 4 份。随时可以看行情和周报。",
-    stock: "今天结束行动前都能交易股票，确认后立即成交。买卖都收手续费，" + stockFeeText + "。",
+    market:
+      "路过工厂交易所，买卖合计最多 2 份。正好停下，最多 4 份。随时可以看行情和周报。",
+    stock:
+      "今天结束行动前都能交易股票，确认后立即成交。买卖都收手续费，" +
+      stockFeeText +
+      "。",
     bank:
       "有欠款要先还。路过银行能存取款，正好停下还能贷款。存款周利率 " +
       tuning.bankRate * 100 +

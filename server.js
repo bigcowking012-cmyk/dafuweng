@@ -34,6 +34,7 @@ const server = http.createServer(async (req, res) => {
       "bulletins.js",
       "exchange.js",
       "interiors.js",
+      "television.js",
       "road-items.js",
       "seasons.js",
       "stays.js",

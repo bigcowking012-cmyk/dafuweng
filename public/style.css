@@ -713,12 +713,13 @@ h1 canvas {
 #bar span {
   gap: 7px;
 }
-#bar span + span {
+#bar span + span,
+#dayStats .week {
   border-left: 1px solid #ffffff45;
   padding-left: 18px;
 }
 #bar strong,
-#bar span:first-child svg {
+#today svg {
   font-size: 24px;
   color: #ffdb77;
 }
@@ -1319,7 +1320,8 @@ dialog .companies {
   #bar {
     gap: 10px;
   }
-  #bar span + span {
+  #bar span + span,
+  #dayStats .week {
     padding-left: 10px;
   }
   #controls {
@@ -1383,12 +1385,13 @@ dialog .companies {
   .utilities {
     gap: 3px;
   }
-  #bar span + span {
+  #bar span + span,
+  #dayStats .week {
     border-left: 0;
     padding: 0;
   }
   #bar strong,
-  #bar span:first-child svg {
+  #today svg {
     font-size: 19px;
   }
   #controls {
@@ -2725,9 +2728,8 @@ body:has(dialog[open]) #mapCard {
   display: block;
   font-size: 25px;
 }
-#bar.newDay span:first-child {
+#bar.newDay #today {
   color: #ffeb87;
-  filter: drop-shadow(0 0 6px #edb02a);
 }
 html:not(.calm) #noticeDay {
   animation: turnDay var(--duration) ease-out;
@@ -5239,4 +5241,374 @@ html.guides .bidFloat {
     width: 137px;
     height: 90px;
   }
+}
+
+/* The wall set is a single button. Its whole picture toggles the zoom. */
+#roomTV {
+  position: absolute;
+  left: calc(50% + var(--tv-x));
+  top: calc(50% + var(--tv-y));
+  width: var(--tv-width);
+  height: var(--tv-height);
+  padding: 4px;
+  gap: 0;
+  min-height: 0;
+  transform: translate(-50%, -50%);
+  translate: none;
+  flex-direction: column;
+  border: 3px solid #102c46;
+  border-radius: 10px;
+  background: linear-gradient(#375973, #132c44);
+  color: #fff6df;
+  box-shadow:
+    inset 0 2px #6892a5,
+    0 4px #102c46,
+    0 8px 0 #13436030;
+  z-index: 3;
+  transition: none;
+}
+#roomTV:is(:hover, :focus-visible) {
+  outline: 3px solid #ffdc62;
+  outline-offset: 1px;
+}
+#roomTV canvas {
+  width: 100%;
+  height: 0;
+  flex: 1 1 auto;
+  object-fit: cover;
+  border-radius: 5px;
+  image-rendering: auto;
+}
+.tvCaption {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 3px 2px 0;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.tvLive {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tvLive::before {
+  content: "";
+  width: 0.6em;
+  height: 0.6em;
+  background: #ff6652;
+  box-shadow: 0 0 5px #ff6e50;
+  border-radius: 50%;
+}
+.tvChannel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  color: #93eeec;
+}
+.tvAction {
+  margin-left: auto;
+  color: #ffdf74;
+}
+.tvAction::before {
+  content: "＋";
+}
+#viewport:has(#roomTV[aria-expanded="true"])::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -2px;
+  width: 100cqw;
+  height: 100%;
+  background: #06192c80;
+  z-index: 4;
+  pointer-events: none;
+}
+#viewport:has(#roomTV[aria-expanded="true"]) #proposal {
+  z-index: 7;
+}
+/* The controls and date stay usable while the broadcast spans both columns. */
+#board:has(#roomTV[aria-expanded="true"]) {
+  z-index: 5;
+  overflow: visible;
+}
+#viewport:has(#roomTV[aria-expanded="true"]) {
+  overflow: visible;
+}
+#roomTV[aria-expanded="true"] {
+  top: 50%;
+  left: calc(50cqw - 2px);
+  width: 89cqw;
+  height: 99%;
+  z-index: 5;
+  padding: 8px;
+  border-radius: 17px;
+  box-shadow:
+    inset 0 3px #7395ae,
+    0 6px #112a40,
+    0 13px 25px #06192c65;
+}
+#roomTV[aria-expanded="true"] .tvCaption {
+  gap: 12px;
+  font-size: 16px;
+  padding: 6px 8px 0;
+}
+#roomTV[aria-expanded="true"] .tvLive::before {
+  width: 10px;
+  height: 10px;
+}
+#roomTV[aria-expanded="true"] .tvAction::before {
+  content: "点击画面";
+}
+
+/* Day changes only animate stable nodes, independently of the game timer. */
+#dayStats {
+  display: contents;
+}
+#today {
+  position: relative;
+  isolation: isolate;
+  font-variant-numeric: tabular-nums;
+}
+#today .harborSky {
+  width: 63px;
+  height: 39px;
+  border-radius: 10px;
+  border: 2px solid #fff3c8;
+  box-shadow: 0 2px 0 #07233c;
+  overflow: hidden;
+  stroke: none;
+}
+.skyFill {
+  fill: #69d5f7;
+}
+.moonset {
+  opacity: 0;
+}
+#dayLimit {
+  font-weight: 600;
+}
+#dayNumber {
+  position: relative;
+  display: block;
+  line-height: 1.3;
+  overflow: hidden;
+  text-align: center;
+}
+#bar.newDay #today::before {
+  content: "";
+  position: absolute;
+  inset: -6px -8px;
+  border-radius: 15px;
+  z-index: -1;
+  background: linear-gradient(105deg, #235974, #087a86);
+  box-shadow:
+    inset 0 0 0 2px #ffde83,
+    0 0 15px #ffdf6f95;
+}
+html:not(.calm) #bar.newDay #today::before {
+  animation: dayLight 1.4s ease both;
+}
+
+#bar.newDay strong {
+  color: #fff7a7;
+}
+html:not(.calm) #bar.newDay .skyFill {
+  animation: skyColors 1.35s ease both;
+}
+html:not(.calm) #bar.newDay .moonset {
+  animation: moonset 0.74s ease-in both;
+}
+html:not(.calm) #bar.newDay .sunrise {
+  animation: sunrise 1.08s ease-out both;
+}
+html:not(.calm) #bar.newDay #dayNumber {
+  animation: nextPage 1s ease both;
+}
+html:not(.calm) #bar.newDay #dayNumber::after {
+  content: attr(data-previous);
+  position: absolute;
+  inset: 0;
+  animation: oldPage 0.72s ease-in-out both;
+}
+@keyframes skyColors {
+  0%,
+  15% {
+    fill: #222559;
+  }
+  43% {
+    fill: #f18470;
+  }
+  61% {
+    fill: #ffc677;
+  }
+  100% {
+    fill: #69d5f7;
+  }
+}
+@keyframes moonset {
+  0%,
+  23% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-20px, 23px);
+  }
+}
+@keyframes sunrise {
+  0%,
+  38% {
+    transform: translate(10px, 31px);
+  }
+  85% {
+    transform: translate(0, -2px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes dayLight {
+  0% {
+    opacity: 0;
+  }
+  18%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes nextPage {
+  0%,
+  34% {
+    color: transparent;
+    text-shadow: 0 1.3em #ffed90;
+  }
+  79% {
+    color: transparent;
+    text-shadow: 0 -0.04em #ffed90;
+  }
+  100% {
+    color: transparent;
+    text-shadow: 0 0 #ffed90;
+  }
+}
+@keyframes oldPage {
+  0%,
+  40% {
+    color: #fff1ba;
+    transform: translateY(0);
+    text-shadow: none;
+  }
+  100% {
+    color: #fff1ba;
+    transform: translateY(-110%);
+    text-shadow: none;
+  }
+}
+
+/* A sweep of warm light crosses the header, not the board or its controls. */
+body > header {
+  isolation: isolate;
+  position: relative;
+}
+html:not(.calm) body > header:has(.newDay)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(
+        110deg,
+        transparent 25%,
+        #ffcf7128 42%,
+        #fff8b853 50%,
+        transparent 60%
+      )
+      120% 0 / 230% 100%,
+    linear-gradient(180deg, #22487a, #108b94);
+  animation: morningLight 1.4s ease-in-out both;
+}
+@keyframes morningLight {
+  0% {
+    opacity: 0;
+    background-position:
+      120% 0,
+      center;
+  }
+  25% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    background-position:
+      -20% 0,
+      center;
+  }
+}
+#noticeDay.dawn {
+  min-width: 214px;
+  padding: 8px 22px 12px;
+  line-height: 1.25;
+  background:
+    radial-gradient(ellipse at 50% 110%, #1b919a, transparent 64%),
+    linear-gradient(#103c60, #11677e);
+  border-radius: 32px 32px 19px 19px;
+  box-shadow:
+    0 5px #16394e,
+    0 0 0 5px #fff2b836,
+    0 9px 20px #12385666;
+}
+#noticeDay.dawn strong {
+  font-size: 29px;
+  letter-spacing: 0.04em;
+}
+#noticeDay.dawn small {
+  font-size: 14px;
+  letter-spacing: 0.24em;
+  padding-left: 0.24em;
+}
+#noticeDay.dawn::before,
+#noticeDay.dawn::after {
+  content: "";
+  position: absolute;
+  top: 41%;
+  left: 13%;
+  width: 18px;
+  height: 21px;
+  background: #ffda76;
+  clip-path: polygon(
+    50% 0,
+    62% 37%,
+    100% 50%,
+    62% 63%,
+    50% 100%,
+    38% 63%,
+    0 50%,
+    38% 37%
+  );
+}
+#noticeDay.dawn::after {
+  left: auto;
+  right: 13%;
+}
+
+/* Keep the date over the window rather than covering the wall set. */
+#viewport.indoors:not(:has(#roomTV[aria-expanded="true"])) #noticeDay {
+  left: 25%;
+}
+#roomTV[aria-expanded="true"] ~ #viewRoom {
+  visibility: hidden;
+}
+#viewport:has(#roomTV[aria-expanded="true"]) #noticeDay {
+  left: calc(50cqw - 2px);
 }
