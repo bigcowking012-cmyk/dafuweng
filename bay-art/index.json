@@ -1,0 +1,750 @@
+{
+  "items": [
+    {
+      "no": 1,
+      "id": "double_dice",
+      "name": "双骰",
+      "file": "items/double_dice.svg"
+    },
+    {
+      "no": 2,
+      "id": "half_rent",
+      "name": "减租券",
+      "file": "items/half_rent.svg"
+    },
+    {
+      "no": 3,
+      "id": "turn",
+      "name": "转向卡",
+      "file": "items/turn.svg"
+    },
+    {
+      "no": 4,
+      "id": "navigation",
+      "name": "导航罗盘",
+      "file": "items/navigation.svg"
+    },
+    {
+      "no": 5,
+      "id": "parity_dice",
+      "name": "奇偶骰",
+      "file": "items/parity_dice.svg"
+    },
+    {
+      "no": 6,
+      "id": "building_coupon",
+      "name": "建设券",
+      "file": "items/building_coupon.svg"
+    },
+    {
+      "no": 7,
+      "id": "acceleration",
+      "name": "加速卡",
+      "file": "items/acceleration.svg"
+    },
+    {
+      "no": 8,
+      "id": "pickup",
+      "name": "拾取磁铁",
+      "file": "items/pickup.svg"
+    },
+    {
+      "no": 9,
+      "id": "insurance",
+      "name": "人身保单",
+      "file": "items/insurance.svg"
+    },
+    {
+      "no": 10,
+      "id": "consumption_coupon",
+      "name": "消费券",
+      "file": "items/consumption_coupon.svg"
+    },
+    {
+      "no": 11,
+      "id": "remote_dice",
+      "name": "遥控骰",
+      "file": "items/remote_dice.svg"
+    },
+    {
+      "no": 12,
+      "id": "worker",
+      "name": "机器工人",
+      "file": "items/worker.svg"
+    },
+    {
+      "no": 13,
+      "id": "buy_coupon",
+      "name": "购地补贴券",
+      "file": "items/buy_coupon.svg"
+    },
+    {
+      "no": 14,
+      "id": "free_pass",
+      "name": "免租券",
+      "file": "items/free_pass.svg"
+    },
+    {
+      "no": 15,
+      "id": "shield",
+      "name": "护身盾",
+      "file": "items/shield.svg"
+    },
+    {
+      "no": 16,
+      "id": "roadblock",
+      "name": "路障",
+      "file": "items/roadblock.svg"
+    },
+    {
+      "no": 17,
+      "id": "mine",
+      "name": "地雷",
+      "file": "items/mine.svg"
+    },
+    {
+      "no": 18,
+      "id": "sweeper",
+      "name": "机器娃娃",
+      "file": "items/sweeper.svg"
+    },
+    {
+      "no": 19,
+      "id": "turtle",
+      "name": "乌龟卡",
+      "file": "items/turtle.svg"
+    },
+    {
+      "no": 20,
+      "id": "remodel",
+      "name": "改建卡",
+      "file": "items/remodel.svg"
+    },
+    {
+      "no": 21,
+      "id": "stay",
+      "name": "停留卡",
+      "file": "items/stay.svg"
+    },
+    {
+      "no": 23,
+      "id": "emergency_withdrawal",
+      "name": "应急提款卡",
+      "file": "items/emergency_withdrawal.svg"
+    },
+    {
+      "no": 24,
+      "id": "property_insurance",
+      "name": "地产保单",
+      "file": "items/property_insurance.svg"
+    },
+    {
+      "no": 25,
+      "id": "boom",
+      "name": "涨价卡",
+      "file": "items/boom.svg"
+    },
+    {
+      "no": 26,
+      "id": "rent_control",
+      "name": "查封卡",
+      "file": "items/rent_control.svg"
+    },
+    {
+      "no": 27,
+      "id": "demolition",
+      "name": "拆除卡",
+      "file": "items/demolition.svg"
+    },
+    {
+      "no": 28,
+      "id": "shuffle",
+      "name": "换位卡",
+      "file": "items/shuffle.svg"
+    },
+    {
+      "no": 29,
+      "id": "red_stock",
+      "name": "红卡",
+      "file": "items/red_stock.svg"
+    },
+    {
+      "no": 30,
+      "id": "black_stock",
+      "name": "黑卡",
+      "file": "items/black_stock.svg"
+    },
+    {
+      "no": 32,
+      "id": "price_drop",
+      "name": "降价卡",
+      "file": "items/price_drop.svg"
+    },
+    {
+      "no": 33,
+      "id": "teleport",
+      "name": "传送卡",
+      "file": "items/teleport.svg"
+    },
+    {
+      "no": 34,
+      "id": "equal_wealth",
+      "name": "均富卡",
+      "file": "items/equal_wealth.svg"
+    },
+    {
+      "no": 35,
+      "id": "auction_card",
+      "name": "拍卖卡",
+      "file": "items/auction_card.svg"
+    },
+    {
+      "no": 36,
+      "id": "ebike",
+      "name": "电瓶车",
+      "file": "items/ebike.svg"
+    },
+    {
+      "no": 37,
+      "id": "car",
+      "name": "汽车",
+      "file": "items/car.svg"
+    },
+    {
+      "no": 38,
+      "id": "tiny_dice",
+      "name": "碎步骰",
+      "file": "items/tiny_dice.svg"
+    },
+    {
+      "no": 39,
+      "id": "net",
+      "name": "捞捞网",
+      "file": "items/net.svg"
+    },
+    {
+      "no": 40,
+      "id": "bell",
+      "name": "换货铃",
+      "file": "items/bell.svg"
+    },
+    {
+      "no": 41,
+      "id": "mail",
+      "name": "代存信封",
+      "file": "items/mail.svg"
+    },
+    {
+      "no": 42,
+      "id": "brake",
+      "name": "路口刹车",
+      "file": "items/brake.svg"
+    },
+    {
+      "no": 43,
+      "id": "checkout",
+      "name": "早退房券",
+      "file": "items/checkout.svg"
+    },
+    {
+      "no": 44,
+      "id": "crane",
+      "name": "搬家吊车",
+      "file": "items/crane.svg"
+    },
+    {
+      "no": 45,
+      "id": "barter",
+      "name": "旧物交换券",
+      "file": "items/barter.svg"
+    },
+    {
+      "no": 46,
+      "id": "home",
+      "name": "回家钥匙",
+      "file": "items/home.svg"
+    },
+    {
+      "no": 47,
+      "id": "mirror",
+      "name": "镜面骰",
+      "file": "items/mirror.svg"
+    },
+    {
+      "no": 48,
+      "id": "reverse",
+      "name": "全城掉头",
+      "file": "items/reverse.svg"
+    },
+    {
+      "no": 49,
+      "id": "airdrop",
+      "name": "烟花空投",
+      "file": "items/airdrop.svg"
+    }
+  ],
+  "scenes": [
+    {
+      "id": 0,
+      "name": "码头广播",
+      "file": "scenes/00-码头广播.webp",
+      "source": "source/stories-1.png",
+      "crop": "619x243+4+4"
+    },
+    {
+      "id": 1,
+      "name": "拔河",
+      "file": "scenes/01-拔河.webp",
+      "source": "source/stories-1.png",
+      "crop": "619x243+631+4"
+    },
+    {
+      "id": 2,
+      "name": "公证海鸥",
+      "file": "scenes/02-公证海鸥.webp",
+      "source": "source/stories-1.png",
+      "crop": "619x243+4+255"
+    },
+    {
+      "id": 3,
+      "name": "公交站",
+      "file": "scenes/03-公交站.webp",
+      "source": "source/stories-1.png",
+      "crop": "619x243+631+255"
+    },
+    {
+      "id": 4,
+      "name": "湿滑警示",
+      "file": "scenes/04-湿滑警示.webp",
+      "source": "source/stories-1.png",
+      "crop": "619x243+4+506"
+    },
+    {
+      "id": 5,
+      "name": "鲸鱼巡游",
+      "file": "scenes/05-鲸鱼巡游.webp",
+      "source": "source/stories-1.png",
+      "crop": "619x243+631+506"
+    },
+    {
+      "id": 6,
+      "name": "钱包与海狮",
+      "file": "scenes/06-钱包与海狮.webp",
+      "source": "source/stories-1.png",
+      "crop": "619x243+4+756"
+    },
+    {
+      "id": 7,
+      "name": "汽笛公寓",
+      "file": "scenes/07-汽笛公寓.webp",
+      "source": "source/stories-1.png",
+      "crop": "619x243+631+756"
+    },
+    {
+      "id": 8,
+      "name": "清点机",
+      "file": "scenes/08-清点机.webp",
+      "source": "source/stories-1.png",
+      "crop": "619x243+4+1007"
+    },
+    {
+      "id": 9,
+      "name": "取款机",
+      "file": "scenes/09-取款机.webp",
+      "source": "source/stories-1.png",
+      "crop": "619x243+631+1007"
+    },
+    {
+      "id": 10,
+      "name": "黄脚环",
+      "file": "scenes/10-黄脚环.webp",
+      "source": "source/stories-2.png",
+      "crop": "619x243+4+4"
+    },
+    {
+      "id": 11,
+      "name": "金鱼",
+      "file": "scenes/11-金鱼.webp",
+      "source": "source/stories-2.png",
+      "crop": "619x243+631+4"
+    },
+    {
+      "id": 12,
+      "name": "雨中信箱",
+      "file": "scenes/12-雨中信箱.webp",
+      "source": "source/stories-2.png",
+      "crop": "619x243+4+255"
+    },
+    {
+      "id": 13,
+      "name": "电影机",
+      "file": "scenes/13-电影机.webp",
+      "source": "source/stories-2.png",
+      "crop": "619x243+631+255"
+    },
+    {
+      "id": 14,
+      "name": "返航",
+      "file": "scenes/14-返航.webp",
+      "source": "source/stories-2.png",
+      "crop": "619x243+4+506"
+    },
+    {
+      "id": 15,
+      "name": "装修电话",
+      "file": "scenes/15-装修电话.webp",
+      "source": "source/stories-2.png",
+      "crop": "619x243+631+506"
+    },
+    {
+      "id": 16,
+      "name": "房东",
+      "file": "scenes/16-房东.webp",
+      "source": "source/stories-2.png",
+      "crop": "619x243+4+756"
+    },
+    {
+      "id": 17,
+      "name": "算命摊",
+      "file": "scenes/17-算命摊.webp",
+      "source": "source/stories-2.png",
+      "crop": "619x243+631+756"
+    },
+    {
+      "id": 18,
+      "name": "月光电梯",
+      "file": "scenes/18-月光电梯.webp",
+      "source": "source/stories-2.png",
+      "crop": "619x243+4+1007"
+    },
+    {
+      "id": 19,
+      "name": "面摊",
+      "file": "scenes/19-面摊.webp",
+      "source": "source/stories-2.png",
+      "crop": "619x243+631+1007"
+    },
+    {
+      "id": 20,
+      "name": "出租车",
+      "file": "scenes/20-出租车.webp",
+      "source": "source/stories-3.png",
+      "crop": "619x243+4+4"
+    },
+    {
+      "id": 21,
+      "name": "校园",
+      "file": "scenes/21-校园.webp",
+      "source": "source/stories-3.png",
+      "crop": "619x243+631+4"
+    },
+    {
+      "id": 22,
+      "name": "树下三椅",
+      "file": "scenes/22-树下三椅.webp",
+      "source": "source/stories-3.png",
+      "crop": "619x243+4+255"
+    },
+    {
+      "id": 23,
+      "name": "小台风",
+      "file": "scenes/23-小台风.webp",
+      "source": "source/stories-3.png",
+      "crop": "619x243+631+255"
+    },
+    {
+      "id": 24,
+      "name": "榕树门牌",
+      "file": "scenes/24-榕树门牌.webp",
+      "source": "source/stories-3.png",
+      "crop": "619x243+4+506"
+    },
+    {
+      "id": 25,
+      "name": "电影院",
+      "file": "scenes/25-电影院.webp",
+      "source": "source/stories-3.png",
+      "crop": "619x243+631+506"
+    },
+    {
+      "id": 26,
+      "name": "漂流瓶",
+      "file": "scenes/26-漂流瓶.webp",
+      "source": "source/stories-3.png",
+      "crop": "619x243+4+756"
+    },
+    {
+      "id": 27,
+      "name": "灯塔",
+      "file": "scenes/27-灯塔.webp",
+      "source": "source/stories-3.png",
+      "crop": "619x243+631+756"
+    },
+    {
+      "id": 28,
+      "name": "地产互换",
+      "file": "scenes/28-地产互换.webp",
+      "source": "source/stories-3.png",
+      "crop": "619x243+4+1007"
+    },
+    {
+      "id": 29,
+      "name": "空地拍卖",
+      "file": "scenes/29-空地拍卖.webp",
+      "source": "source/stories-3.png",
+      "crop": "619x243+631+1007"
+    },
+    {
+      "id": 30,
+      "name": "医院",
+      "file": "scenes/30-医院.webp",
+      "source": "source/stories-4.png",
+      "crop": "619x243+4+4"
+    },
+    {
+      "id": 31,
+      "name": "警局",
+      "file": "scenes/31-警局.webp",
+      "source": "source/stories-4.png",
+      "crop": "619x243+631+4"
+    },
+    {
+      "id": 32,
+      "name": "三轮车",
+      "file": "scenes/32-三轮车.webp",
+      "source": "source/stories-4.png",
+      "crop": "619x243+4+255"
+    },
+    {
+      "id": 33,
+      "name": "渡轮运车",
+      "file": "scenes/33-渡轮运车.webp",
+      "source": "source/stories-4.png",
+      "crop": "619x243+631+255"
+    },
+    {
+      "id": 34,
+      "name": "花店电瓶车",
+      "file": "scenes/34-花店电瓶车.webp",
+      "source": "source/stories-4.png",
+      "crop": "619x243+4+506"
+    },
+    {
+      "id": 35,
+      "name": "婚车",
+      "file": "scenes/35-婚车.webp",
+      "source": "source/stories-4.png",
+      "crop": "619x243+631+506"
+    },
+    {
+      "id": 36,
+      "name": "金库",
+      "file": "scenes/36-金库.webp",
+      "source": "source/stories-4.png",
+      "crop": "619x243+4+756"
+    },
+    {
+      "id": 37,
+      "name": "证券大厅",
+      "file": "scenes/37-证券大厅.webp",
+      "source": "source/stories-4.png",
+      "crop": "619x243+631+756"
+    },
+    {
+      "id": 38,
+      "name": "工地",
+      "file": "scenes/38-工地.webp",
+      "source": "source/stories-4.png",
+      "crop": "619x243+4+1007"
+    },
+    {
+      "id": 39,
+      "name": "商店街",
+      "file": "scenes/39-商店街.webp",
+      "source": "source/stories-4.png",
+      "crop": "619x243+631+1007"
+    }
+  ],
+  "extras": [
+    {
+      "name": "district-0-lv1",
+      "file": "buildings/district-0-lv1.png",
+      "source": "public/districts.png",
+      "crop": "217x143+38+211"
+    },
+    {
+      "name": "district-0-lv2",
+      "file": "buildings/district-0-lv2.png",
+      "source": "public/districts.png",
+      "crop": "231x216+308+138"
+    },
+    {
+      "name": "district-0-lv3",
+      "file": "buildings/district-0-lv3.png",
+      "source": "public/districts.png",
+      "crop": "300x234+585+121"
+    },
+    {
+      "name": "district-0-lv4",
+      "file": "buildings/district-0-lv4.png",
+      "source": "public/districts.png",
+      "crop": "275x277+921+78"
+    },
+    {
+      "name": "district-0-lv5",
+      "file": "buildings/district-0-lv5.png",
+      "source": "public/districts.png",
+      "crop": "241x345+1247+9"
+    },
+    {
+      "name": "district-1-lv1",
+      "file": "buildings/district-1-lv1.png",
+      "source": "public/coast.png",
+      "crop": "381x363+16+45"
+    },
+    {
+      "name": "district-1-lv2",
+      "file": "buildings/district-1-lv2.png",
+      "source": "public/coast.png",
+      "crop": "366x405+441+3"
+    },
+    {
+      "name": "district-1-lv3",
+      "file": "buildings/district-1-lv3.png",
+      "source": "public/coast.png",
+      "crop": "421x359+831+42"
+    },
+    {
+      "name": "district-1-lv4",
+      "file": "buildings/district-1-lv4.png",
+      "source": "public/coast.png",
+      "crop": "344x413+39+425"
+    },
+    {
+      "name": "district-1-lv5",
+      "file": "buildings/district-1-lv5.png",
+      "source": "public/coast.png",
+      "crop": "387x423+434+412"
+    },
+    {
+      "name": "district-2-lv1",
+      "file": "buildings/district-2-lv1.png",
+      "source": "public/districts.png",
+      "crop": "221x189+37+517"
+    },
+    {
+      "name": "district-2-lv2",
+      "file": "buildings/district-2-lv2.png",
+      "source": "public/districts.png",
+      "crop": "241x238+293+468"
+    },
+    {
+      "name": "district-2-lv3",
+      "file": "buildings/district-2-lv3.png",
+      "source": "public/districts.png",
+      "crop": "321x251+569+455"
+    },
+    {
+      "name": "district-2-lv4",
+      "file": "buildings/district-2-lv4.png",
+      "source": "public/districts.png",
+      "crop": "289x292+914+414"
+    },
+    {
+      "name": "district-2-lv5",
+      "file": "buildings/district-2-lv5.png",
+      "source": "public/districts.png",
+      "crop": "245x349+1247+357"
+    },
+    {
+      "name": "district-3-lv1",
+      "file": "buildings/district-3-lv1.png",
+      "source": "public/districts.png",
+      "crop": "216x132+37+882"
+    },
+    {
+      "name": "district-3-lv2",
+      "file": "buildings/district-3-lv2.png",
+      "source": "public/districts.png",
+      "crop": "248x211+301+804"
+    },
+    {
+      "name": "district-3-lv3",
+      "file": "buildings/district-3-lv3.png",
+      "source": "public/districts.png",
+      "crop": "326x212+569+803"
+    },
+    {
+      "name": "district-3-lv4",
+      "file": "buildings/district-3-lv4.png",
+      "source": "public/districts.png",
+      "crop": "307x246+900+769"
+    },
+    {
+      "name": "district-3-lv5",
+      "file": "buildings/district-3-lv5.png",
+      "source": "public/districts.png",
+      "crop": "262x308+1237+707"
+    },
+    {
+      "name": "coast-5",
+      "file": "coast/coast-5.png",
+      "source": "public/coast.png",
+      "crop": "370x410+866+420"
+    },
+    {
+      "name": "coast-6",
+      "file": "coast/coast-6.png",
+      "source": "public/coast.png",
+      "crop": "415x350+1+887"
+    },
+    {
+      "name": "coast-7",
+      "file": "coast/coast-7.png",
+      "source": "public/coast.png",
+      "crop": "389x413+431+838"
+    },
+    {
+      "name": "coast-8",
+      "file": "coast/coast-8.png",
+      "source": "public/coast.png",
+      "crop": "372x404+865+847"
+    },
+    {
+      "name": "auction",
+      "file": "notices/auction.png",
+      "source": "assets/events-source.png",
+      "crop": "758x331+5+5"
+    },
+    {
+      "name": "sealed",
+      "file": "notices/sealed.png",
+      "source": "assets/events-source.png",
+      "crop": "758x331+773+5"
+    },
+    {
+      "name": "won",
+      "file": "notices/won.png",
+      "source": "assets/events-source.png",
+      "crop": "758x331+5+346"
+    },
+    {
+      "name": "refund",
+      "file": "notices/refund.png",
+      "source": "assets/events-source.png",
+      "crop": "758x331+773+346"
+    },
+    {
+      "name": "weekly",
+      "file": "notices/weekly.png",
+      "source": "assets/events-source.png",
+      "crop": "758x331+5+688"
+    },
+    {
+      "name": "podium",
+      "file": "notices/podium.png",
+      "source": "assets/events-source.png",
+      "crop": "758x331+773+688"
+    }
+  ]
+}
