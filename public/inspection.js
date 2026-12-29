@@ -1,3 +1,4 @@
+import { insuranceStatus } from "./insurance.js";
 import { landmarkId } from "./landmarks.js";
 import {
   districts,
@@ -66,10 +67,10 @@ function facilities(g, t, p) {
         "轻伤免费住院 1 天，重伤 2 天。到期从医院门口出发。普通经过或停下不会入院。",
       police:
         "特定命运事件拘留 1～3 天。期满从门口出发，普通经过或停下不会被拘留。",
-      shop: "仅停留可用现金选购 3～5 件道具。每人独立货架，售罄后下次到访补货。",
-      bank: `到访先用正余额补欠，可存取款，停下可贷款。周息 ${tuning.bankRate * 100}%。贷款 ${money(rules.loan)}，${rules.term} 天后还 ${money(rules.repayment)}。`,
-      insurance: `停下强制投保，现金缴费，存款收赔款。每点保 ${rules.insuranceDays} 天，每天 ${rules.premium} 元。${p.cover >= g.round ? "已保至第 " + p.cover + " 天" : "当前未投保"}。`,
-      market: `存款买卖，确认即时成交，途经可交易 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份，每份 5%。买入免手续费，卖出扣 5%。${left ? left + " 天后" : "今天"}结算分红。`,
+      shop: "仅停留可用现金选购 3～5 件道具。每个人看到的货架不同，下次来会重新进货。",
+      bank: `现金或存款有欠款时，先从另一边自动补足，钱不够就尽量补。路过可存取，停下还能贷款。周息 ${tuning.bankRate * 100}%。贷款 ${money(rules.loan)}，${rules.term} 天后还 ${money(rules.repayment)}。`,
+      insurance: `只路过不用投保。停在这里必须掷骰，每点保 ${rules.insuranceDays} 天，扣 ${rules.insuranceDays * rules.premium} 元现金。赔款存入银行。${insuranceStatus(g.round, p.cover)}。`,
+      market: `用存款买卖，确认后立即成交。路过最多买卖 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份，每份 5%。买入免手续费，卖出扣 5%。${left ? left + " 天后" : "今天"}结算分红。`,
       stock: `随时可用存款买卖，每份 5%，即时成交。双向手续费${stockFeeText}。${g.stocks.map((s) => s.name + " " + money(s.price)).join(" · ")}`,
     }[t.office];
     entries.push([offices[t.office], info]);
@@ -78,15 +79,15 @@ function facilities(g, t, p) {
     const text = {
       start: "出发前可选择方向，经过时随机选路。",
       fork: "停在路口可选择下次出发方向，经过随机选路。",
-      park: "停留领取休假补贴 ¥ 450。",
+      park: "停在这里，领 450 元休假补贴。",
       blank: "自由通行，没有过路费。",
       school: `免费进修 · 进度 ${p.study || 0} 点，掷骰累加，30% 基础通过率，每点 +10%。升学重置进度，每级周补贴 ¥100，上限 6 级。`,
       charge:
         "驾车或骑车停在本站掷骰，每点付 " +
         pricePerStep +
-        " 元现金，次日额外移动相同步数。步行、路过免费。",
+        " 元现金，掷出几点，明天就多走几步。步行或路过都免费。",
       plaza: "公共广场，落脚免费。",
-      fate: "停下触发个人命运。常见 70% · 稀有 25% · 罕见 5%。",
+      fate: "停在这里，抽一个命运事件。常见 70% · 稀有 25% · 罕见 5%。",
     }[t.base];
     if (text) entries.push([t.office ? t.name : "", text]);
   }

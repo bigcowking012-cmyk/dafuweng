@@ -54,7 +54,7 @@ export function enqueue(
       };
     }),
   );
-  const message = targets.map((t) => t.name).join("、") + " 将于日末公开拍卖";
+  const message = targets.map((t) => t.name).join("、") + " 将在今天结束时公开拍卖";
   g.saleNotice = {
     id: g.lotId,
     day: g.round,
@@ -139,7 +139,7 @@ export function beginSale(g, now) {
       const t = g.board[s.site],
         owner = g.players[s.owner];
       const why =
-        s.source === "debt_purchase" ? "财务困难收购补偿" : "征收补偿";
+        s.source === "debt_purchase" ? "市里收购地产" : "征收补偿";
       post(g, owner, 0, s.base, t.name + " · " + why, "地产");
       delete t.acquired;
       delete t.changed;
@@ -150,7 +150,7 @@ export function beginSale(g, now) {
       s.paid = true;
       owner.notes.push(t.name + " " + why + " · 存款 +" + s.base);
       g.live.unshift(
-        t.name + " 收归系统 · " + owner.name + " 存款补偿 +" + s.base,
+        `市里收回了${t.name}，补偿款 ${s.base} 元已存入 ${owner.name} 的银行账户`,
       );
     }
   const s = batch.shift();
@@ -207,16 +207,13 @@ export function tickSale(g, now) {
     t.name +
     " · 三次落槌 · " +
     (buyer
-      ? buyer.name +
-        " 以现金 " +
-        s.high +
-        " 成交，款付" +
-        (s.seized || !seller ? "系统" : seller.name + "的存款账户")
+      ? `${buyer.name} 花了 ${s.high} 元现金买下这块地，` +
+        (s.seized || !seller ? "拍卖款归市里" : `钱已存入 ${seller.name} 的银行账户`)
       : "流拍，" +
         (!seller
           ? "仍为无主地"
           : s.seized
-            ? "系统暂持"
+            ? "这块地暂时归市里"
             : seller.name + " 保留产权"));
   if (s.source === "debt_purchase")
     g.closing.stories.push(
@@ -225,7 +222,7 @@ export function tickSale(g, now) {
         t.name +
         " 估值 " +
         s.value +
-        "，75% 补偿入存款 " +
+        "，按估价的 75% 收购，存款 +" +
         s.base +
         " · " +
         result,

@@ -1,3 +1,4 @@
+import { addCoverage } from "./insurance.js";
 import { reserved, loseVehicle } from "./gear.js";
 import { post } from "./ledger.js";
 import { enqueue, candidates, valueOfLot } from "./auction.js";
@@ -38,12 +39,12 @@ export function hurt(g, p, type, id, source = "road") {
   const value = source === "city" ? (type === "fall" ? 1000 : 2000) : normal;
   const blocked = take(p, "shield");
   const covered = p.cover >= g.round;
-  let result = "护身盾挡下" + name + " · 净损失 0";
+  let result = "护身盾挡下了" + name + "，没有受伤";
   if (source === "fate") p.hurtDay = g.round;
   if (!blocked) {
     p.accident = { id, covered, value, source };
     if (source === "fate")
-      result = admit(g, p, "hospital", type === "fall" ? 1 : 2) + " · 免费";
+      result = admit(g, p, "hospital", type === "fall" ? 1 : 2) + " · 住院免费";
     else {
       post(g, p, -value, 0, name);
       result = name + " · 现金 −" + value;
@@ -51,9 +52,8 @@ export function hurt(g, p, type, id, source = "road") {
     if (covered) {
       post(g, p, 0, value, "保险赔付 · " + name);
       g.insurance.claims += value;
-      result +=
-        " · 赔付入存款 +" + value + (source === "fate" ? "" : " · 净损失 0");
-    } else if (source === "fate") result += " · 未投保";
+      result += " · 保险赔款已存入银行 +" + value;
+    } else if (source === "fate") result += " · 未投保，无赔款";
   }
   if (!blocked && p.vehicle && ["mine", "crash"].includes(type)) {
     result += " · " + loseVehicle(g, p);
@@ -63,8 +63,7 @@ export function hurt(g, p, type, id, source = "road") {
   return { blocked, covered: covered && !blocked, result };
 }
 export function insureFree(g, p) {
-  p.cover = Math.max(p.cover, g.round - 1) + 10;
-  return "保障延至第 " + p.cover + " 天";
+  return addCoverage(g, p, 10) + "（免费）";
 }
 export function openBox(g, p, pos) {
   const i = g.boxes.indexOf(pos);
@@ -141,7 +140,7 @@ function effects(g, p, key, info, now) {
   function upgrade(t) {
     info.siteName = t.name;
     improve(g, t);
-    return t.name + " · 免费 " + (t.lv - 1) + " → " + t.lv + " 级";
+    return t.name + " 免费从 " + (t.lv - 1) + " 级升到 " + t.lv + " 级";
   }
   const other = g.players.filter((q) => q !== p);
   const heldCards = p.cards.flatMap((n, i) =>
@@ -248,7 +247,7 @@ function effects(g, p, key, info, now) {
       (() => {
         p.bonus += 2;
         p.ride = true;
-        return "下次普通骰 +2 步";
+        return "下次普通骰多走 2 步";
       }),
     fine: transfer(-500),
     repair: transfer(-600),
@@ -304,7 +303,7 @@ function effects(g, p, key, info, now) {
       info.partnerResult = "邻里联欢 · " + b.name + " +1";
       q.notes.push(info.partnerResult);
       info.public = p.name + " 和 " + q.name + " 各得一件普通道具";
-      return "与" + q.name + "同桌 · " + a.name + " +1";
+      return "你获得了" + a.name + "，" + q.name + "也领到了一件道具";
     }),
     port_trespass: () => admit(g, p, "police", 1),
     forged_permit: () => admit(g, p, "police", 2),
@@ -315,7 +314,7 @@ function effects(g, p, key, info, now) {
         const n = Math.min(500, p.loan.amount);
         p.loan.amount -= n;
         if (!p.loan.amount) p.loan = null;
-        return "减免 " + n + " · 尚需偿还 " + (p.loan?.amount || 0);
+        return "贷款少还 " + n + " 元 · 还欠 " + (p.loan?.amount || 0) + " 元";
       }),
     hardship_aid:
       p.cash + p.bank + investment < 3000 &&
@@ -375,7 +374,7 @@ function effects(g, p, key, info, now) {
       !(p.postcard >= day) &&
       (() => {
         p.postcard = day + 5;
-        return "第" + (day + 1) + "～" + p.postcard + "天停在公园额外 +350";
+        return `第 ${day + 1}～${p.postcard} 天，停在公园就能多领 350 元现金，限一次`;
       }),
     ferry_notice:
       !p.nav &&
@@ -388,13 +387,7 @@ function effects(g, p, key, info, now) {
       !g.relay &&
       (() => {
         g.relay = { start: day + 1, end: day + 5, visits: [] };
-        return (
-          "第" +
-          (day + 1) +
-          "～" +
-          g.relay.end +
-          "天，两人停在不同城区住宅，全员获得道具"
-        );
+        return `第 ${day + 1}～${g.relay.end} 天，只要有两位玩家分别停在不同城区的住宅，全员各得一件普通道具`;
       }),
   };
   if (p.stay || p.released?.day === day)
@@ -421,10 +414,13 @@ export function fate(g, p, now = Date.now()) {
     const [title, body] = lost
       ? bike
         ? [
-            "一模一样的车",
-            "早市散场，棚里只剩儿童三轮车。车筐里压着纸条，「骑到家才发现钥匙没用上。」",
+            "车棚里只剩一辆三轮车",
+            "你的电瓶车不见了。旁边留了辆儿童三轮车。车筐里有张字条，上面歪歪扭扭写着「我的车借你骑」。",
           ]
-        : ["车跟船走了", "你下船买了份鱼丸，回来时汽车已坐上开往邻岛的渡轮。"]
+        : [
+            "车跟船走了",
+            "你下船买碗鱼丸，忘了把车开下来。回头一看，渡轮已经开远了，车尾灯还在冲你闪。",
+          ]
       : bike
         ? ["车篮里的谢礼", "帮花店捎了一束花，回来时车篮里多了一张消费券。"]
         : [
@@ -434,7 +430,7 @@ export function fate(g, p, now = Date.now()) {
     const result = lost
       ? loseVehicle(g, p)
       : bike
-        ? "获得消费券一张"
+        ? "获得消费券 1 张"
         : "现金 +300";
     if (!lost) {
       if (bike) give(p, cards.consumption_coupon);
@@ -468,9 +464,9 @@ export function fate(g, p, now = Date.now()) {
   const cashBefore = p.cash;
   let result = pool[event.id]();
   if (event.id === "cash_tax")
-    result += " · 按现金 " + cashBefore + " 的 3%，上限 900";
+    result += " · 按原有现金 " + cashBefore + " 的 3%，上限 900";
   if (event.id === "shopping_discount")
-    result += " · 抵商业服务费，商城购物除外";
+    result += " · 下次商业服务费减半，不能用来买道具";
   if (event.id === "rare_card")
     result += " · " + deck[p.cardFX.at(-1).index].description;
   const f = (p.fate = {
@@ -608,7 +604,7 @@ export function cityEncounter(g) {
     blocked,
     covered,
     body: blocked
-      ? p.name + " 及时用护身盾避开了险情。"
+      ? p.name + " 靠护身盾避开了险情，没受伤，也不用付医药费。"
       : n.body.replaceAll("{楼名}", lot).replaceAll("{玩家}", () => p.name),
     day: g.round,
     role: p.role,

@@ -215,17 +215,17 @@ export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
         user: p.id,
         target: choose(g.players.filter((q) => q !== p && !q.stay)).id,
       });
-      detail = "日末随机换位";
+      detail = "今天结束时和随机一位玩家换位置";
       break;
     case "equal_wealth":
       g.deferred.push({ id });
-      detail = "日末均分";
+      detail = "今天结束时按财力出钱，再由大家平分";
       break;
     case "red_stock":
     case "black_stock":
       g.stocks[k].pending =
         (g.stocks[k].pending || 0) + (id === "red_stock" ? 10 : -10);
-      detail = g.stocks[k].name + " · 明日收盘";
+      detail = g.stocks[k].name + " · 明天收盘时调整涨跌幅";
       break;
     case "price_drop":
       s.sale = day + 2;
@@ -363,7 +363,7 @@ function launch(g, p, n, id, now) {
 export function equalWealth(ps, g) {
   const weights = ps.map((p) => Math.max(0, p.cash + p.bank));
   const total = weights.reduce((a, b) => a + b, 0);
-  if (!total) return "全员无可分配资金";
+  if (!total) return "大家都没有多余的钱，这次不分了";
   const pool = Math.min(ps.length * 2000, total);
   const amounts = weights.map((w) => Math.floor((pool * w) / total));
   const order = ps
@@ -402,7 +402,7 @@ export function resolveCards(g, log) {
         b = g.players[target];
       if (a.stay || b.stay) {
         give(a, cards.shuffle);
-        a.notes.push("换位目标已进入建筑，退回换位卡");
+        a.notes.push("有人已经住进建筑，换位取消，换位卡已退回");
         continue;
       }
       for (const k of ["pos", "from", "direction"]) [a[k], b[k]] = [b[k], a[k]];

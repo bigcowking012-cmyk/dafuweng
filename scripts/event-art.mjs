@@ -56,7 +56,7 @@ section("基础命运");
 for (const f of fates) row(f.id, base[f.id].title, f.id);
 text.push("");
 section("载具故事");
-row("vehicle_loss_ebike", "一模一样的车", "vehicle_loss", "ebike");
+row("vehicle_loss_ebike", "车棚里只剩一辆三轮车", "vehicle_loss", "ebike");
 row("vehicle_loss_car", "车跟船走了", "vehicle_loss", "car");
 row("vehicle_gift_ebike", "车篮里的谢礼", "vehicle_gift", "ebike");
 row("vehicle_gift_car", "临时婚车", "vehicle_gift", "car");

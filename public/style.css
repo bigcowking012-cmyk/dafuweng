@@ -4066,12 +4066,11 @@ dialog[data-guarded] button:disabled,
   background: none;
   pointer-events: none;
 }
-#bulletin .previous {
-  color: #587080;
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+#bulletin p.previous {
+  color: #526d7b;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 /* Stationary turn controls and newspaper */
 #controls .turnBar {

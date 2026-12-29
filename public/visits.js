@@ -1,3 +1,4 @@
+import { addCoverage } from "./insurance.js";
 import { charge, shelfItem } from "./gear.js";
 import { take, deck, choose, rarity, give, shopPrices } from "./deck.js";
 import { post } from "./ledger.js";
@@ -165,22 +166,13 @@ export function insure(g, p) {
   const die = 1 + random(6),
     days = die * rules.insuranceDays,
     premium = days * rules.premium;
-  p.cover = Math.max(g.round - 1, p.cover) + days;
+  const coverage = addCoverage(g, p, days);
   post(g, p, -premium, 0, "海湾保险 · 保费");
   g.insurance.premiums += premium;
   p.visit = null;
-  p.policy = { day: g.round, die, premium };
-  record(
-    g,
-    p,
-    "保险骰 " +
-      die +
-      " 点 · 保费扣现金 −" +
-      premium +
-      " · 保至第 " +
-      p.cover +
-      " 天",
-  );
+  const message = `掷出 ${die} 点，已付 ${premium} 元现金。${coverage}`;
+  p.policy = { day: g.round, die, premium, message };
+  record(g, p, message);
   return true;
 }
 export function borrow(g, p) {

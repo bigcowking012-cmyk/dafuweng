@@ -67,6 +67,8 @@ function weekend(round = 7) {
   const g = game(["甲", "乙", "丙"]);
   g.boxes = [];
   g.round = round;
+  // This fixture asserts exact auction balances. Random city news is tested in stories.test.js.
+  g.checked = round;
   for (const p of g.players)
     Object.assign(p, { cash: -10000, bank: 0, ready: true, roll: 2 });
   return g;

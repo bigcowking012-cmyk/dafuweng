@@ -64,16 +64,16 @@ export function itemDetails(g, p, i, btn) {
   const later = p.roll && !p.remaining && plannable.includes(c.id),
     queued = p.planned?.id === c.id;
   const why = queued
-    ? "已预用 · 下次合法掷骰生效"
+    ? "已选好，下次能用时自动使用"
     : p.planned && movement.includes(c.id)
-      ? "先取消已预用的移动牌"
+      ? "先取消上次选好的移动道具"
       : later && can
-        ? "预用 · 下次合法掷骰生效"
+        ? "现在选好，下次掷骰时用"
         : !count
           ? "已用完"
           : automatic
             ? c.id === "free_pass"
-              ? "需付租时单独询问"
+              ? "交房租前会问你用不用"
               : c.id.endsWith("_coupon") && c.id !== "consumption_coupon"
                 ? "付款时可选用"
                 : "满足条件时自动生效"
@@ -87,9 +87,9 @@ export function itemDetails(g, p, i, btn) {
                     : p.roll
                       ? "请在掷骰前使用"
                       : p.turtle === g.round
-                        ? "本日移动受限"
+                        ? "中了乌龟卡，今天只能走一步"
                         : c.id === "turn"
-                          ? "还没有来路"
+                          ? "还没走过路，不能掉头"
                           : "导航已经生效"
                   : p.remaining
                     ? "请先走完剩余步数"
@@ -98,7 +98,7 @@ export function itemDetails(g, p, i, btn) {
                       : c.id === "emergency_withdrawal"
                         ? "没有可用存款"
                         : ["mine", "roadblock"].includes(c.id)
-                          ? "此处已有障碍或全图已满"
+                          ? "这里已有障碍，或地图上已有 4 处障碍"
                           : "目前没有可用目标";
   const reason =
     can ||
@@ -113,10 +113,10 @@ export function itemDetails(g, p, i, btn) {
           net: "室外静止时挂网",
           bell: "请在道具商城有余货时使用",
           checkout: "仅限酒店休息日",
-          crane: "需要一栋可搬住宅和一块可用自有住宅空地",
-          barter: "需要同款两件可用道具",
+          crane: "你得有一栋能搬的住宅和一块自己的住宅空地",
+          barter: "同一种道具至少要有两件能用",
           airdrop: "已有空投或空位不足",
-          home: "需要一栋不在脚下的自有住宅",
+          home: "你得在别处有一栋自己的住宅",
         }[c.id] || why;
   const action = queued
     ? btn("取消预用", "cancelPlan:" + p.planned.at, "full", p.ready || g.over)

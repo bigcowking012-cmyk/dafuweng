@@ -75,9 +75,9 @@ export function tell(g, p, event, info) {
     if (!q.readStories.includes(s.id)) q.readStories.push(s.id);
     const title = fill(s.title, fields),
       body = event.blocked
-        ? "护身盾及时生效，这一趟有惊无险。"
+        ? "护身盾替你挡了一下。你不用住院，保险公司也不会赔款。"
         : event.protectedLot
-          ? "理赔员赶在维修账单之前到了，保险已经处理好一切。"
+          ? "维修费由保险公司承担，楼还是原来的等级。"
           : fill(s.body, { ...fields, 街坊: friend?.name });
     const card = {
       trigger: p.id,
@@ -124,7 +124,7 @@ export function letters(g, p, ending = false) {
     const body = next.other && !story.flag ? next.other : next.body;
     const extra =
       s.id === "S05" && part === 2 && p.readStories.includes("C01")
-        ? "难怪信上那么写。"
+        ? "原来老船长让你留的座，是给它的。"
         : "";
     const card = {
       key: "story/" + story.day + "/" + s.id + "/" + part,

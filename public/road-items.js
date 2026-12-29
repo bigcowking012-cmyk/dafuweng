@@ -54,7 +54,7 @@ export function dropHint(g, i, trap = false) {
       "<header><b>已布设 · 经过触发</b></header>" +
       (g.traps[i] === "mine"
         ? "地雷 · 命中时扣 800 现金并停步，载具损坏。护身盾可抵挡，有保险可理赔。"
-        : "路障 · 立即停步，正常落脚。")
+        : "路障 · 走到这里就得停下，照常交租或办事。")
     );
   const item = deck[cards[g.drops?.[i]?.card]];
   return item

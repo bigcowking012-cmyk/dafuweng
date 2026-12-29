@@ -1,3 +1,4 @@
+import { insuranceStatus } from "./insurance.js";
 import { cards } from "./deck.js";
 import { $, btn, esc, fmt, money, icon } from "./hud.js";
 import { badge, purse, factoryScene, sea } from "./finance-art.js";
@@ -191,7 +192,7 @@ function banking(g, p, active) {
       stats(
         metric("周利率", tuning.bankRate * 100 + "%"),
         metric(
-          "本周已记日均",
+          "本周日均存款",
           done ? M(Math.round((p.daysBalance || 0) / done)) : "待结算",
         ),
         metric("预计本周利息", signed(estimate), "in"),
@@ -199,23 +200,23 @@ function banking(g, p, active) {
       ) +
       `<div class="weekDots">${Array.from({ length: tuning.week }, (_, i) => `<span class="${i < done ? "past" : i === done ? "today" : ""}">第 ${day - tuning.week + i + 1} 天</span>`).join("")}</div>` +
       row(
-        "第 " + day + " 天日末自动结息",
+        "第 " + day + " 天结束时发利息",
         "上周实收 " + signed(p.interest || 0),
       ) +
       hint(
-        "按每日期末正存款的平均值计息，零头结转，到账后自动复利。预计金额假定余下各日余额不变。",
+        "按每天结束时的存款取平均，欠款按 0 算。利息不足 1 元的部分留到下周，已到账的利息也能生息。预计利息假设本周余下几天的余额不变。",
       ) +
       row(
         "人身保险",
         p.cover >= g.round
-          ? "保障至第 " + p.cover + " 天"
-          : "未参保 · 停在海湾保险办理",
+          ? insuranceStatus(g.round, p.cover)
+          : "未投保 · 停在海湾保险或使用人身保单即可投保",
       );
   } else {
     const tip = force
-      ? `<div class="finWarning"><b>${deposit ? "存款欠款 · 必须存入" : "现金欠款 · 必须提款"}</b>　缺口 ${M(gap)} · 最低 ${M(need)}　${btn(deposit ? "一键存入" : "一键取出", "coverCash", "gold", ui.pending || !need)}<br>按最低额办理后　现金 ${M(p.cash - transfer)}　存款 ${M(p.bank + transfer)}</div>`
+      ? `<div class="finWarning"><b>${deposit ? "存款已透支，请先存钱" : "现金不够，请先取钱"}</b>　缺口 ${M(gap)} · 最低 ${M(need)}　${btn(deposit ? "一键存入" : "一键取出", "coverCash", "gold", ui.pending || !need)}<br>按最低额办理后　现金 ${M(p.cash - transfer)}　存款 ${M(p.bank + transfer)}</div>`
       : p.cash < 0 || p.bank < 0
-        ? hint("余额不足，剩余欠款可后续偿还 · 现在可离开银行")
+        ? hint("剩下的欠款可以以后再还，现在可以离开银行")
         : "";
     body = tip;
     ui.lo = -available;
@@ -410,8 +411,8 @@ function factoryView(g, f, p, k, marketData) {
   const info = f.weekly,
     last = p.investments?.[k]?.last;
   const warning = f.stage
-    ? `<div class="finWarning"><b>⚠ ${stages[f.stage]} · 暂停分红</b>　连续亏损 ${f.losses} 周，持续亏损最早第 ${Math.max(f.warned + tuning.warningDays, (info?.day || g.round) + (tuning.thresholds.at(-1) - f.losses) * tuning.week)} 天清算，仍可能恢复。
- <details><summary>查看清算规则</summary>连亏达 ${tuning.thresholds.at(-1)} 周且预警期满按清算时实际持股进行清算。每份按初始价的 ${tuning.distress[4].map((v) => v * 100).join("～")}% 结算，免手续费。</details></div>`
+    ? `<div class="finWarning"><b>⚠ ${stages[f.stage]} · 暂停分红</b>　连续亏损 ${f.losses} 周，如果继续亏损，最早第 ${Math.max(f.warned + tuning.warningDays, (info?.day || g.round) + (tuning.thresholds.at(-1) - f.losses) * tuning.week)} 天倒闭。扭亏后仍有机会恢复。
+ <details><summary>查看清算规则</summary>连续亏损满 ${tuning.thresholds.at(-1)} 周且预警期已过，工厂就会倒闭。到时你还持有的份额，每份按初始价的 ${tuning.distress[4].map((v) => v * 100).join("～")}% 结算，免手续费。</details></div>`
     : "";
   if (ui.tab === "reports")
     return (
@@ -519,9 +520,13 @@ function ticket(g, p, k, f, stock, m) {
       inc = $('[data-cmd="step:1"]');
     dec.disabled = n <= ui.lo || !!ui.pending;
     inc.disabled = n >= ui.hi || !!ui.pending;
-    dec.title = !cap ? "到访额度已用完" : !own ? "没有可卖股份" : "减少一份";
+    dec.title = !cap
+      ? "这次能交易的份数已用完"
+      : !own
+        ? "没有可卖股份"
+        : "减少一份";
     inc.title = !cap
-      ? "到访额度已用完"
+      ? "这次能交易的份数已用完"
       : !free
         ? "市场已售罄"
         : avail < -tradeValue(1, f.price, rate).value
@@ -575,7 +580,7 @@ function ticket(g, p, k, f, stock, m) {
         ? "等待确认"
         : leaving
           ? stock && p.visit !== "stock"
-            ? "不买卖，关闭股票"
+            ? "不买卖，关闭交易窗口"
             : "不买卖，离开交易所"
           : "确认" + status + " " + abs * 5 + "% · " + abs + " 份";
   };

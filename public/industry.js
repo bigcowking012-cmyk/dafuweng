@@ -86,7 +86,7 @@ export function interest(g, p) {
   p.daysBalance = 0;
   post(g, p, 0, p.interest, "港口银行 · 周利息", "利息");
   p.totalInterest = (p.totalInterest || 0) + p.interest;
-  p.notes.push("港口银行 · 本周利息入存款 +" + p.interest);
+  p.notes.push("港口银行 · 本周利息已存入银行 +" + p.interest);
 }
 export function construction(g, t, demand) {
   if (!t.lv || g.round - t.built >= tuning.purchaseDays || !t.built) return;
@@ -230,12 +230,12 @@ export function liquidate(g, f, payout, log, notes) {
     const lots = p.hold[f.id] || 0;
     if (lots) {
       (p.warnings ??= []).push(
-        f.name + " · 破产清算补偿入存款 +" + lots * payout,
+        f.name + " · 破产清算，补偿款已存入银行 +" + lots * payout,
       );
       post(g, p, 0, lots * payout, f.name + " · 清算补偿", "投资");
       delete p.basis[f.id];
       notes[p.id].push(
-        f.name + " 清算 " + lots + " 份，补偿入存款 +" + lots * payout,
+        f.name + " 清算 " + lots + " 份，补偿款已存入银行 +" + lots * payout,
       );
     }
     delete p.investments?.[f.id];

@@ -211,7 +211,7 @@ export function announce(g, p, esc) {
       (c.player
         ? " · 全城播报"
         : c.part > 1
-          ? " · 来信"
+          ? " · 续篇"
           : c.trigger != null && c.trigger !== p.id
             ? " · " + esc(g.players[c.trigger].name) + " 触发"
             : " · 停在命运格") +
@@ -219,7 +219,7 @@ export function announce(g, p, esc) {
       esc(c.title) +
       "</b>" +
       (c.previous
-        ? '<p class="previous">前情 · ' + esc(c.previous) + "</p>"
+        ? '<p class="previous">上回 · ' + esc(c.previous) + "</p>"
         : "") +
       "<p>" +
       esc(c.body) +

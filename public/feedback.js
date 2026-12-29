@@ -1,3 +1,4 @@
+import { coverageChange } from "./insurance.js";
 import { pictogram } from "./icons.js";
 import { tuning } from "./industry.js";
 import { deck } from "./deck.js";
@@ -367,9 +368,9 @@ export function feedback(
     coins(diff > 0 ? a : origin, diff > 0 ? origin : a);
   } else if (p.loan && !prev.loan) note("贷款到账", origin);
   else if (p.cover > prev.cover)
-    note("保障至第 " + p.cover + " 天", origin, "used");
+    note(coverageChange(g.round, prev.cover, p.cover), origin, "used", 2000);
   if (p.accident && prev.accident !== p.accident.id && p.accident.covered)
-    note("保险赔付 · 存款 +" + amount(p.accident.value), origin);
+    note("保险赔款已存入银行 +" + amount(p.accident.value), origin);
 }
 export function foldPaper(short) {
   const button = $('[data-cmd="paper"]'),

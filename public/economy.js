@@ -402,7 +402,7 @@ export function economy(g, log, notes) {
             f.name +
               " · " +
               stages[f.stage] +
-              " · 存款周分红 +" +
+              " · 本周分红已存入银行 +" +
               div +
               " · 新价 " +
               next,
@@ -432,10 +432,10 @@ export function economy(g, log, notes) {
     f.change = f.price - old;
     f.news = event
       ? [
-          ["市场担忧贷款逾期", "新商圈带来开户潮"],
-          ["风暴预警引发理赔担忧", "安全季带动投保意愿"],
-          ["新院区交付延期", "康复中心获捐设备"],
-          ["物流延误，补货承压", "联名礼盒热销"],
+          ["没按时还贷的人多了", "新商圈开业，商户排队开户"],
+          ["风暴将至，保险公司可能要多赔钱", "码头新开保险柜台，投保人数增加"],
+          ["新院区推迟开门", "康复中心获捐设备"],
+          ["货船晚点，几家店都断了货", "联名礼盒热销"],
         ][i][Number(newsChange > 0)] +
         (newsChange > 0 ? " +5" : " −5") +
         " 个百分点 · 收盘" +
@@ -445,7 +445,7 @@ export function economy(g, log, notes) {
       : "随市场波动";
     if (correction)
       f.news +=
-        " · 卡片修正 " + (correction > 0 ? "+" : "") + correction + " 个百分点";
+        " · 红卡或黑卡影响 " + (correction > 0 ? "+" : "") + correction + " 个百分点";
     const quotes = (f.quotes ??= []);
     quotes.push({
       day: g.round,

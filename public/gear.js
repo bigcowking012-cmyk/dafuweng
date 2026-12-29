@@ -31,12 +31,12 @@ export function loseVehicle(g, p) {
   const { id } = p.vehicle;
   delete p.vehicle;
   delete p.charge;
-  let result = deck[cards[id]].name + "损失 · 已恢复步行";
+  let result = "失去" + deck[cards[id]].name + "，改为步行";
   if (p.cover >= g.round) {
     const price = shopPrices[id];
     post(g, p, 0, price, "保险赔付 · " + deck[cards[id]].name);
     g.insurance.claims += price;
-    result += " · 车辆赔款入存款 +" + price;
+    result += " · 车辆赔款已存入银行 +" + price;
   }
   return result;
 }
@@ -141,7 +141,7 @@ export function useGear(g, p, id, k, now, locked) {
     case "net":
       p.netDay = g.round;
       p.net = true;
-      return "已挂网";
+      return "网已备好，经过第一件道具时自动捞起";
     case "bell":
       p.shelf = p.shelf.map((item) => (item.sold ? item : shelfItem()));
       p.shopSerial++;
@@ -213,7 +213,7 @@ export function openDay(g) {
         p.notes.push("全城掉头 · 已沿来路转向");
       }
     delete g.reverseDay;
-    g.announcements.push("全城掉头 · 有来路的直道玩家已转向");
+    g.announcements.push("全城掉头 · 直路上的玩家沿来路返回，岔路口的人不变");
   }
   for (const p of g.players) if (p.charge?.day < g.round) delete p.charge;
   const air = g.airdrop;

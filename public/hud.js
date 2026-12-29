@@ -1,3 +1,4 @@
+import { insuredDays, insuranceStatus } from "./insurance.js";
 import { stateName, nightsLeft } from "./stays.js";
 import { stockFeeText } from "./economy.js";
 import { eligible } from "./auction.js";
@@ -81,10 +82,10 @@ export function calendar(g, p) {
   html(
     "#bar",
     `<span>${icon("sun")} 第 <strong>${String(g.round).padStart(2, "0")}</strong> / ${g.limit || "∞"} 天</span>
- <span class="week" tabindex="0" data-tip="第 ${g.round + left - 1} 天结束时，银行按每日正存款的均值结息，工厂按原持股分红。第 ${g.round + left} 天开始时展示周报。">
+ <span class="week" tabindex="0" data-tip="第 ${g.round + left - 1} 天结束时，银行按本周日均存款发利息，工厂按当天开始时持有的份数分红。第 ${g.round + left} 天开始时展示周报。">
  <i>${Array.from({ length: tuning.week }, (_, j) => '<i class="' + (j < current ? "on" : "") + '"></i>').join("")}</i>${left === 1 ? "明日周报" : left + " 天后周报"}</span>
  <span>${icon("clock")}<b id="clock"></b></span>
- ${p.cover >= g.round ? "<span>保至 " + p.cover + " 天</span>" : ""}`,
+ ${p.cover >= g.round ? `<span tabindex="0" data-tip="人身保险 · ${insuranceStatus(g.round, p.cover)}">保险剩 ${insuredDays(g.round, p.cover)} 天</span>` : ""}`,
   );
 }
 function breakdown(g, q) {

@@ -71,7 +71,7 @@ export const businesses = [
   [
     "游乐园",
     [650, 900, 1200, 1550, 1950],
-    "访客抽取 0～6 倍奖金，由业主支付。",
+    "访客抽奖，奖金由业主支付，也可能没中奖。",
   ],
   ["美食城", [300, 390, 480, 570, 660], "下次普通骰获得额外步数。"],
 ];
@@ -515,7 +515,7 @@ export function improve(g, t) {
 export function damage(g, t, outcome = {}) {
   if (take(g.players[t.owner], "property_insurance")) {
     outcome.protectedLot = true;
-    return t.name + " · 地产保单抵消损失";
+    return t.name + " · 用掉一份地产保单，建筑没有降级";
   }
   t.lv--;
   if (!t.lv && g.policy?.id === "material_shortage") t.buildPct = 100;
@@ -644,7 +644,7 @@ function visit(g, p, t) {
     record(g, p, text);
   }
   if (k === 2 && !buildSites(g, p).length)
-    return outcome("没有可升级地产 · 免施工费");
+    return outcome("你没有能升级的地产，这次不收施工费。");
   const coupon = !self && take(p, "consumption_coupon");
   const price = self ? 0 : coupon ? Math.floor(fee(t) / 2) : fee(t);
   if (price) payOwner(g, p, t, price, feeNames[k]);
@@ -664,9 +664,9 @@ function visit(g, p, t) {
     result =
       "第 " +
       p.hotelDay +
-      " 天住宿，正常第 " +
+      " 天住宿，不能移动。第 " +
       (p.hotelDay + 1) +
-      " 天从门口出发";
+      " 天从酒店门口出发";
   } else if (k === 1 || k === 3) {
     const tier = k === 1 ? rarity(common, rare) : rarity(40, labRare);
     if (k === 3 && !tier) result = "研发失败，未获得道具";
@@ -676,25 +676,28 @@ function visit(g, p, t) {
     }
   } else if (k === 2) {
     (p.jobs ??= []).push(g.round + wait);
-    result = "施工委托 · 第 " + (g.round + wait) + " 天交付";
+    result = "施工队已接单，第 " + (g.round + wait) + " 天随机帮你升级一处地产";
   } else if (k === 4) {
     prize = self ? 0 : random(7) * unit;
     operatingDebit(g, owner, prize, "游乐园派彩");
     post(g, p, prize, 0, "游乐园奖金", "地产");
     result = self
-      ? "业主游玩，净额 0"
-      : "现金奖金 +" + prize + " · 游客净额 " + (prize - price);
+      ? "自家游乐园免费玩，不参加抽奖"
+      : prize
+        ? "你抽中了 " + prize + " 元现金"
+        : "这次没中奖";
   } else if (k === 5) {
     p.bonus += bonus;
-    result = "下次普通骰 +" + bonus + " 步，遥控骰不消耗";
+    result = "下次普通骰 +" + bonus + " 步。用遥控骰时，这份奖励留到下次";
   }
   const ledger =
     cost || k === 4
-      ? " · 业主存款实收 " +
+      ? " · 业主收到 " +
         price +
-        (cost ? " · 存款扣运营成本 " + cost : " · 存款支付奖金 " + prize) +
-        " · 净额 " +
-        (price - prize - cost)
+        (cost ? " · 经营成本 " + cost : " · 支付奖金 " + prize) +
+        " · 业主存款" +
+        (price - prize - cost >= 0 ? " +" : " −") +
+        Math.abs(price - prize - cost)
       : "";
   if (ledger && !self) owner.notes.push(t.name + ledger);
   if (price && ledger) g.payments.at(-1).ledger = ledger;
@@ -703,7 +706,10 @@ function visit(g, p, t) {
       businesses[k][0] +
       (self
         ? " · 业主免服务费"
-        : " · 现金 −" + price + "，业主存款 +" + price) +
+        : " · 你支付了 " +
+          price +
+          " 元现金" +
+          (ledger ? "" : "，已存入业主账户")) +
       " · " +
       result +
       ledger,
