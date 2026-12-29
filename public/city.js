@@ -55,13 +55,13 @@ export const businesses = [
   [
     "大酒店",
     [400, 550, 700, 850, 1000],
-    "访客次日住宿，不能移动。业主免住宿。",
+    "访客住一晚，明天不能移动。业主不用住店。",
   ],
-  ["大商场", [420, 650, 950, 1300, 1750], "每次获得一件道具。"],
+  ["大商场", [420, 650, 950, 1300, 1750], "随机买到一件道具。"],
   [
     "建筑公司",
     [650, 800, 950, 1150, 1300],
-    "到期在全图随机免费升级自己的一处地产。",
+    "从你的地产里随机选一处升 1 级，不再收升级费。",
   ],
   [
     "研究所",
@@ -73,7 +73,7 @@ export const businesses = [
     [650, 900, 1200, 1550, 1950],
     "访客抽奖，奖金由业主支付，也可能没中奖。",
   ],
-  ["美食城", [300, 390, 480, 570, 660], "下次普通骰获得额外步数。"],
+  ["美食城", [300, 390, 480, 570, 660], "下次掷普通骰子时多走几步。"],
 ];
 export function service(k, lv) {
   const cost = k === 1 || k === 3 ? lv * 100 : 0;
@@ -86,7 +86,7 @@ export function service(k, lv) {
   const info = [
     "住宿 1 天",
     "普通 " + common + "% · 稀有 " + rare + "% · 珍贵 " + (lv + 1) + "%",
-    wait + " 天后交付",
+    wait + " 天后开工",
     "稀有 " + labRare + "% · 珍贵 " + (lv + 4) + "%",
     "奖金 0～" + unit * 6,
     "普通骰 +" + bonus + " 步",
@@ -544,10 +544,10 @@ export const salePrice = (g, t) =>
 export const visibleOwner = (g, t) =>
   t.owner >= 0 ? t.owner : (g.auctions[t.parcel]?.members[0] ?? -1);
 
-export function record(g, p, text) {
+export function record(g, p, text, summary) {
   p.effect = text;
   p.notes.push(text);
-  g.live.unshift(p.name + " · " + text);
+  g.live.unshift(summary ?? `${p.name}的记录 · ${text}`);
 }
 const feeNames = ["住宿费", "购物款", "施工费", "研发费", "游乐园门票", "餐费"];
 function payOwner(g, p, t, amount, label, parts = [[t.parcel, amount]]) {
@@ -566,7 +566,9 @@ function payOwner(g, p, t, amount, label, parts = [[t.parcel, amount]]) {
   const owner = g.players[t.owner];
   post(g, p, -amount, 0, t.name + " · 支付" + label, "地产");
   post(g, owner, 0, amount, t.name + " · 收到" + p.name + "的" + label, "地产");
-  owner.notes.push(t.name + " " + label + " · 存款 +" + amount);
+  owner.notes.push(
+    `${p.name} 在${t.name}付了 ${amount} 元${label}，钱已存入你的银行账户。`,
+  );
   if (!t.big) {
     (p.rents ??= []).push({ day: g.round, id: t.owner });
     p.rents = p.rents.slice(-4);
@@ -590,6 +592,11 @@ function payOwner(g, p, t, amount, label, parts = [[t.parcel, amount]]) {
 }
 const buildSites = (g, p) =>
   g.board.filter((a) => a.owner === p.id && canImprove(g, a));
+function reportJob(g, p, text) {
+  if (p.workReport?.day !== g.round) p.workReport = { day: g.round, lines: [] };
+  p.workReport.lines.push(text);
+  record(g, p, text);
+}
 export function completeJob(g, p, kind, site) {
   const t = g.board[site];
   if (
@@ -607,14 +614,31 @@ export function completeJob(g, p, kind, site) {
   t.kind = kind;
   delete p.project;
   improve(g, t);
-  record(g, p, t.name + " 免费竣工 · " + businesses[kind][0]);
+  reportJob(
+    g,
+    p,
+    `建筑公司在${t.name}建好了 1 级${businesses[kind][0]}，你不用再付建设费。`,
+  );
   deliver(g, p);
   return true;
 }
+const waitingText =
+  "今天没有可以升级的地产。建筑公司会保留订单，每天早上再看一次，不会重复收费。";
 export function deliver(g, p) {
   while (p.jobs?.some((day) => day <= g.round) && p.project == null) {
     const t = choose(buildSites(g, p));
-    if (!t) return;
+    if (!t) {
+      // Explain the delay once, then keep the outstanding job in the HUD.
+      if (
+        p.jobs.includes(g.round) &&
+        !(
+          p.workReport?.day === g.round &&
+          p.workReport.lines.includes(waitingText)
+        )
+      )
+        reportJob(g, p, waitingText);
+      return;
+    }
     p.jobs.splice(
       p.jobs.findIndex((day) => day <= g.round),
       1,
@@ -624,7 +648,13 @@ export function deliver(g, p) {
       return;
     }
     improve(g, t);
-    record(g, p, t.name + " 免费竣工 · " + t.lv + " 级");
+    reportJob(
+      g,
+      p,
+      t.lv === 1
+        ? `建筑公司在${t.name}盖好了 1 级住宅，你不用再付建设费。`
+        : `建筑公司把${t.name}的${t.big ? businesses[t.kind][0] : "住宅"}从 ${t.lv - 1} 级升到了 ${t.lv} 级，你不用再付升级费。`,
+    );
   }
 }
 function visit(g, p, t) {
@@ -632,24 +662,47 @@ function visit(g, p, t) {
     owner = g.players[t.owner],
     self = p === owner;
   const { cost, bonus, unit, wait, common, rare, labRare } = service(k, t.lv);
-  function outcome(text) {
+  function outcome(headline, result, payment, extra = "", paid = 0) {
+    const text = [result, payment, k === 1 || k === 3 ? "" : extra]
+      .filter(Boolean)
+      .join("");
     p.serviceNotice = {
       day: g.round,
       level: t.lv,
       title: businesses[k][0],
       name: t.name,
-      text,
       kind: k,
+      headline,
+      result,
+      payment,
+      extra,
+      text,
     };
-    record(g, p, text);
+    const name = `${t.name}的${businesses[k][0]}`;
+    record(
+      g,
+      p,
+      `${name} · ${text}`,
+      paid
+        ? `${p.name}在${name}付给${owner.name} ${paid} 元${feeNames[k]}。`
+        : `${p.name}停在了${name}，不用付费。`,
+    );
+    // Keep the controls short. The full receipt stays in the personal log.
+    p.effect = k === 1 || k === 3 ? result : headline;
   }
   if (k === 2 && !buildSites(g, p).length)
-    return outcome("你没有能升级的地产，这次不收施工费。");
+    return outcome(
+      "建筑公司没有接单",
+      "你现在没有可以升级的地产。",
+      "没有收施工费，也没有使用消费券。",
+    );
   const coupon = !self && take(p, "consumption_coupon");
   const price = self ? 0 : coupon ? Math.floor(fee(t) / 2) : fee(t);
   if (price) payOwner(g, p, t, price, feeNames[k]);
   operatingDebit(g, owner, cost, t.name + " · 经营成本");
-  let result = "",
+  let headline,
+    result,
+    extra = "",
     prize = 0;
   if (k === 0) {
     if (self) return;
@@ -661,59 +714,58 @@ function visit(g, p, t) {
       entered: g.round,
       until: g.round + 2,
     };
-    result =
-      "第 " +
-      p.hotelDay +
-      " 天住宿，不能移动。第 " +
-      (p.hotelDay + 1) +
-      " 天从酒店门口出发";
+    headline = "你已入住酒店";
+    result = `第 ${p.hotelDay} 天你要留在酒店住宿，不能移动。第 ${p.stay.until} 天从酒店门口出发。`;
+    extra = "住店期间仍能收租、交易股票和使用非移动道具。";
   } else if (k === 1 || k === 3) {
     const tier = k === 1 ? rarity(common, rare) : rarity(40, labRare);
-    if (k === 3 && !tier) result = "研发失败，未获得道具";
-    else {
+    if (k === 3 && !tier) {
+      headline = "研究所公布了实验结果";
+      result = "研发失败，你没有拿到道具。这次的研发费不会退还。";
+      if (self) result = "研发失败了，这次没有获得道具。";
+    } else {
       const card = drawCard(p, tier);
-      result = ["普通", "稀有", "珍贵"][tier] + " · " + card.name + " +1";
+      headline = k === 1 ? "你领到了一件道具" : "研发成功了";
+      result = `你获得了 1 件${["普通", "稀有", "珍贵"][tier]}道具「${card.name}」，已放进道具栏。`;
+      extra = card.description;
     }
   } else if (k === 2) {
     (p.jobs ??= []).push(g.round + wait);
-    result = "施工队已接单，第 " + (g.round + wait) + " 天随机帮你升级一处地产";
+    headline = "施工队已接单";
+    result = `第 ${g.round + wait} 天，施工队会从你的地产中随机挑一处升 1 级。你不用再付升级费。`;
+    extra =
+      "如果那天没有能升级的地产，订单会保留。等有地可建时，施工队会自动开工。";
   } else if (k === 4) {
     prize = self ? 0 : random(7) * unit;
-    operatingDebit(g, owner, prize, "游乐园派彩");
+    operatingDebit(g, owner, prize, "游乐园发放奖金");
     post(g, p, prize, 0, "游乐园奖金", "地产");
-    result = self
-      ? "自家游乐园免费玩，不参加抽奖"
+    headline = self
+      ? "欢迎回到自家游乐园"
       : prize
-        ? "你抽中了 " + prize + " 元现金"
+        ? "你的门票中奖了"
         : "这次没中奖";
+    result = self
+      ? "业主不能参加抽奖。"
+      : prize
+        ? `你领到了 ${prize} 元奖金。扣掉门票后，你的现金${price === prize ? "没有变化" : (price > prize ? "少了 " : "多了 ") + Math.abs(price - prize) + " 元"}。`
+        : "门票已经用过了，这次没有奖金。";
   } else if (k === 5) {
     p.bonus += bonus;
-    result = "下次普通骰 +" + bonus + " 步。用遥控骰时，这份奖励留到下次";
+    headline = "吃饱了，走得更远了";
+    result = `下次掷普通骰子时，你能多走 ${bonus} 步。如果先用遥控骰，奖励会留到下次掷普通骰子时再用。`;
   }
-  const ledger =
-    cost || k === 4
-      ? " · 业主收到 " +
-        price +
-        (cost ? " · 经营成本 " + cost : " · 支付奖金 " + prize) +
-        " · 业主存款" +
-        (price - prize - cost >= 0 ? " +" : " −") +
-        Math.abs(price - prize - cost)
-      : "";
-  if (ledger && !self) owner.notes.push(t.name + ledger);
-  if (price && ledger) g.payments.at(-1).ledger = ledger;
-  outcome(
-    (coupon ? "消费券 · 节省 " + (fee(t) - price) + " 元 · " : "") +
-      businesses[k][0] +
-      (self
-        ? " · 业主免服务费"
-        : " · 你支付了 " +
-          price +
-          " 元现金" +
-          (ledger ? "" : "，已存入业主账户")) +
-      " · " +
-      result +
-      ledger,
-  );
+  const payment = self
+    ? cost
+      ? `你是业主，免付服务费。经营成本 ${cost} 元已从你的存款中扣除。`
+      : "你是这里的业主，不用付费。"
+    : `${coupon ? `消费券帮你省了 ${fee(t) - price} 元。` : ""}你用现金付了 ${price} 元${feeNames[k]}。这笔钱已存入业主「${owner.name}」的银行账户。`;
+  if (cost || k === 4) {
+    const net = price - prize - cost;
+    const ledger = `${cost ? `经营成本为 ${cost} 元` : `发放奖金 ${prize} 元`}，你的存款${net === 0 ? "没有变化" : (net > 0 ? "增加了 " : "减少了 ") + Math.abs(net) + " 元"}。`;
+    if (!self) owner.notes.push(t.name + " · " + ledger);
+    if (price) g.payments.at(-1).ledger = ledger;
+  }
+  outcome(headline, result, payment, extra, price);
 }
 export function land(g, p) {
   const t = g.board[parcel(p.pos)];
@@ -722,7 +774,7 @@ export function land(g, p) {
     if (t.big) return t.lv > 0 ? visit(g, p, t) : undefined;
     if (t.owner === p.id) return;
     const amount = rent(t, g);
-    if (!amount) return record(g, p, "查封期间免租");
+    if (!amount) return record(g, p, "这里已被查封，你不用交过路费。");
     p.rentDue = { amount, parts: contributors(t, g), end: p.landedAt + 8500 };
     if (!p.cards[cards.free_pass]) resolveRent(g, p, false);
   } else if (t.base === "park") {
@@ -756,19 +808,16 @@ export function resolveRent(g, p, use) {
     large: amount >= 1500 || (p.cash >= 0 && after < 0),
     atBank: t.office === "bank",
   };
-  if (free) record(g, p, "免租券 · 免付 " + due.amount);
+  if (free) record(g, p, "你用免租券省下了过路费 " + due.amount + " 元。");
   else {
     if (amount) payOwner(g, p, t, amount, "过路费", due.parts);
     record(
       g,
       p,
-      (reduced ? "减租券 · " : "") +
-        "过路费 · 现金 −" +
-        amount +
-        "，" +
-        g.players[t.owner].name +
-        " 存款 +" +
-        amount,
+      (reduced ? `减租券帮你省下了 ${due.amount - amount} 元。` : "") +
+        (amount
+          ? `你向${g.players[t.owner].name}支付了 ${amount} 元过路费，已从现金中扣除。`
+          : "这次不用交过路费。"),
     );
   }
   return true;

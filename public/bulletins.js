@@ -143,15 +143,25 @@ export function announce(g, p, esc) {
     const rows = slip.parts
       .map(
         ([site, amount], i) =>
-          `<div><span>${g.board[site].name} · ${i ? "同街半租" : "本地全租"}</span><b>¥ ${amount}</b></div>`,
+          `<div><span>${g.board[site].name} · ${i ? "同一房东的同街房产，收一半" : "你停在这里，收全额"}</span><b>¥ ${amount}</b></div>`,
       )
       .join("");
     push({
       key: slip.key,
       tone: 1,
       duration: 6000,
-      html: `<small>晴港市 · 过路费账单</small><h2>付给 ${esc(g.players[slip.owner].name)}　¥ ${slip.amount.toLocaleString()}</h2><section class="tollRows">${rows}${slip.card ? `<div>${slip.card}<b>−¥ ${slip.total - slip.amount}</b></div>` : ""}</section><strong>现金　${slip.before.toLocaleString()} → ${slip.after.toLocaleString()}</strong>${continueHint}`,
+      html: `<small>晴港市 · 过路费账单</small><h2>已付给 ${esc(g.players[slip.owner].name)}　¥ ${slip.amount.toLocaleString()}</h2><section class="tollRows">${rows}${slip.card ? `<div>${slip.card}<b>−¥ ${slip.total - slip.amount}</b></div>` : ""}</section><strong>现金　${slip.before.toLocaleString()} → ${slip.after.toLocaleString()}</strong>${continueHint}`,
     });
+  }
+  if (p.workReport?.day === g.round) {
+    p.workReport.lines.forEach((line, i) =>
+      push({
+        key: `work/${g.round}/${i}`,
+        tone: 2,
+        duration: 6000,
+        html: `<small>建筑公司 · 第 ${g.round} 天</small><h2>你的施工订单</h2><p>${esc(line)}</p>${continueHint}`,
+      }),
+    );
   }
   if (p.serviceNotice?.day === g.round) {
     const s = p.serviceNotice;
@@ -160,18 +170,10 @@ export function announce(g, p, esc) {
       tone: 2,
       building: s,
       duration: 6000,
-      html:
-        '<canvas class="venuePic" width="264" height="174"></canvas>' +
-        "<small>" +
-        esc(s.name) +
-        " · " +
-        s.level +
-        " 级</small><b>" +
-        esc(s.title) +
-        "</b><p>" +
-        esc(s.text) +
-        "</p>" +
-        continueHint,
+      html: `<canvas class="venuePic" width="264" height="174"></canvas>
+        <small>${esc(s.name)} · ${s.level} 级${esc(s.title)}</small>
+        <h2>${esc(s.headline)}</h2>
+        <section class="visitReceipt"><p>${esc(s.result)}</p><p class="paid">${esc(s.payment)}</p>${s.extra ? `<p class="explain">${esc(s.extra)}</p>` : ""}</section>${continueHint}`,
     });
   }
   if (p.exam?.day === g.round) {
@@ -180,7 +182,7 @@ export function announce(g, p, esc) {
       key: "exam/" + g.round,
       tone: 0,
       duration: 6500,
-      html: `<div class="charged"><small>晴港夜校 · 林老师的成绩单</small><h2>${die ? (passed ? "恭喜升学！" : "再接再厉") : "博士返校分享"}</h2>${die ? `<p>掷出 ${die} 点 · 累计 ${points} 点 · 通过率 ${chance}%</p><p>${passed ? "新学段从零开始" : "进度保留，下次继续"}</p>` : ""}<strong>${degrees[level]} · 每周补贴 ¥${level * 100}</strong></div>${continueHint}`,
+      html: `<div class="charged"><small>晴港夜校 · 林老师的成绩单</small><h2>${die ? (passed ? "恭喜你升学了！" : "这次没通过，进度已保留") : "你已读完博士，今天回校分享经验"}</h2>${die ? `<p>你掷出了 ${die} 点，学习进度达到 ${points} 点。这次有 ${chance}% 的机会升学。</p><p>${passed ? "升学后，学习进度从 0 点重新算。" : "下次来夜校，从这次的进度接着学。"}</p>` : ""}<strong>${degrees[level]} · 每周补贴 ¥${level * 100}</strong></div>${continueHint}`,
     });
   }
   if (p.charge?.day === g.round + 1) {
@@ -189,7 +191,7 @@ export function announce(g, p, esc) {
       key: "charge/" + g.round,
       tone: 0,
       duration: 6000,
-      html: `<div class="charged"><span>${"⚀⚁⚂⚃⚄⚅"[steps - 1]}</span><b>充电站 · 掷出 ${steps} 点</b><p>现金 −${fee} 元</p><strong>第 ${day} 天移动 +${steps} 步</strong></div>${continueHint}`,
+      html: `<div class="charged"><span>${"⚀⚁⚂⚃⚄⚅"[steps - 1]}</span><b>充电站 · 掷出 ${steps} 点</b><p>你付了 ${fee} 元现金充电。</p><strong>第 ${day} 天，你有车就能多走 ${steps} 步</strong></div>${continueHint}`,
     });
   }
   if (p.wreck?.day === g.round) messages.push(p.wreck.result);
@@ -241,7 +243,10 @@ export function announce(g, p, esc) {
     if (rows.length)
       push({
         key: group + "/" + g.round + "/" + rows.join("|"),
-        html: "<b>海湾动态</b>" + rows.map(esc).join("<br>") + continueHint,
+        html:
+          `<b>${group === "city" ? "全城公告" : "与你有关的消息"}</b>` +
+          rows.map((s) => `<p>${esc(s)}</p>`).join("") +
+          continueHint,
         tone: 0,
         duration: 4200,
       });
@@ -296,7 +301,7 @@ export function eventBar(g, p, esc) {
       "全城掉头",
       g.reverseDay,
       g.reverseDay,
-      "明天有来路的直道玩家一起掉头",
+      "明天，停在直路上的玩家会沿原路返回。停在岔路口的玩家仍可选路。",
     );
   if (g.airdrop)
     chip(
@@ -337,7 +342,7 @@ export function eventBar(g, p, esc) {
       "公园盖章 +350",
       p.postcard - 4,
       p.postcard,
-      "停在公园额外获得 350 现金，限一次。",
+      "下次停在公园时，你会多领 350 元现金。只能领一次。",
     );
   const content = g.sale
     ? ""
@@ -364,11 +369,11 @@ export function eventBar(g, p, esc) {
       t.lv +
       " · ¥" +
       valueOfLot(t) +
-      "<br>原街 " +
+      "<br>原街道房产数 " +
       count(t) +
       "→" +
       (count(t) - 1) +
-      " · 新街 " +
+      " · 新街道房产数 " +
       count(lots[1 - i]) +
       "→" +
       (count(lots[1 - i]) + 1)
@@ -378,7 +383,7 @@ export function eventBar(g, p, esc) {
     storyBackdrop(illustration({ id: "property_swap" }).scene) +
     "<b>" +
     esc(g.players[s.ids[0]].name) +
-    " 抽中命运 · 地产互换</b><p>双方同意才换地，不补差价，超时取消。</p> <small data-time='" +
+    " 抽中命运 · 地产互换</b><p>你们都同意，才会交换下面两处地产。双方不用补差价。有人拒绝或超时，地产就留在原主手里。</p> <small data-time='" +
     s.end +
     "'></small><p>" +
     summaries.join("</p><p>") +
@@ -393,7 +398,7 @@ export function eventBar(g, p, esc) {
               '" data-offer="' +
               s.end +
               '">' +
-              (n ? "同意互换" : "保留原地") +
+              (n ? "同意互换" : "不换") +
               "</button>",
           )
           .join(" "));

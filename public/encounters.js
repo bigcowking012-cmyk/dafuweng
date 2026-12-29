@@ -26,6 +26,16 @@ import { admit, resting } from "./stays.js";
 import { tell } from "./stories.js";
 import { news } from "./story-data.js";
 
+// A transfer changes both balances but does not change the player's wealth.
+function accountResult(cash, bank) {
+  if (cash && cash === -bank)
+    return cash > 0
+      ? `从银行取出了 ${cash} 元现金。`
+      : `把 ${-cash} 元现金存进了银行。`;
+  const amount = cash || bank;
+  return `${cash ? "现金" : "银行存款"}${amount > 0 ? "增加了" : "减少了"} ${Math.abs(amount)} 元。`;
+}
+
 const accidents = {
   fall: ["意外摔伤", 300],
   crash: ["交通事故", 800],
@@ -44,16 +54,16 @@ export function hurt(g, p, type, id, source = "road") {
   if (!blocked) {
     p.accident = { id, covered, value, source };
     if (source === "fate")
-      result = admit(g, p, "hospital", type === "fall" ? 1 : 2) + " · 住院免费";
+      result = admit(g, p, "hospital", type === "fall" ? 1 : 2) + "住院免费。";
     else {
       post(g, p, -value, 0, name);
-      result = name + " · 现金 −" + value;
+      result = `${name}，付了 ${value} 元现金。`;
     }
     if (covered) {
       post(g, p, 0, value, "保险赔付 · " + name);
       g.insurance.claims += value;
-      result += " · 保险赔款已存入银行 +" + value;
-    } else if (source === "fate") result += " · 未投保，无赔款";
+      result += `保险公司赔了 ${value} 元，已存入银行。`;
+    } else if (source === "fate") result += "你没有投保，不能领取赔款。";
   }
   if (!blocked && p.vehicle && ["mine", "crash"].includes(type)) {
     result += " · " + loseVehicle(g, p);
@@ -140,7 +150,9 @@ function effects(g, p, key, info, now) {
   function upgrade(t) {
     info.siteName = t.name;
     improve(g, t);
-    return t.name + " 免费从 " + (t.lv - 1) + " 级升到 " + t.lv + " 级";
+    return t.lv === 1
+      ? `${t.name}免费建起了 1 级住宅。`
+      : `${t.name}从 ${t.lv - 1} 级免费升到了 ${t.lv} 级。`;
   }
   const other = g.players.filter((q) => q !== p);
   const heldCards = p.cards.flatMap((n, i) =>
@@ -219,15 +231,10 @@ function effects(g, p, key, info, now) {
         "命运 · " + info.name,
         cash === -bank ? "转账" : "其他",
       );
-      return [
-        ["现金", cash],
-        ["存款", bank],
-      ]
-        .filter(([, n]) => n)
-        .map(([k, n]) => k + (n > 0 ? " +" : " −") + Math.abs(n))
-        .join(" · ");
+      return accountResult(cash, bank);
     };
-  const grant = (id) => () => give(p, cards[id]) + " +1";
+  const grant = (id) => () =>
+    `你获得了「${give(p, cards[id])}」，已放进道具栏。`;
   const pool = {
     found_cash: transfer(500),
     bonus: transfer(800),
@@ -240,7 +247,7 @@ function effects(g, p, key, info, now) {
     investment_loss: loss > 0 && transfer(0, -loss),
     renovation: selected(homes.filter(can), upgrade),
     business_renovation: selected(shops.filter(can), upgrade),
-    rare_card: () => drawCard(p, 1).name + " +1",
+    rare_card: () => `你获得了稀有道具「${drawCard(p, 1).name}」。`,
     insurance_gift: () => insureFree(g, p),
     travel_bonus:
       !p.ride &&
@@ -263,7 +270,7 @@ function effects(g, p, key, info, now) {
     ),
     lost_card: selected(heldCards, (i) => {
       take(p, deck[i].id);
-      return deck[i].name + " −1";
+      return `你丢掉了 1 件「${deck[i].name}」。`;
     }),
     fall: () => injury("fall"),
     crash: () => injury("crash"),
@@ -271,17 +278,17 @@ function effects(g, p, key, info, now) {
       !p.slow &&
       (() => {
         p.slow = 2;
-        return "下次移动 −2 步，至少 1 步";
+        return "下次出发时少走 2 步，最少也能走 1 步。";
       }),
     save_cash: save > 0 && transfer(-save, save),
     pocket_money: withdraw > 0 && transfer(withdraw, -withdraw),
-    ordinary_day: () => "平安无事 · 无收支",
+    ordinary_day: () => "今天没有额外的收入或支出。",
     found_item: () => {
       const fresh = deck.filter((c) => !c.tier && !p.cards[c.index]);
-      return (
-        (fresh.length ? give(p, choose(fresh).index) : drawCard(p, 0).name) +
-        " +1"
-      );
+      const name = fresh.length
+        ? give(p, choose(fresh).index)
+        : drawCard(p, 0).name;
+      return `你捡到了「${name}」，已放进道具栏。`;
     },
     shopping_discount:
       g.board.some((t) => t.owner >= 0 && t.owner !== p.id && t.big && t.lv) &&
@@ -300,10 +307,10 @@ function effects(g, p, key, info, now) {
       info.partner = q;
       const a = drawCard(p, 0),
         b = drawCard(q, 0);
-      info.partnerResult = "邻里联欢 · " + b.name + " +1";
+      info.partnerResult = "邻里联欢送给你一件道具「" + b.name + "」。";
       q.notes.push(info.partnerResult);
       info.public = p.name + " 和 " + q.name + " 各得一件普通道具";
-      return "你获得了" + a.name + "，" + q.name + "也领到了一件道具";
+      return "你获得了「" + a.name + "」，" + q.name + "也领到了一件道具。";
     }),
     port_trespass: () => admit(g, p, "police", 1),
     forged_permit: () => admit(g, p, "police", 2),
@@ -314,7 +321,9 @@ function effects(g, p, key, info, now) {
         const n = Math.min(500, p.loan.amount);
         p.loan.amount -= n;
         if (!p.loan.amount) p.loan = null;
-        return "贷款少还 " + n + " 元 · 还欠 " + (p.loan?.amount || 0) + " 元";
+        return p.loan
+          ? `银行减免了 ${n} 元贷款。第 ${p.loan.due} 天你还要还 ${p.loan.amount} 元。`
+          : `银行免去了最后 ${n} 元贷款，你不用再还钱了。`;
       }),
     hardship_aid:
       p.cash + p.bank + investment < 3000 &&
@@ -327,7 +336,7 @@ function effects(g, p, key, info, now) {
       const next = choose(deck.filter((a) => a.tier === c.tier && a !== c));
       take(p, c.id);
       give(p, next.index);
-      return c.name + " → " + next.name;
+      return `你用「${c.name}」换到了「${next.name}」。`;
     }),
     neighborhood_build: selected(together, (i) => {
       const sites = g.board.filter(
@@ -340,7 +349,7 @@ function effects(g, p, key, info, now) {
       const a = works(p.id),
         b = works(id);
       g.players[id].notes.push("邻里共建 · " + b);
-      return a + "，" + b;
+      return `你的${a}${g.players[id].name}的${b}`;
     }),
     street_promotion: selected(promo, (i) => {
       const s = g.streets[i];
@@ -366,7 +375,7 @@ function effects(g, p, key, info, now) {
       f.issued = Math.max(f.issued, held(g, k));
       p.stockSerial++;
       info.stock = k;
-      return f.name + " +1 份（5%） · 市值 " + f.price + " · 免手续费";
+      return `你免费获得了 1 份${f.name}的股票（5%），目前值 ${f.price} 元。`;
     }),
     property_swap:
       candidatesSwap.length && (() => offer(g, candidatesSwap, info, now)),
@@ -430,8 +439,8 @@ export function fate(g, p, now = Date.now()) {
     const result = lost
       ? loseVehicle(g, p)
       : bike
-        ? "获得消费券 1 张"
-        : "现金 +300";
+        ? "你收到了一张消费券。"
+        : "你收到了 300 元现金。";
     if (!lost) {
       if (bike) give(p, cards.consumption_coupon);
       else post(g, p, 300, 0, title);
@@ -464,11 +473,11 @@ export function fate(g, p, now = Date.now()) {
   const cashBefore = p.cash;
   let result = pool[event.id]();
   if (event.id === "cash_tax")
-    result += " · 按原有现金 " + cashBefore + " 的 3%，上限 900";
+    result += "按原有现金 " + cashBefore + " 元的 3% 收取，最多收 900 元。";
   if (event.id === "shopping_discount")
-    result += " · 下次商业服务费减半，不能用来买道具";
+    result += "下次去别人的商业建筑，服务费减半。道具商城不能用。";
   if (event.id === "rare_card")
-    result += " · " + deck[p.cardFX.at(-1).index].description;
+    result += deck[p.cardFX.at(-1).index].description;
   const f = (p.fate = {
     ...event,
     key,
@@ -548,19 +557,18 @@ export function cityEncounter(g) {
     result = "";
   function money(c, b) {
     post(g, p, c, b, n.title, c === -b ? "转账" : "其他");
-    return [
-      c && "现金 " + (c > 0 ? "+" : "") + c,
-      b && "存款 " + (b > 0 ? "+" : "") + b,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    return accountResult(c, b);
   }
   switch (id) {
     case "civic_award":
       result = money(2000, 0);
       break;
     case "neighborhood_gift":
-      result = drawCard(p, 1).name + "、" + drawCard(p, 0).name + " 各 +1";
+      result =
+        drawCard(p, 1).name +
+        "、" +
+        drawCard(p, 0).name +
+        " 各一件，已放入道具栏。";
       break;
     case "bank_draw":
       result = money(0, 1500);
@@ -570,7 +578,7 @@ export function cityEncounter(g) {
         give(p, cards.remote_dice) +
         "、" +
         give(p, cards.double_dice) +
-        " 各 +1";
+        " 各一件，已放入道具栏。";
       break;
     case "fall":
     case "crash":

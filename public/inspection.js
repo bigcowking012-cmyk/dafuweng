@@ -67,7 +67,7 @@ function facilities(g, t, p) {
         "轻伤免费住院 1 天，重伤 2 天。到期从医院门口出发。普通经过或停下不会入院。",
       police:
         "特定命运事件拘留 1～3 天。期满从门口出发，普通经过或停下不会被拘留。",
-      shop: "仅停留可用现金选购 3～5 件道具。每个人看到的货架不同，下次来会重新进货。",
+      shop: "停在这里才能购物。货架上有 3～5 件道具，只收现金。每个人看到的货架不同，下次来会重新进货。",
       bank: `现金或存款有欠款时，先从另一边自动补足，钱不够就尽量补。路过可存取，停下还能贷款。周息 ${tuning.bankRate * 100}%。贷款 ${money(rules.loan)}，${rules.term} 天后还 ${money(rules.repayment)}。`,
       insurance: `只路过不用投保。停在这里必须掷骰，每点保 ${rules.insuranceDays} 天，扣 ${rules.insuranceDays * rules.premium} 元现金。赔款存入银行。${insuranceStatus(g.round, p.cover)}。`,
       market: `用存款买卖，确认后立即成交。路过最多买卖 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份，每份 5%。买入免手续费，卖出扣 5%。${left ? left + " 天后" : "今天"}结算分红。`,
@@ -81,7 +81,7 @@ function facilities(g, t, p) {
       fork: "停在路口可选择下次出发方向，经过随机选路。",
       park: "停在这里，领 450 元休假补贴。",
       blank: "自由通行，没有过路费。",
-      school: `免费进修 · 进度 ${p.study || 0} 点，掷骰累加，30% 基础通过率，每点 +10%。升学重置进度，每级周补贴 ¥100，上限 6 级。`,
+      school: `免费上学。你已积累 ${p.study || 0} 点进度。掷出几点就加几点，升学概率从 30% 起，每点提高 10 个百分点。升学后进度清零，每周补贴多 100 元，最高 600 元。`,
       charge:
         "驾车或骑车停在本站掷骰，每点付 " +
         pricePerStep +
@@ -158,13 +158,13 @@ function profile(g, t, p) {
   const status = [
     a &&
       { join: "报名中", prepare: "准备暗标", bid: "暗标中" }[a.phase] +
-        " · 确权前免租",
+        " · 确定买主前不收租",
     t.queued && "已列入拍卖，暂停改建和升级",
     t.sealed && "查封至第 " + st.closed + " 天，免租且不可升级",
     t.boom && "租金 +50% 至第 " + st.raise[t.owner] + " 天",
     st.sale >= g.round && "地价减半至第 " + st.sale + " 天",
-    t.ask && "接手保留建筑等级及业态，暂不收费",
-    own && t.changed === g.round && "今日已购建",
+    t.ask && "买下后保留原建筑和等级，卖出前不收过路费",
+    own && t.changed === g.round && "今天不能再升级",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -186,10 +186,10 @@ function profile(g, t, p) {
       !g.board.some((q) => q.owner === p.id && canImprove(g, q))
     ) {
       due = 0;
-      note = "无可升级地产，免施工费";
+      note = "你没有能升级的地产，不收施工费";
     } else if (t.big && p.cards[cards.consumption_coupon]) {
       due = Math.floor(total / 2);
-      note = "含消费券半价";
+      note = "已用消费券按半价估算";
     } else if (!t.big && p.cards[cards.half_rent]) {
       due = discount(total);
       note = "已计入减租券";
@@ -252,7 +252,7 @@ export function quickCard(g, t, p) {
         " " +
         service(t.kind, t.lv).info +
         "</div>"
-      : "<div>临街两格共用产权，首次建设前免费。</div>";
+      : "<div>这两格属于同一块地。建好建筑前，停在这里不用付钱。</div>";
   else if (owned && !own)
     rows +=
       line("本地租金", money(fee(basis))) +
@@ -317,7 +317,7 @@ function streetInfo({ st, held }, g, t) {
 }
 function commerce(t) {
   if (!t.lv)
-    return `<h3>首次建设时选择业态</h3><div class="uses">${businesses.map(([k, prices, desc], i) => `<div>${image(landmarkId(i, 1))}<b>${k} · ${money(prices[0])}</b><small>${desc}</small></div>`).join("")}</div>`;
+    return `<h3>第一次建设时，你可以选一种建筑</h3><div class="uses">${businesses.map(([k, prices, desc], i) => `<div>${image(landmarkId(i, 1))}<b>${k} · ${money(prices[0])}</b><small>${desc}</small></div>`).join("")}</div>`;
   const s = service(t.kind, t.lv);
   const tiers =
     t.kind === 3
@@ -334,14 +334,14 @@ function commerce(t) {
           ]
         : [];
   return (
-    `<h3>落脚服务</h3><p>${businesses[t.kind][2]} ${t.kind === 2 ? "没有可升级地产时免单。" : ""}</p>` +
+    `<h3>停在这里会发生什么？</h3><p>${businesses[t.kind][2]} ${t.kind === 2 ? "你没有能升级的地产时，建筑公司不接单，也不收费。" : ""}</p>` +
     (tiers.length
       ? tiers
           .map(
             ([k, v]) =>
               `<div class="chance">${k}<meter min="0" max="100" value="${v}"></meter>${v}%</div>`,
           )
-          .join("") + line("业主单次成本", money(s.cost))
+          .join("") + line("每次从业主存款中扣除", money(s.cost))
       : line("服务效果", s.info))
   );
 }
@@ -401,7 +401,7 @@ export function inspect(g, t, p) {
     : `<h3>${owned ? "租金明细" : "购入后租金预估"}</h3>` +
       line("本地租金", money(fee(basis))) +
       line(
-        "同街加收 · 其余同主半租",
+        "同一房东在这条街的其他房产收半租",
         money((owned ? total : projected) - fee(basis)),
       ) +
       (parts.length > 1

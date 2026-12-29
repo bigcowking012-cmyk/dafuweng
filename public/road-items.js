@@ -53,7 +53,7 @@ export function dropHint(g, i, trap = false) {
     return (
       "<header><b>已布设 · 经过触发</b></header>" +
       (g.traps[i] === "mine"
-        ? "地雷 · 命中时扣 800 现金并停步，载具损坏。护身盾可抵挡，有保险可理赔。"
+        ? "地雷 · 踩中后会停下，扣 800 元现金，有车还会损失车辆。护身盾能挡住伤害，投保后可获赔。"
         : "路障 · 走到这里就得停下，照常交租或办事。")
     );
   const item = deck[cards[g.drops?.[i]?.card]];
@@ -65,7 +65,7 @@ export function dropHint(g, i, trap = false) {
         "</span></header>" +
         item.description +
         (g.drops[i].until ? " · 空投保留至第 " + g.drops[i].until + " 天" : "")
-    : "<header><b>可拾取 · 神秘礼包</b></header>停在此格，随机获得一件道具。";
+    : "<header><b>可拾取 · 神秘礼包</b></header>停在这里，打开礼包就能随机得到一件道具。";
 }
 export function dropPlace(g, i, marker, arrow) {
   const offset = marker || arrow || g.traps[i];

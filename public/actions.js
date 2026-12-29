@@ -145,7 +145,7 @@ export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
     take(p, c.id);
     p.sweep = true;
     p.moveId = c.id;
-    record(g, p, "机器娃娃 · 清扫剩余路程");
+    record(g, p, "机器娃娃会清除你接下来经过的地雷和路障。");
     return true;
   }
   if (movement.includes(c.id)) return false;
@@ -189,7 +189,7 @@ export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
     case "mine":
     case "roadblock":
       g.traps[p.pos] = id;
-      detail = tiles[p.pos].name;
+      detail = `你把${c.name}放在了${tiles[p.pos].name}。`;
       break;
     case "turtle":
       for (const q of g.players) if (q !== p) q.slowDay = day + 1;
@@ -199,7 +199,7 @@ export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
       if (!Number.isSafeInteger(k) || k < 1 || k > spendable(g, p))
         return false;
       post(g, p, k, -k, "应急取款", "转账");
-      detail = "提取 " + k;
+      detail = `你从银行取出了 ${k} 元现金。`;
       break;
     case "demolition":
       detail = damage(g, t);
@@ -207,7 +207,7 @@ export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
     case "boom":
     case "rent_control":
       g.deferred.push({ id, target, user: p.id });
-      detail = s.name + " · 第 " + (day + 1) + "～" + (day + 7) + " 天";
+      detail = `第 ${day + 1}～${day + 7} 天，${id === "boom" ? `你在${s.name}的住宅基础租金提高 50%。` : `${s.name}的住宅都不能收租或升级。`}`;
       break;
     case "shuffle":
       g.deferred.push({
@@ -225,7 +225,7 @@ export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
     case "black_stock":
       g.stocks[k].pending =
         (g.stocks[k].pending || 0) + (id === "red_stock" ? 10 : -10);
-      detail = g.stocks[k].name + " · 明天收盘时调整涨跌幅";
+      detail = `明天收盘时，${g.stocks[k].name}的涨跌幅会在原来基础上${id === "red_stock" ? "增加" : "减少"} 10 个百分点。`;
       break;
     case "price_drop":
       s.sale = day + 2;
@@ -384,7 +384,7 @@ export function equalWealth(ps, g) {
         p.cash += credit - cash;
         p.bank -= pay - cash;
       }
-      const msg = "缴 " + pay + " · 分 " + credit + " · 净 " + (credit - pay);
+      const msg = `交出 ${pay} 元，分到 ${credit} 元，${pay === credit ? "收支相抵" : (credit > pay ? "多了 " : "少了 ") + Math.abs(credit - pay) + " 元"}。`;
       p.notes.push("均富 · " + msg);
       return p.name + " " + msg;
     })

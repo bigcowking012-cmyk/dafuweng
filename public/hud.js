@@ -210,10 +210,10 @@ export function dashboard(g, p, code, seats) {
   );
   $("#news .feed").scrollTop = scroll;
   const hints = {
-    market: "工厂交易所 · 途中可买卖 2 份，停留 4 份。现在可查看行情和周报。",
-    stock: "股票 · 随时买卖，立即成交。双向手续费" + stockFeeText + "。",
+    market: "路过工厂交易所，买卖合计最多 2 份。正好停下，最多 4 份。随时可以看行情和周报。",
+    stock: "今天结束行动前都能交易股票，确认后立即成交。买卖都收手续费，" + stockFeeText + "。",
     bank:
-      "港口银行 · 到访先补欠，经过可存取，停留可贷款。周利率 " +
+      "有欠款要先还。路过银行能存取款，正好停下还能贷款。存款周利率 " +
       tuning.bankRate * 100 +
       "%。",
     items:

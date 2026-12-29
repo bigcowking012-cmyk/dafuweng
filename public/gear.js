@@ -31,12 +31,12 @@ export function loseVehicle(g, p) {
   const { id } = p.vehicle;
   delete p.vehicle;
   delete p.charge;
-  let result = "失去" + deck[cards[id]].name + "，改为步行";
+  let result = "你的" + deck[cards[id]].name + "没了，接下来要步行。";
   if (p.cover >= g.round) {
     const price = shopPrices[id];
     post(g, p, 0, price, "保险赔付 · " + deck[cards[id]].name);
     g.insurance.claims += price;
-    result += " · 车辆赔款已存入银行 +" + price;
+    result += "保险公司按商城价赔了 " + price + " 元，钱已存入银行。";
   }
   return result;
 }
@@ -146,12 +146,12 @@ export function useGear(g, p, id, k, now, locked) {
       p.shelf = p.shelf.map((item) => (item.sold ? item : shelfItem()));
       p.shopSerial++;
       p.rang = true;
-      return "已换货";
+      return "没买过的商品都换成了新货。";
     case "mail":
       if (!Number.isSafeInteger(k) || k < 1 || k > p.cash - locked)
         return false;
       post(g, p, -k, k, "代存信封", "转账");
-      return "存入 " + k;
+      return `你把 ${k} 元现金存进了银行。`;
     case "checkout":
       p.stay.until = g.round;
       delete p.hotelDay;
@@ -167,7 +167,7 @@ export function useGear(g, p, id, k, now, locked) {
       b.lv = a.lv;
       a.lv = 0;
       a.changed = b.changed = g.round;
-      return a.name + " → " + b.name + " · " + b.lv + "级";
+      return `你把 ${b.lv} 级住宅从${a.name}搬到了${b.name}，原来的地空出来了。`;
     }
     case "barter": {
       const pool = deck.filter((c) => swappable(c, k)),
@@ -178,7 +178,7 @@ export function useGear(g, p, id, k, now, locked) {
         options: [one.index, choose(pool.filter((c) => c !== one)).index],
         end: now + 10000,
       };
-      return "交出" + deck[k].name;
+      return `你交出了「${deck[k].name}」，请从两件新道具里挑一件。`;
     }
     case "reverse":
       g.reverseDay = g.round + 1;

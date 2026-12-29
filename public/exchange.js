@@ -60,7 +60,7 @@ export function offer(g, options, info, now) {
     sites: lots.map((t) => t.parcel),
     signature: lots.map((t) => mark(g, t)),
   };
-  return lots.map((t) => t.name).join(" ⇄ ") + " · 双方同意后成交";
+  return `你可以用${lots[0].name}换${lots[1].name}。只有双方都同意才会交换。`;
 }
 export function checkSwap(g, now) {
   const s = g.swap;
@@ -89,8 +89,14 @@ export function checkSwap(g, now) {
   const result =
     "地产互换 · " +
     (invalid
-      ? "未成交"
-      : lots.map((t) => t.name + " → " + g.players[t.owner].name).join("，"));
+      ? s.votes.includes(false)
+        ? "有人拒绝了交换，双方都保留原来的地产。"
+        : now >= s.end || s.day !== g.round
+          ? "确认时间已过，双方都保留原来的地产。"
+          : "有人结束了行动，或地产情况发生变化。双方都保留原来的地产。"
+      : lots
+          .map((t) => t.name + "现在归" + g.players[t.owner].name)
+          .join("，"));
   g.live.unshift(result);
   for (const i of s.ids) {
     g.players[i].notes.push(result);

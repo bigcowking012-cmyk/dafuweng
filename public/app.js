@@ -242,7 +242,7 @@ function action(op, n, k, quote) {
     finish();
     toast(
       (op === "stockTrade" && stockError(g, player(), a)) ||
-        "请检查可用余额和操作条件",
+        "这次操作没有成功。请检查余额和今天还能做的操作。",
     );
     return;
   }
@@ -457,7 +457,7 @@ function offer() {
       ? t.name + " · " + businesses[t.kind][0]
       : t.name;
   const copy = t.ask
-    ? "系统暂持 · 保留 " +
+    ? "买下后保留 " +
       t.lv +
       " 级" +
       (t.big ? (t.lv ? businesses[t.kind][0] : "大型地皮") : levels[t.lv])
@@ -477,8 +477,8 @@ function offer() {
       : a
         ? '竞争报名剩余 <b data-time="' + a.end + '"></b>'
         : t.big
-          ? "仅购买地皮 · 再次停留时选择建筑"
-          : "普通住宅用地 · 报名 " + joinSeconds + " 秒";
+          ? "先买地，下次停在这里再选建筑"
+          : "住宅用地 · " + joinSeconds + " 秒内有人抢购就竞价";
   const label = initial
     ? "选择建筑"
     : building
@@ -495,7 +495,7 @@ function offer() {
   const change =
     building && !initial
       ? '<div class="change">' +
-        (t.big ? "落点费" : "整街租金") +
+        (t.big ? "访客服务费" : "整街租金") +
         " " +
         money(rent(t, g)) +
         " → " +
@@ -740,9 +740,9 @@ function controls(p, t) {
   }
   if (p.jobs?.length)
     hint +=
-      " · 施工 " +
+      " · 建筑公司" +
       p.jobs
-        .map((d) => (d <= g.round ? "等待目标" : d - g.round + " 天"))
+        .map((d) => (d <= g.round ? "正等你有地可建" : "第 " + d + " 天开工"))
         .join(" / ");
   const bag = btn(
     icon("bag") + "道具 <b>" + p.cards.reduce((a, b) => a + b, 0) + "</b>",
@@ -775,7 +775,7 @@ function controls(p, t) {
     hint = "导航已开启，前方第一个岔口由你选路";
   if (!p.roll && p.turtle === g.round)
     hint = "乌龟卡 · 今天只走 1 步" + (p.planned ? " · 已选道具下次再用" : "");
-  else if (!p.roll && p.slow && !p.planned) hint = "交通管制 · 下次移动 −2 步";
+  else if (!p.roll && p.slow && !p.planned) hint = "下次少走 2 步，至少走 1 步";
   if (inside || (a && a.phase === "join"))
     hint =
       (a.phase === "join"
@@ -796,7 +796,7 @@ function controls(p, t) {
   if (!p.roll && p.vehicle && chargeSteps(g, p) && p.slow)
     hint += " · 充电 +" + chargeSteps(g, p);
   if (p.remaining)
-    hint = mandatory(p, g) ? "请先在银行补欠" : "办理或跳过后继续移动";
+    hint = mandatory(p, g) ? "请先在银行补足欠款" : "办理或跳过后继续移动";
   if (!inMotion() && p.reward?.day === g.round)
     hint =
       (p.reward.hidden ? "礼包 · " : "捡到 · ") +
@@ -806,7 +806,9 @@ function controls(p, t) {
   if (hotel && !p.ready) {
     label = stateName(p) + "中 · 暂停移动";
     hint =
-      "可用非移动道具 · 第 " + (p.stay?.until ?? g.round + 1) + " 天恢复行动";
+      "仍可使用非移动道具，第 " +
+      (p.stay?.until ?? g.round + 1) +
+      " 天恢复行动";
   }
   if (g.endRequested) hint = "本轮结束后公布最终排名";
   if (remind)
@@ -862,11 +864,11 @@ function auctionPanel() {
       a.members.map((i) => esc(g.players[i].name)).join("、") +
       ' · 剩余 <b data-time="' +
       a.end +
-      '"></b></p><div class="detail">现金已扣底价 ' +
+      '"></b></p><div class="detail">你已预付底价 ' +
       money(salePrice(g, t)) +
-      "，可加价 " +
+      "，最多还能加 " +
       money(p.cash) +
-      '<p>最高价者按报价成交，同价抽签，落选全额退款。超时按底价。</p></div><div class="trade">' +
+      '<p>出价最高的人买下这块地。同价抽签，超时算出底价。没买到就退回预付款。</p></div><div class="trade">' +
       btn("−100", "raise:-100", "", extra < 100) +
       "<strong>" +
       money(price) +
@@ -939,7 +941,7 @@ function showReceipts() {
     "#receipt",
     panorama(next.won ? "won" : "refund") +
       "<h2>" +
-      (next.won ? "中标 · 购买成功" : "竞买结束 · 未中标") +
+      (next.won ? "你买到了这块地" : "这块地被别人买走了") +
       "</h2><p>" +
       esc(next.winner) +
       " 以 <b>" +
@@ -948,13 +950,13 @@ function showReceipts() {
       next.name +
       "</p><div class='detail'>" +
       (next.won
-        ? "现金已付底价 " +
+        ? "你已付底价 " +
           money(next.base) +
-          "，补扣 " +
+          "，这次再付 " +
           money(next.price - next.base) +
           "。合计扣款 " +
           money(next.price)
-        : "已退回底价至现金 " + money(next.base)) +
+        : money(next.base) + " 预付款已全额退回你的现金账户。") +
       "</div>" +
       btn("知道了", "ack", "ok full"),
   );
@@ -1112,7 +1114,7 @@ function salePanel() {
   const bid = !can
     ? "原业主仅旁观"
     : leading
-      ? "当前领先 · 已预留 " + money(s.high)
+      ? "你暂时领先，已预留 " + money(s.high)
       : s.passed.includes(me)
         ? "已放弃本栋竞拍"
         : '<div class="bidRow">' +
@@ -1325,12 +1327,12 @@ function buildingPanel(p, free) {
   const t = g.board[free ? p.project : parcel(p.pos)];
   if (!t || (!free && !upgradeOpen(g, p))) return close();
   panel(
-    t.name + " · " + (free ? "免费竣工" : "首次建设"),
+    t.name + " · " + (free ? "选一种建筑让施工队开工" : "想在这里建什么？"),
     "<p>" +
       (free
-        ? "建筑公司代建，无需支付费用。"
+        ? "建筑公司抽中了你的这块大型空地。选好建筑就能开业，不用再付建设费。"
         : "建设费 " + money(cost(t)) + "，建设券可在付款时使用。") +
-      " 选择后确认开业。</p>" +
+      "</p>" +
       '<div class="kinds">' +
       businesses
         .map(([name, fees, what], i) =>
@@ -1352,7 +1354,7 @@ function buildingPanel(p, free) {
           ),
         )
         .join("") +
-      "</div><p class='muted'>金额为一级访客标准费用。业主免服务费，商场和研究所仍扣运营成本。</p>",
+      "</div><p class='muted'>每种建筑旁的金额是 1 级时向访客收取的费用。你自己来不用付服务费，但商场和研究所仍要从你的存款里扣经营成本。</p>",
     free,
   );
 }
@@ -1479,11 +1481,11 @@ function refresh() {
   if (popup === "rent" && p.rentDue)
     panel(
       "是否使用免租券？",
-      `<p>${g.board[parcel(p.pos)].name} · 房东 ${esc(g.players[g.board[parcel(p.pos)].owner].name)}<br>本地 ${money(p.rentDue.parts[0][1])} ＋ 同街半租 ${money(p.rentDue.amount - p.rentDue.parts[0][1])}</p><p>整街租金 ` +
+      `<p>${g.board[parcel(p.pos)].name} · 房东 ${esc(g.players[g.board[parcel(p.pos)].owner].name)}<br>这块地收 ${money(p.rentDue.parts[0][1])}。房东在同一条街上的其他房产只收一半，共 ${money(p.rentDue.amount - p.rentDue.parts[0][1])}。</p><p>整街租金 ` +
         money(p.rentDue.amount) +
         " · 剩余 <b data-time='" +
         p.rentDue.end +
-        "'></b></p><p>超时按普通方式支付，优先保留免租券。</p>" +
+        "'></b></p><p>超时会保留免租券。有减租券就自动用，没有就付全额。</p>" +
         btn("使用免租券 · 实付 ¥ 0", "payRent:1", "gold full") +
         btn(
           p.cards[cards.half_rent]
@@ -1534,7 +1536,9 @@ function refresh() {
           money(amount) +
           "</p>"
         : "") +
-        (initial ? "<p>确认后建成一级建筑。以后更换业态需要改建卡。</p>" : "") +
+        (initial
+          ? "<p>确认后就能开业。以后想换一种建筑，需要用改建卡。</p>"
+          : "") +
         (hasCoupon
           ? "<p>" +
             deck[coupon].description +

@@ -86,7 +86,11 @@ export function interest(g, p) {
   p.daysBalance = 0;
   post(g, p, 0, p.interest, "港口银行 · 周利息", "利息");
   p.totalInterest = (p.totalInterest || 0) + p.interest;
-  p.notes.push("港口银行 · 本周利息已存入银行 +" + p.interest);
+  p.notes.push(
+    p.interest
+      ? `银行已把本周的 ${p.interest} 元利息存入你的账户。`
+      : "本周没有利息到账。不满 1 元的利息会留到下周。",
+  );
 }
 export function construction(g, t, demand) {
   if (!t.lv || g.round - t.built >= tuning.purchaseDays || !t.built) return;
@@ -230,13 +234,11 @@ export function liquidate(g, f, payout, log, notes) {
     const lots = p.hold[f.id] || 0;
     if (lots) {
       (p.warnings ??= []).push(
-        f.name + " · 破产清算，补偿款已存入银行 +" + lots * payout,
+        `${f.name}已破产清算。你持有 ${lots} 份，每份补偿 ${payout} 元，共 ${lots * payout} 元已存入银行。`,
       );
       post(g, p, 0, lots * payout, f.name + " · 清算补偿", "投资");
       delete p.basis[f.id];
-      notes[p.id].push(
-        f.name + " 清算 " + lots + " 份，补偿款已存入银行 +" + lots * payout,
-      );
+      notes[p.id].push(p.warnings.at(-1));
     }
     delete p.investments?.[f.id];
 
@@ -244,5 +246,5 @@ export function liquidate(g, f, payout, log, notes) {
   }
   g.firms = g.firms.filter((x) => x !== f);
   if (!g.firms.some((x) => x.type === f.type)) g.vacant[f.type] = g.round;
-  log.unshift(f.name + " 破产，免手续费清算 · 每份 " + payout);
+  log.unshift(`${f.name}破产了。每份股份补偿 ${payout} 元，不收手续费。`);
 }

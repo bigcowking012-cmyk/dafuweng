@@ -65,3 +65,85 @@ test("the item reference matches the timing and description on every card", () =
     assert.deepEqual(row.slice(6, 8), [card.timing, card.description], card.id);
   }
 });
+
+import { land, deliver, completeJob } from "../public/city.js";
+import { cards, give } from "../public/deck.js";
+import { view } from "../public/game.js";
+
+function construction() {
+  const g = game(["阿浪", "钱多多"]);
+  g.round = 64;
+  const [owner, p] = g.players;
+  const company = g.board.find(
+    (t) => t.big && t.price && t.name === "中央公园",
+  );
+  Object.assign(company, { owner: owner.id, lv: 1, kind: 2 });
+  const site = g.board.find((t) => !t.big && t.price);
+  Object.assign(site, { owner: p.id, lv: 2 });
+  p.pos = company.parcel;
+  return { g, p, site, owner, company };
+}
+test("a day 64 construction order explains the fee, chosen property and delivery only to its customer", () => {
+  const { g, p, site, owner } = construction();
+  const cash = p.cash,
+    bank = owner.bank;
+  land(g, p);
+  const s = p.serviceNotice;
+  assert.match(s.payment, /650 元施工费.*阿浪/);
+  assert.match(s.result, /第 69 天.*随机.*升 1 级/);
+  assert.match(s.extra, /订单会保留/);
+  assert.equal(cash - p.cash, 650);
+  assert.equal(owner.bank - bank, 650);
+  assert.equal(view(g, 0).players[1].serviceNotice, undefined);
+  g.round = 68;
+  deliver(g, p);
+  assert.equal(site.lv, 2);
+  g.round = 69;
+  deliver(g, p);
+  deliver(g, p);
+  assert.equal(site.lv, 3);
+  assert.equal(cash - p.cash, 650);
+  assert.equal(p.workReport.lines.length, 1);
+  assert.ok(p.workReport.lines[0].includes(site.name));
+  assert.match(p.workReport.lines[0], /2 级升到了 3 级/);
+  assert.equal(view(g, 0).players[1].workReport, undefined);
+});
+test("no project leaves a coupon intact, discounted work can wait and later open a large site", () => {
+  const { g, p, site, company } = construction();
+  site.lv = 5;
+  give(p, cards.consumption_coupon);
+  const cash = p.cash;
+  land(g, p);
+  assert.equal(p.cash, cash);
+  assert.equal(p.cards[cards.consumption_coupon], 1);
+  assert.match(p.serviceNotice.payment, /没有收施工费/);
+  site.lv = 4;
+  land(g, p);
+  assert.match(p.serviceNotice.payment, /省了 325 元.*325 元施工费/);
+  site.lv = 5;
+  g.round = 69;
+  deliver(g, p);
+  assert.match(p.workReport.lines[0], /保留订单/);
+  assert.deepEqual(p.jobs, [69]);
+  const lot = g.board.find((t) => t !== company && t.big && t.price);
+  Object.assign(lot, { owner: p.id, lv: 0 });
+  g.round = 70;
+  deliver(g, p);
+  assert.equal(p.project, lot.parcel);
+  assert.ok(completeJob(g, p, 3, lot.parcel));
+  assert.match(p.workReport.lines[0], /1 级研究所/);
+  assert.equal(p.cash, cash - 325);
+});
+test("a research failure separates the owner's cost from the visitor's fee", (t) => {
+  const { g, p, owner, company } = construction();
+  company.kind = 3;
+  t.mock.method(Math, "random", () => 0);
+  land(g, p);
+  assert.match(p.serviceNotice.result, /研发失败/);
+  assert.match(p.serviceNotice.payment, /500 元研发费/);
+  assert.doesNotMatch(p.serviceNotice.text, /经营成本/);
+  assert.match(owner.notes.at(-1), /100 元.*400 元/);
+  owner.pos = company.parcel;
+  land(g, owner);
+  assert.match(owner.serviceNotice.payment, /经营成本 100 元/);
+});

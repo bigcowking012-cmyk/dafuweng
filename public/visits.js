@@ -68,7 +68,7 @@ export function buyItem(g, p, slot, serial, lockedCash) {
   item.sold = true;
   post(g, p, -price, 0, "道具商城 · " + card.name, "道具");
   give(p, item.index);
-  p.notes.push("购入" + card.name + " · 现金 −" + price);
+  p.notes.push("你花了 " + price + " 元现金买下「" + card.name + "」。");
   return true;
 }
 export const degrees = ["新生", "小学", "初中", "高中", "大学", "硕士", "博士"];
@@ -196,7 +196,11 @@ export function closeDay(g) {
   for (const p of g.players) {
     if (p.loan?.due === g.round) {
       post(g, p, -p.loan.amount, 0, "自动偿还贷款", "贷款");
-      record(g, p, "偿还贷款 −" + p.loan.amount);
+      record(
+        g,
+        p,
+        "银行已从你的现金中扣除 " + p.loan.amount + " 元，贷款还清了。",
+      );
       p.loan = null;
     }
     p.injuries = [];

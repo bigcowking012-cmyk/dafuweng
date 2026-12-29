@@ -155,8 +155,8 @@ export function game(names, limit = defaultDays, roles = []) {
     limit,
     live: [],
     log: [
-      "停在岔路可选方向，途经时随机。",
-      "遥控骰可选点数，买地提示可先取消。",
+      "停在岔路口，下次出发前可以选路。途中经过岔路口，系统会随机选路。",
+      "想自己选点数，先点「道具」，再选「遥控骰」。",
     ],
     over: false,
   };
@@ -206,10 +206,10 @@ function commitSale(g, i, a) {
     if (q === winner) {
       const back = Math.min(best, Math.max(1000, Math.floor(best / 2)));
       post(g, q, back, 0, t.name + " · 购地补贴", "地产");
-      record(g, q, "购地补贴 · 现金 +" + back);
+      record(g, q, "购地补贴已到账，你拿回了 " + back + " 元现金。");
     } else {
       give(q, cards.buy_coupon);
-      record(g, q, "落标退回购地补贴券");
+      record(g, q, "你没买到这块地，购地补贴券已退回道具栏。");
     }
   }
   if (!t.lv) t.kind = -1;
@@ -219,7 +219,11 @@ function commitSale(g, i, a) {
     if (id !== winner.id) {
       const loser = g.players[id];
       post(g, loser, a.price, 0, t.name + " · 竞购退款", "地产");
-      record(g, loser, "落标 · 退回现金 " + a.price);
+      record(
+        g,
+        loser,
+        "你没买到" + t.name + "，预付的 " + a.price + " 元现金已退回。",
+      );
     }
   record(
     g,
@@ -512,7 +516,15 @@ export function act(g, p, a, now = Date.now()) {
       amount: auction.price,
     };
     p.managed = true;
-    record(g, p, "认购 " + t.name + " · 已扣现金 " + salePrice(g, t));
+    record(
+      g,
+      p,
+      "你已为" +
+        t.name +
+        "预付 " +
+        salePrice(g, t) +
+        " 元现金，等待确认是否有人一起买。",
+    );
   } else if (op === "build" && upgradeOpen(g, p)) {
     const amount = coupon ? discount(cost(t)) : cost(t);
     if (p.cash < amount) return false;
@@ -541,7 +553,7 @@ export function act(g, p, a, now = Date.now()) {
     history.spent = (history.spent || 0) + amount;
     p.deal = { seq: (p.deal?.seq ?? 0) + 1, site: t.parcel, op, amount };
     p.managed = true;
-    record(g, p, t.name + " 升至 " + t.lv + " 级 · 现金 −" + amount);
+    record(g, p, `${t.name}已升到 ${t.lv} 级，你付了 ${amount} 元现金。`);
   } else if (!Number.isSafeInteger(n)) return false;
   else if (
     op === "transfer" &&
@@ -696,6 +708,7 @@ export function view(g, id) {
         shopSerial,
         warnings,
         serviceNotice,
+        workReport,
         choice,
         stockSerial,
         openingLots,
@@ -774,7 +787,7 @@ function publishWeek(g, log) {
       (week > 1
         ? " · 较上周 " + (change > 0 ? "+" : "") + change + " 元"
         : "") +
-      " · 已建住宅 " +
+      " · 已经盖好的住宅 " +
       homes.filter((t) => t.lv).length +
       " 栋",
   ];

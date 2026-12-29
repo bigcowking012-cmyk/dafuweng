@@ -18,18 +18,7 @@ export function admit(g, p, type, days) {
   p.direction = p.from = p.visit = null;
   p.managed = true;
   p.remaining = 0;
-  return (
-    name +
-    " · " +
-    state +
-    days +
-    "天（第" +
-    (g.round + 1) +
-    (days > 1 ? "～" + (until - 1) : "") +
-    "天） · 第" +
-    until +
-    "天从门口出发"
-  );
+  return `你要在${name}${state} ${days} 天，期间不能移动。第 ${until} 天从${name}门口出发。`;
 }
 export function checkout(g, p) {
   if (p.stay && p.stay.until <= g.round) {

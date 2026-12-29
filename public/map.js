@@ -885,6 +885,9 @@ function notifyPayment(e) {
   who.textContent = income
     ? "来自" + g.players[e.payer].name
     : "付给" + g.players[e.owner].name;
+  node.title =
+    `${g.players[e.payer].name}在${g.board[e.site].name}向${g.players[e.owner].name}支付了 ${e.amount} 元${e.label}。` +
+    (income ? e.ledger || "" : "");
   node.append(amount, who);
   play("money");
   if (paymentQueue.push(node) === 1) nextPayment();

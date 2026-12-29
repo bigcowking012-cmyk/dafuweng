@@ -16,11 +16,12 @@ let lastIntro = "",
   lastPaper = 0,
   timers = [];
 const reasons = {
-  vacant_land_auction: "市政重启闲置地块，挂牌出让一块空地，最高出价者取得地皮",
-  debt_purchase: "本周结算后流动资金不足，系统按估值的 75% 收购地产",
+  vacant_land_auction: "市里拿出一块空地拍卖，谁出的价最高，这块地就归谁",
+  debt_purchase: "原业主这周结账后现金和存款加起来仍有欠款，市里买下了这块地",
   auction_card: "拍卖卡选中其他玩家的一栋建筑",
-  city_expropriation: "市政征收随机选中的一栋建筑",
-  citywide_expropriation: "市政征收每位有合适建筑的玩家各一栋，逐栋拍卖",
+  city_expropriation: "市里随机征收了一栋建筑，现在公开拍卖",
+  citywide_expropriation:
+    "市里从每位符合条件的业主手里各征收了一栋建筑，现在逐栋拍卖",
   forced_auction: "命运事件随机选中一栋建筑强制出售",
 };
 // Guard user dismissals only. Timed phase changes always remain authoritative.
@@ -117,11 +118,11 @@ export function opening(g, p) {
   if (key === lastIntro) return;
   lastIntro = key;
   const t = g.board[pub ? s.site : parcel(p.pos)],
-    title = pub ? sources[s.source] : "地产竞争购买";
+    title = pub ? sources[s.source] : "有人和你看中了同一块地";
   const label = pub
     ? eligible(s, p.id)
       ? "你可以参与竞拍"
-      : "你是原业主 · 本场旁观"
+      : "你是原业主，这次不能出价。"
     : "只有参与购买的玩家可以出价";
   const art = t.lv
     ? t.big
@@ -139,9 +140,9 @@ export function opening(g, p) {
       a.members.map((i) => esc(g.players[i].name)).join("、");
   const text = pub
     ? s.source === "vacant_land_auction"
-      ? "全员可拍 · 成交款归系统，流拍仍无主。"
-      : `原业主 ${esc(g.players[s.owner].name)}　估值 ${money(s.value)}<br>${s.source === "debt_purchase" ? "收购补偿已存入银行 ·  75% · " + money(s.base) + "。原业主不能竞拍，成交款归系统。" : s.seized ? "已征收，补偿入存款 " + money(s.base) + "，成交款归系统。原业主可参与。" : "未征收，原业主不可出价，成交款全额存入原业主银行账户。"}`
-    : `暗标限时 ${bidSeconds} 秒，每人秘密报价一次。高价成交，同价抽签。超时按底价，未中标全额退回预付底价。`;
+      ? "所有人都能出价，拍卖款归市里。如果没人出价，空地会继续待售。"
+      : `原业主 ${esc(g.players[s.owner].name)}　估值 ${money(s.value)}<br>${s.source === "debt_purchase" ? "市里按估价的 75% 收购，原业主已收到 " + money(s.base) + "。原业主不能出价，拍卖款归市里。" : s.seized ? "市里已把补偿款存入原业主的账户，金额为 " + money(s.base) + "。原业主可以竞拍，拍卖款归市里。" : "原业主不能出价。成交后，拍卖款全部存入原业主的银行账户。"}`
+    : `你有 ${bidSeconds} 秒秘密出价，只能报一次。出价最高的人买下这块地，同价就抽签。超时算出底价，没买到的人会拿回全部预付款。`;
   html(
     "#intro",
     `${panorama(pub ? "auction" : "sealed")}<div class="paperKicker">${pub ? "公开拍卖" : "秘密报价"}　·　开场公告<span class="auctionClock">开拍倒计时 <b data-time="${pub ? s.next : a.end}"></b></span></div><h2>${title}</h2>${summary ? "<p>" + summary + "</p>" : ""}
@@ -158,10 +159,10 @@ export function newspaper(g, p, archive = false) {
   if (!w || w.day !== r?.day) return "";
   return `<div class="paper">${panorama("weekly")}<div class="paperKicker">晴港市　/　第 ${w.week} 周　·　第 ${w.day - tuning.week + 1}～${w.day} 天</div>
  <div class="aid"><b>学历补贴　+${money(r.education || 0)}</b><span>${degrees[r.degree || 0]} · 每级每周 100 元</span></div>
- ${r.subsidy ? `<div class="aid"><b>城市扶持补贴　+${money(r.subsidy)}</b><span>现金已到账 · 第 ${w.week}/${aid.weeks} 周${w.week === aid.weeks ? " · 扶持期结束" : ""}</span></div>` : ""}
+ ${r.subsidy ? `<div class="aid"><b>城市扶持补贴　+${money(r.subsidy)}</b><span>已发到你的现金账户 · 第 ${w.week}/${aid.weeks} 周${w.week === aid.weeks ? " · 扶持期结束" : ""}</span></div>` : ""}
  ${w.policy ? `<div class="aid">新周政策 · ${esc(w.policy)}</div>` : ""}<h3>本周关注</h3>${w.stories.map((s) => "<p>" + esc(s) + "</p>").join("")}
- <div class="figures"><div>工厂分红 · 存款<strong>+${money(r.dividend)}</strong></div><div>银行利息 · 存款<strong>+${money(r.interest)}</strong></div></div>
- ${archive && w.featured != null && !g.over ? btn("查看周报企业", "firm:" + w.featured, "full") : ""}${r.detail.map((s) => "<p>" + esc(s) + "</p>").join("")}</div>`;
+ <div class="figures"><div>工厂分红已存入银行<strong>+${money(r.dividend)}</strong></div><div>利息已存入银行<strong>+${money(r.interest)}</strong></div></div>
+ ${archive && w.featured != null && !g.over ? btn("查看这家工厂", "firm:" + w.featured, "full") : ""}${r.detail.map((s) => "<p>" + esc(s) + "</p>").join("")}</div>`;
 }
 function schedule(fn, delay) {
   timers.push(setTimeout(fn, delay));
@@ -204,8 +205,8 @@ export function dayChange(g, p, reset, delay, room) {
       flash("第 " + day + " 天", "新的一天", 1500);
       if (p.hotelDay === day)
         flash(
-          "今日住宿休息 · 跳过移动",
-          "明天恢复行动 · 可使用非移动道具",
+          "今天住店，不能掷骰",
+          "今天可以收租、炒股和使用非移动道具",
           2300,
           1560,
         );
@@ -216,7 +217,7 @@ export function dayChange(g, p, reset, delay, room) {
             police: "已解除拘留",
             hotel: "退房 · 恢复行动",
           }[p.released.type],
-          "从门口出发",
+          "今天从门口出发，可以掷骰了",
           1600,
           1560,
         );
@@ -233,7 +234,7 @@ export function dayChange(g, p, reset, delay, room) {
         (g.board[p.hotelSite]?.name ?? "大酒店") +
           " · 第 " +
           p.hotelDay +
-          " 天住宿一天，无法掷骰",
+          " 天住店，不能掷骰",
         2600,
         delay,
       );

@@ -108,13 +108,14 @@ export function itemDetails(g, p, i, btn) {
     (p.roll && movement.includes(c.id))
       ? why
       : {
-          ebike: p.vehicle?.id === "ebike" ? "已骑上电瓶车" : "室外静止时装备",
-          car: p.vehicle?.id === "car" ? "已经在开车" : "室外静止时装备",
-          net: "室外静止时挂网",
+          ebike:
+            p.vehicle?.id === "ebike" ? "已骑上电瓶车" : "在室外停稳后才能骑车",
+          car: p.vehicle?.id === "car" ? "已经在开车" : "在室外停稳后才能开车",
+          net: "在室外停稳后才能挂网",
           bell: "请在道具商城有余货时使用",
           checkout: "仅限酒店休息日",
           crane: "你得有一栋能搬的住宅和一块自己的住宅空地",
-          barter: "同一种道具至少要有两件能用",
+          barter: "同一种道具要有两件以上，才能拿一件去换",
           airdrop: "已有空投或空位不足",
           home: "你得在别处有一栋自己的住宅",
         }[c.id] || why;
@@ -145,7 +146,7 @@ export function storefront(g, p, cash, btn, slot = 0) {
     price = shopPrices[c.id],
     diff = cash - price;
   const left = p.shelf.filter((s) => !s.sold).length;
-  return `<div class="storeHead"><b>可用现金 ¥ ${cash.toLocaleString("en-US")}</b>${p.cards[cards.bell] ? btn("换货铃 · 更换剩余 " + left + " 件", "restock", "gold", !available(g, p, deck[cards.bell])) : "<span>每格一件 · 停在商城时补货</span>"}</div>
+  return `<div class="storeHead"><b>可用现金 ¥ ${cash.toLocaleString("en-US")}</b>${p.cards[cards.bell] ? btn("换货铃 · 更换剩余 " + left + " 件", "restock", "gold", !available(g, p, deck[cards.bell])) : "<span>每件只能买一次，下次来会补货</span>"}</div>
  <div class="goodsLayout"><div class="shelf">${p.shelf
    .map((s, i) => {
      const a = deck[s.index],
@@ -205,8 +206,9 @@ export function selectCard(g, p, i, btn, site, cash) {
   if (id === "remote_dice") content = faces(btn, !available(g, p, c), g, p);
   else if (models[id])
     content =
-      (p.vehicle ? "<p>确认换车后旧车和充电步数将清除，不赔付。</p>" : "") +
-      garage(id, btn);
+      (p.vehicle
+        ? "<p>换车后，旧车和充电奖励都会消失。主动换车没有保险赔款。</p>"
+        : "") + garage(id, btn);
   else if (id === "home")
     content = choices
       .map((k) =>

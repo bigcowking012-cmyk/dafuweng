@@ -150,9 +150,9 @@ function banking(g, p, active) {
         const lock = id === "credit" && !p.loan && (!active || p.remaining);
         const why =
           force && id !== "move"
-            ? "请先处理负余额"
+            ? "请先用另一个账户里的钱补足欠款"
             : lock
-              ? "准确停在银行才可贷款"
+              ? "只有正好停在银行，才能贷款"
               : id === "move" && !active
                 ? "到访银行可存取款"
                 : "";
@@ -176,9 +176,9 @@ function banking(g, p, active) {
     const loan = p.loan,
       due = loan?.due ?? g.round + rules.term;
     body = `<div class="contract"><h3>港口银行 · ${loan ? "还款计划" : "个人贷款合同"}</h3>
- ${stats(metric("借款金额", M(rules.loan)), metric("期限", rules.term + " 天"), metric("利息费用", M(rules.repayment - rules.loan)), metric("到期还款", M(rules.repayment)))}
+ ${stats(metric("借款金额", M(rules.loan)), metric("期限", rules.term + " 天"), metric("原定利息", M(rules.repayment - rules.loan)), metric("到期还款", M(loan?.amount ?? rules.repayment)))}
  ${row("第 " + (due - rules.term) + " 天借款", "第 " + due + " 天自动扣现金")}
- ${loan ? `<progress value="${rules.term - due + g.round}" max="${rules.term}"></progress>` + row("还款倒计时", due === g.round ? "今日还款" : "还剩 " + (due - g.round) + " 天", due - g.round < 3 ? "out" : "") : active && !p.remaining ? btn("确认借款 " + M(rules.loan), "borrowNow", "ok full", ui.pending) : hint("准确停在银行才可申请贷款。")}</div>`;
+ ${loan ? `<progress value="${rules.term - due + g.round}" max="${rules.term}"></progress>` + row("还款倒计时", due === g.round ? "今日还款" : "还剩 " + (due - g.round) + " 天", due - g.round < 3 ? "out" : "") : active && !p.remaining ? btn("确认借款 " + M(rules.loan), "borrowNow", "ok full", ui.pending) : hint("只有正好停在银行，才能申请贷款。")}</div>`;
   } else if (tab === "interest") {
     const done = tuning.week - 1 - (day - g.round);
     const estimate = Math.floor(
@@ -339,7 +339,7 @@ function holdings(p, k, f, rate) {
     ) +
     row("累计投入 / 卖出实收", M(a.paid) + " / " + M(a.returned)) +
     row("已实现买卖盈亏", signed(realized), tone(realized)) +
-    row("清仓预计到账", M(net) + "　含手续费 " + M(value - net)) +
+    row("全部卖出预计到账", M(net) + "　已扣手续费 " + M(value - net)) +
     row("累计分红", M(a.dividends)) +
     row(
       "全部卖出后累计净收益",
@@ -383,11 +383,11 @@ function stockView(f, p, k, rate) {
     hint(
       f.news +
         (f.correction
-          ? " · 今日收盘修正 " +
+          ? " · 今天收盘时涨跌幅调整 " +
             Math.max(-10, Math.min(10, f.correction)) +
             " 个百分点"
           : "") +
-        "　·　仅计价差，不分红",
+        "　·　股票不分红，收益来自买卖差价",
     )
   );
 }
@@ -431,7 +431,7 @@ function factoryView(g, f, p, k, marketData) {
           hint(info.headline) +
           stats(
             metric("每份分红", M(f.dividend)),
-            metric("本人实收", M(last?.day === info.day ? last.amount : 0)),
+            metric("你收到的分红", M(last?.day === info.day ? last.amount : 0)),
             metric("下次结算", "第 " + nextWeek(g) + " 天"),
           ) +
           `<div class="twin">${chart(f.reports, "div", "每份分红 · 8 周", null, true)}${chart(f.reports, "price", "份额估值 · 8 周")}</div>`
@@ -448,9 +448,9 @@ function factoryView(g, f, p, k, marketData) {
       metric("持有 " + (p.hold[k] || 0) + " 份", (p.hold[k] || 0) * 5 + "%"),
       metric("产能", capacity(f)),
     ) +
-    `<div class="supplyBox"><div>${bar("需求", d)}${bar("供应", s)}</div><div><b>${d === s ? "供需平衡" : d > s ? "市场缺口 " + (d - s) : "供应结余 " + (s - d)}</b><small>${f.inputCost > 0 ? "原料偏贵，成本承压" : d > s ? "订单机会增加，利润仍有波动" : "供应充足，关注产品销路"}</small></div></div>` +
+    `<div class="supplyBox"><div>${bar("需求", d)}${bar("供应", s)}</div><div><b>${d === s ? "供需平衡" : d > s ? "市场缺口 " + (d - s) : "供应结余 " + (s - d)}</b><small>${f.inputCost > 0 ? "原料涨价了，生产同样多的货要花更多钱。" : d > s ? "买家要的货比市场能供应的多，工厂也可能因成本太高而亏钱。" : "市场上的货够卖，工厂赚多少还要看销量和成本。"}</small></div></div>` +
     hint(f.news) +
-    `<details class="chain"><summary>上游与销路 · 上日利润 ${M(f.profit)}　基准规模 ${f.baseline.toFixed(1)}</summary>${raw != null ? goods[raw] + "供应 → " : ""}${f.name} → ${f.type === 3 ? "食品厂、制衣厂" : f.type === 4 ? "家具厂、建筑施工" : "居民消费与地产需求"}。供需为全市行业汇总。</details>`
+    `<details class="chain"><summary>原料和买家 · 昨日利润 ${M(f.profit)}　基准规模 ${f.baseline.toFixed(1)}</summary>${raw != null ? goods[raw] + "供应 → " : ""}${f.name} → ${f.type === 3 ? "食品厂、制衣厂" : f.type === 4 ? "家具厂、建筑施工" : "居民消费与地产需求"}。图中比较的是全市对这类产品的需求和供应。</details>`
   );
 }
 function receipts(p, stock) {
@@ -590,7 +590,7 @@ function ticket(g, p, k, f, stock, m) {
  <div class="actions13"><div>当前持股<strong>${own * 5}%</strong>${own} 份</div>${btn("<b>−</b>卖出", "step:-1", "ok")}<div class="qty13"></div>${btn("<b>＋</b>买入", "step:1", "ok buy")}<div class="after13"></div></div>
  <div class="lots13"></div><div class="legend13">金色 · 已持有　　 条纹 · 本次调整　　 深灰 · 其他玩家　　 浅灰 · 可购买</div>
  ${stock ? slider(true) : '<div class="quota13"></div>'}
- <div class="shortcut13">${stock ? btn("卖出一半", "units:" + -Math.floor(own / 2)) : btn("最多卖出", "edge:-1")}${btn("归零", "units:0")}${stock ? btn("半仓买入", "units:" + Math.floor((avail * 10000) / (2 * f.price * (10000 + rate)))) : btn("最多买入", "edge:1")}</div>
+ <div class="shortcut13">${stock ? btn("卖出一半", "units:" + -Math.floor(own / 2)) : btn("最多卖出", "edge:-1")}${btn("归零", "units:0")}${stock ? btn("用半数存款买", "units:" + Math.floor((avail * 10000) / (2 * f.price * (10000 + rate)))) : btn("最多买入", "edge:1")}</div>
  <div class="impact13"></div>${btn("选择份数", "confirmOrder", "ok commit13", true)}</div>`;
 }
 
@@ -746,7 +746,7 @@ export function financePanel(g, p, off, footer, panel) {
     tag.textContent =
       ui.message ||
       (op === "loan"
-        ? "已放款"
+        ? "贷款已转入现金"
         : (amount > 0 ? "已存入 " : "已取出 ") + M(Math.abs(amount)));
     ui.message = null;
     $("#dialog").append(tag);
@@ -769,19 +769,7 @@ export function financeAck(op, p, error) {
   if (op === "factoryTrade" || op === "stockTrade") {
     const r = p.fills[0],
       own = p.hold[tx.key] || 0;
-    ui.message =
-      r.name +
-      " · " +
-      (tx.amount > 0 ? "买入成功 " : "卖出成功 ") +
-      sign(tx.amount) +
-      " 份 · 存款 " +
-      signed(r.amount) +
-      (" · " + feeLabel(r.rate, r.fee)) +
-      " · 持股 " +
-      (own - tx.amount) * 5 +
-      "% → " +
-      own * 5 +
-      "%";
+    ui.message = `已${tx.amount > 0 ? "买入" : "卖出"} ${Math.abs(tx.amount)} 份${r.name}，${tx.amount > 0 ? "扣除存款" : "存款到账"} ${M(Math.abs(r.amount))}。${feeLabel(r.rate, r.fee)}，现持股 ${own * 5}%。`;
   }
   if (op === "transfer" || op === "factoryTrade" || op === "stockTrade") {
     const next = 0;

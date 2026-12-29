@@ -121,7 +121,7 @@ export function coverDebt(g, p, lockedCash = 0) {
   const { transfer } = bankNeed(g, p, lockedCash);
   if (!transfer) return;
 
-  const label = transfer > 0 ? "自动存入补欠" : "自动取款补欠";
+  const label = transfer > 0 ? "自动存入现金偿还银行欠款" : "自动取款补足现金";
   post(g, p, -transfer, transfer, label, "转账");
   p.notes.push(label + " " + Math.abs(transfer));
 }
@@ -143,9 +143,9 @@ export const factoryQuote = (p, f) => ({
 export function factoryError(g, p, { k, n, price, serial, round }) {
   const f = g.firms.find((f) => f.id === k);
   if (!f || p.visit !== "market" || p.ready || g.over || round !== g.round)
-    return "请在本次到访期间交易";
+    return "这笔交易没有成交。请在经过或停在工厂交易所时买卖。";
   if (price !== f.price || serial !== (p.factorySerial || 0))
-    return "报价或交易状态已更新，请核对持股和余额";
+    return "这笔交易没有成交。请核对最新价格和余额后再确认。";
   if (!Number.isSafeInteger(n) || !n) return "请选择整份买卖";
   const free = factoryQuota(g, p).free,
     left = 20 - held(g, k);
@@ -206,14 +206,9 @@ function fill(g, p, k, f, n, rate) {
   receipt(g, p, f, n, value, fee, rate);
   if (n < 0 && p.serial?.stock === k && p.serial.day < g.round)
     p.serial.flag = true;
+  const pct = (rate ?? (n < 0 ? 500 : 0)) / 100;
   p.notes.push(
-    f.name +
-      (n < 0 ? " 卖出 " : " 买入 ") +
-      Math.abs(n) +
-      " 份 · 存款 " +
-      (value > 0 ? "+" : "") +
-      value +
-      (" · 手续费 " + (rate ?? (n < 0 ? 500 : 0)) / 100 + "% · " + fee),
+    `你${n < 0 ? "卖出" : "买入"}了 ${Math.abs(n)} 份${f.name}，${n < 0 ? "存款到账" : "从存款扣除"} ${Math.abs(value)} 元。${pct ? `手续费按 ${pct}% 计算，共 ${fee} 元。` : "这次免手续费。"}`,
   );
 }
 export function factoryTrade(g, p, a) {
@@ -234,13 +229,13 @@ function security(g, k) {
 export function stockError(g, p, { k, n, price, rate, serial, round }) {
   const f = security(g, k);
   if (!f || p.ready || g.over || g.sale || round !== g.round)
-    return "当前无法交易，请核对回合";
+    return "这笔交易没有成交。请在你能行动时再试。";
   if (
     price !== f.price ||
     rate !== stockRate(g, p) ||
     serial !== (p.stockSerial || 0)
   )
-    return "报价、费率或持仓已更新，请重新确认";
+    return "价格、手续费或持股数量变了。请核对后重新确认。";
   if (!Number.isSafeInteger(n) || !n) return "请选择整份买卖";
   const left = 20 - held(g, k);
   if (n > left) return "可购份额已变化，当前仅余 " + left + " 份";
@@ -304,15 +299,15 @@ function businessEvent(g, f) {
     f.story = ["海盐点心", "折叠书桌", "船票印花衫", "新品种草莓", "再生板材"][
       f.type
     ];
-    news = "发布新品「" + f.story + "」，下次经营结算公布试销结果。";
+    news = "开始试卖「" + f.story + "」，明天就知道卖得怎么样了。";
   }
   if (g.round % tuning.week === 1) {
     if (f.incident && Math.random() < tuning.recovery) {
       f.incident = false;
-      news += " 产线复工，维修附加成本解除。";
+      news += " 设备修好了，不用再付维修费了。";
     } else if (!f.incident && Math.random() < tuning.accidentRate) {
       f.incident = true;
-      news += " 设备故障，维修成本上升。";
+      news += " 机器坏了，修好前每天都要多付维修费。";
     }
   }
   return { news, impact: impact - (f.incident ? tuning.repairCost : 0) };
@@ -368,7 +363,7 @@ function newEntrants(g, m, log) {
     f.id = g.nextFirm++;
     g.firms.push(f);
     delete g.vacant[i];
-    log.unshift(goods[i] + "出现商机，" + f.name + "宣布投产。");
+    log.unshift(goods[i] + "出现商机，" + f.name + "开张了，今天开始生产。");
     break;
   }
 }
@@ -390,7 +385,7 @@ export function economy(g, log, notes) {
         if (p.openingLots?.[k] ?? p.hold[k]) {
           if (f.stage)
             (p.warnings ??= []).push(
-              f.name + " · " + stages[f.stage] + "，暂停分红",
+              `${f.name}目前处于“${stages[f.stage]}”阶段，这周不发分红。`,
             );
           const div = f.dividend * (p.openingLots?.[k] ?? p.hold[k]);
           post(g, p, 0, div, f.name + " · 周分红", "投资");
@@ -398,14 +393,12 @@ export function economy(g, log, notes) {
           inv.dividends += div;
           inv.last = { day: g.round, amount: div };
           p.dividendPaid += div;
+          const shares = p.openingLots?.[k] ?? p.hold[k];
           notes[p.id].push(
-            f.name +
-              " · " +
-              stages[f.stage] +
-              " · 本周分红已存入银行 +" +
-              div +
-              " · 新价 " +
-              next,
+            `${f.name}每份现价 ${next} 元。` +
+              (div
+                ? `你在今天开始时持有 ${shares} 份，本周分红 ${div} 元已存入银行。`
+                : `本周分红为 0 元（${f.weekly.reason}）。`),
           );
         }
     }
@@ -445,7 +438,10 @@ export function economy(g, log, notes) {
       : "随市场波动";
     if (correction)
       f.news +=
-        " · 红卡或黑卡影响 " + (correction > 0 ? "+" : "") + correction + " 个百分点";
+        " · 红卡或黑卡影响 " +
+        (correction > 0 ? "+" : "") +
+        correction +
+        " 个百分点";
     const quotes = (f.quotes ??= []);
     quotes.push({
       day: g.round,
