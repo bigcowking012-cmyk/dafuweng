@@ -1,5 +1,5 @@
 import { islandsPlan, sandbars } from "./scenery.js";
-import { drawStreet } from "./street-art.js";
+import { venue, drawStreet } from "./street-art.js";
 import { landmark } from "./landmarks.js";
 import { roles } from "./roles.js";
 import { portrait, cast } from "./actors.js";
@@ -213,6 +213,11 @@ function animal(i) {
 export function draw(c) {
   const a = c.dataset.art;
   if (drawStreet(c, a)) return;
+  if (a === "charge") {
+    use(c, 240, 200);
+    ctx.drawImage(venue(a), 0, 0, 240, 200);
+    return;
+  }
   if (a.startsWith("tower-")) {
     const [, k, l] = a.split("-");
     use(c, 264, 174);

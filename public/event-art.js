@@ -113,7 +113,12 @@ const drawings = {
   lost: '<path fill="#fff3ae" d="M6 8l27-3 5 35-28 3Z"/><path fill="none" d="M17 17c-1-11 19-7 12 2q-6 4-5 7m0 5v1"/><path d="M1 22h8M4 29h10"/>',
 };
 export function fateArt(event) {
-  const item = emblem[event.id];
+  const item =
+    event.id === "vehicle_loss"
+      ? "car"
+      : event.id === "vehicle_gift"
+        ? "gift"
+        : emblem[event.id];
   const symbol = drawings[item]
     ? `<svg viewBox="0 0 48 48" stroke="#203451" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">${drawings[item]}</svg>`
     : pictogram(item);

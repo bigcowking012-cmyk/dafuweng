@@ -4,6 +4,7 @@ import { enabled } from "./motion.js";
 const images = new Map();
 const mark = {
   park: "M0 -22L-14 -5H-9L-19 8H-4V18H4V8H19L9 -5H14Z",
+  charge: "M1 -22L-16 4H-3L-7 22L17 -5H4L10 -22Z",
   plaza:
     "M-21 3H21Q18 13 4 13V17H10V21H-10V17H-4V13Q-18 13 -21 3M-2 0Q-6 -20 -20 -10Q-9 -25 0 -10Q10 -25 20 -10Q7 -20 2 0Z",
   fate: "M0 -23L6 -6 23 0 6 6 0 23 -6 6 -23 0 -6 -6Z",
@@ -46,7 +47,8 @@ export function dropHint(g, i) {
         "</b><span>" +
         rarityNames[item.tier] +
         "</span></header>" +
-        item.description
+        item.description +
+        (g.drops[i].until ? " · 空投保留至第 " + g.drops[i].until + " 天" : "")
     : "<header><b>神秘礼包</b></header>停在此格，随机获得一件道具。";
 }
 export function dropPlace(g, i, marker, arrow) {
@@ -67,6 +69,22 @@ export function paintDrop(c, g, i, place, ts, overview, born) {
     phase = active ? ts * 0.0032 + i * 3.7 : 0;
   c.save();
   c.translate(x, y);
+  if (g.drops[i]?.until) {
+    c.save();
+    c.translate(0, -size * 0.68);
+    c.fillStyle = "#ff6549";
+    c.strokeStyle = "#193353";
+    c.lineWidth = 2.6;
+    const chute = new Path2D(
+      "M-23 0Q-22 -20 0 -20Q22 -20 23 0Q12 -6 7 0Q0 -6 -7 0Q-15 -6 -23 0Z",
+    );
+    c.fill(chute);
+    c.stroke(chute);
+    c.stroke(new Path2D("M-23 0L-9 17M23 0L9 17"));
+    c.fillStyle = "#fff4bf";
+    c.fill(new Path2D("M-7 -2Q-7 -18 0 -19Q7 -18 7 -2Z"));
+    c.restore();
+  }
   c.fillStyle = "#13294355";
   c.beginPath();
   c.ellipse(

@@ -4798,3 +4798,273 @@ html.guides .bidFloat {
   width: 100%;
   height: 100%;
 }
+/* 晴港道具手册 */
+#dialog:is([data-page="items"], [data-page="shop"]) {
+  width: min(950px, 94vw);
+  padding: 18px 22px 21px;
+  background: #fff8e9;
+}
+#dialog:is([data-page="items"], [data-page="shop"]) .head {
+  background: #153956;
+  color: #fff9e1;
+  padding: 8px 14px;
+  border-radius: 14px;
+  margin: 0 0 12px;
+}
+.goodsBar,
+.goodsBar nav,
+.goodsLayout,
+.goodsInfo,
+.goodsInfo footer,
+#dialog .garage button,
+#dialog .chooseTwo button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.goodsBar {
+  justify-content: space-between;
+  margin: 0 0 12px;
+  color: #285775;
+  font-weight: 800;
+}
+#dialog .goodsBar button {
+  padding: 3px 11px;
+  min-height: 34px;
+  font-size: 15px;
+}
+#dialog .changeRide {
+  color: #193a51;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 162px;
+  width: auto;
+  white-space: nowrap;
+  margin: 0 16px;
+  padding: 2px 10px;
+  min-height: 32px;
+  font-size: 14px;
+}
+.goodsLayout {
+  align-items: stretch;
+  gap: 19px;
+}
+.goodsLayout > :first-child {
+  width: 52%;
+  flex: none;
+  max-height: min(414px, 55vh);
+  margin: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 7px;
+  align-content: start;
+}
+#dialog .goodsLayout .itemGrid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px 9px;
+}
+#dialog .goodsLayout .itemSlot {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1px;
+  aspect-ratio: 0.84;
+  min-width: 0;
+  padding: 4px 0;
+}
+#dialog .goodsLayout .itemSlot .pict {
+  width: 74%;
+  height: auto;
+  margin: 0;
+}
+#dialog .itemSlot span {
+  font-size: 13px;
+  letter-spacing: -0.4px;
+  white-space: nowrap;
+  color: #183749;
+}
+#dialog .goodsLayout .itemSlot b {
+  top: -5px;
+  bottom: auto;
+  right: -3px;
+  font-size: 12px;
+}
+#dialog .chosenGoods {
+  outline: 4px solid #ffb226;
+  outline-offset: 1px;
+}
+.goodsInfo {
+  align-items: stretch;
+  flex: 1;
+  flex-direction: column;
+  border: 2px solid #cbdcd8;
+  border-radius: 18px;
+  background: #fffefa;
+  padding: 13px;
+  color: #1b3951;
+  min-height: 365px;
+}
+.goodsInfo h3 {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+#dialog .goodsInfo p {
+  margin: 0;
+  line-height: 1.45;
+}
+#dialog .goodsInfo > .cardDetail {
+  margin: 0;
+  padding: 6px 10px;
+  gap: 12px;
+}
+#dialog .goodsInfo .cardDetail .pict {
+  width: 84px;
+  height: 84px;
+}
+#dialog .goodsInfo .tale {
+  display: block;
+  font-size: 14px;
+  line-height: 1.6;
+  background: #fff1d6;
+  padding: 8px 12px;
+  color: #774a33;
+  border-radius: 10px;
+  border: none;
+  box-shadow: none;
+  overflow: auto;
+  max-height: 90px;
+}
+.tale b {
+  color: #ad551f;
+  margin-right: 10px;
+}
+.goodsInfo footer {
+  margin-top: auto;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+  gap: 5px;
+}
+#dialog .goodsInfo footer button {
+  min-height: 45px;
+  margin: 0;
+}
+#dialog .goodsInfo footer .faces {
+  margin: 0;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+#dialog .goodsInfo .faces button {
+  padding: 3px;
+  font-size: 15px;
+}
+#dialog .shelf .shelfItem {
+  width: 100%;
+  justify-content: start;
+  padding: 7px 16px;
+  margin: 0 0 12px;
+  text-align: left;
+  background: linear-gradient(110deg, var(--wash), #fffefa);
+  border-color: var(--rim);
+  box-shadow: 0 2px var(--rim);
+  height: 70px;
+}
+#dialog .shelf .shelfItem b {
+  margin-left: auto;
+}
+#dialog .shelf .shelfItem .pict {
+  width: 54px;
+  height: 54px;
+}
+#dialog .shelf .shelfItem small,
+#dialog [data-cmd^="use:"] small {
+  display: block;
+  font-size: 13px;
+}
+#dialog [data-cmd^="use:"]:has(small) {
+  display: block;
+}
+#dialog .garage {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  padding: 5px;
+}
+#dialog .garage button,
+#dialog .chooseTwo button {
+  flex-direction: column;
+  padding: 8px;
+  min-height: 135px;
+}
+#dialog .garage canvas {
+  width: 104px;
+  height: 112px;
+}
+#dialog .chooseTwo strong {
+  font-size: 28px;
+}
+#dialog .chooseTwo small {
+  font-size: 14px;
+  white-space: normal;
+}
+#dialog #sendCash {
+  width: 100%;
+  padding: 0;
+  accent-color: #078e91;
+}
+#controls .extras [data-cmd^="drive:"] {
+  font-size: 15px;
+  white-space: nowrap;
+}
+#controls .turnBar:has([data-cmd^="drive:"]) {
+  grid-template-columns: minmax(0, auto) 76px 111px auto clamp(
+      145px,
+      12vw,
+      200px
+    );
+  gap: 8px;
+}
+#controls .turnBar > [data-cmd^="drive:"] {
+  height: 54px;
+  padding: 4px 9px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+@media (max-width: 1370px) {
+  #controls .turnBar:has([data-cmd^="drive:"]) {
+    grid-template-columns: minmax(0, auto) 65px 96px auto 134px;
+    gap: 6px;
+  }
+  #controls .turnBar > [data-cmd^="drive:"] {
+    font-size: 13px;
+    padding: 2px 5px;
+  }
+}
+#bulletin .charged {
+  text-align: center;
+  padding: 4px 16px;
+}
+#bulletin .charged span {
+  display: block;
+  font: 76px/1 system-ui;
+  color: #116b79;
+  animation: chargeDie 0.48s ease-out;
+}
+#bulletin .charged strong {
+  color: #bcfff0;
+}
+@keyframes chargeDie {
+  from {
+    transform: translateY(-14px) rotate(-160deg) scale(0.45);
+  }
+  70% {
+    transform: rotate(14deg) scale(1.12);
+  }
+}
+#bulletin .venuePic {
+  display: block;
+  width: 175px;
+  height: 115px;
+  margin: 0 auto 6px;
+}

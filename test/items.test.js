@@ -44,10 +44,10 @@ const send = (g, p, op, n, k, now = 100) =>
   act(g, p, { op, n, k, round: g.round }, now);
 const add = (p, id) => give(p, cards[id]);
 const use = (g, p, id, k) => send(g, p, "card", cards[id], k);
-test("33 cards, 51 fates, six stops and exact rarity boundaries", (t) => {
+test("47 cards, 51 fates, six stops and exact rarity boundaries", (t) => {
   assert.deepEqual(
     [0, 1, 2].map((i) => deck.filter((c) => c.tier === i).length),
-    [10, 13, 10],
+    [14, 19, 14],
   );
   assert.deepEqual(
     [0, 1, 2].map((i) => fates.filter((c) => c.tier === i).length),

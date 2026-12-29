@@ -12,6 +12,7 @@ export function pose(
   mood = "idle",
   blink = false,
   role = 0,
+  seated = false,
 ) {
   const { color: gold, shadow } = roles[role];
   const captain = role === 6,
@@ -187,10 +188,12 @@ export function pose(
     oval(hx, hy, 6, 6, skin, ink, 2.2);
     oval(hx - 3, hy - 2, 2.8, 2, "#fff1c0", null);
   }
-  leg(-1);
-  leg(1);
+  if (!seated) {
+    leg(-1);
+    leg(1);
+  }
   c.translate(0, bounce);
-  if (side) arm(1);
+  if (side && !seated) arm(1);
   c.save();
   if (side) c.scale(0.8, 1);
   path(
@@ -277,8 +280,10 @@ export function pose(
     line([10, -32], [15, -32], "white", 2.3);
   } else line([-14, -24], [14, -24], "#ffe567", 2);
   c.restore();
-  if (!side) arm(1);
-  arm(-1);
+  if (!seated) {
+    if (!side) arm(1);
+    arm(-1);
+  }
   c.translate(side ? 3 : 0, -80 + (sad ? 6 : 0));
   c.rotate(
     mood === "sleep"

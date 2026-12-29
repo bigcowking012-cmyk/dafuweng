@@ -298,6 +298,7 @@ function doorway(p, ts) {
         : dy > 0 !== !!a?.out
           ? "down"
           : "up",
+    doorway: true,
     indoors: !a || ts < a.outside,
   };
 }
@@ -348,7 +349,12 @@ const sites = [
   [126, 26.75, 16.88],
   [127, 18, 0.79],
   [128, 18, 27.21],
-].map(([i, x, y]) => [i, x, y, tiles[i].base === "fate" ? 1.27 : 1.13]);
+].map(([i, x, y]) => [
+  i,
+  x,
+  y,
+  ["charge", "fate"].includes(tiles[i].base) ? 1.27 : 1.13,
+]);
 const entrances = [...fronts, ...sites];
 const gates = new Map(
   entrances.map(([i, x, y, w]) => [
@@ -1181,7 +1187,8 @@ function draw(ambient = false) {
         trap = g.traps[i];
       const marker =
         !!t.civic ||
-        (!t.office && ["park", "plaza", "fate", "start"].includes(t.base));
+        (!t.office &&
+          ["park", "charge", "plaza", "fate", "start"].includes(t.base));
       if (marker && !overview && !arrowHere) paintMark(c, t.civic || t.base);
       if (t.price) {
         // Short matching tabs tie both road cells to their one roadside plot.
@@ -1270,7 +1277,8 @@ function draw(ambient = false) {
       dropPlace(
         g,
         i,
-        t.civic || ["park", "plaza", "fate", "start"].includes(t.base),
+        t.civic ||
+          ["park", "charge", "plaza", "fate", "start"].includes(t.base),
         choices.includes(i),
       ),
       ts,
@@ -1844,7 +1852,8 @@ function hit(e, road = true) {
         a = dropPlace(
           g,
           i,
-          t.civic || ["park", "plaza", "fate", "start"].includes(t.base),
+          t.civic ||
+            ["park", "charge", "plaza", "fate", "start"].includes(t.base),
           availableExits().includes(i),
         );
       if (

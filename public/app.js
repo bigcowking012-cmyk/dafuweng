@@ -1,3 +1,6 @@
+import { models, chargeSteps, powered, adjusted } from "./gear.js";
+import { driver } from "./vehicles.js";
+import { garage, pickOne } from "./panels.js";
 import { resting, stateName } from "./stays.js";
 import { archive, resetCards, eventBar } from "./bulletins.js";
 import { asFacility } from "./inspection.js";
@@ -22,7 +25,7 @@ import { feedback, readBag, getBag } from "./feedback.js";
 import { roles } from "./roles.js";
 import { stockError, stockFeeText } from "./economy.js";
 import { post } from "./ledger.js";
-import { play, turnSound, rustle } from "./sound.js";
+import { play, rustle } from "./sound.js";
 import { eligible, minimum, sources } from "./auction.js";
 import { give, cards, deck, movement, discount } from "./deck.js";
 import {
@@ -125,7 +128,9 @@ let g,
   grace = false;
 const player = () => g.players[me],
   dlg = $("#dialog");
-let notice;
+let notice,
+  bagIndex = -1,
+  bagFilter = "全部";
 function toast(text) {
   if (dlg.open) {
     let tip = document.createElement("p");
@@ -185,7 +190,7 @@ let pendingTurn = "",
   lastTurn = 0;
 function cue(op, p = player()) {
   financeAck(op, p);
-  if (op === "ready") turnSound("end");
+
   if (["build", "complete"].includes(op)) play("build");
   if (
     [
@@ -266,7 +271,8 @@ function finish() {
   if (g.sale) deadlines.push(g.sale.next);
   if (g.swap) deadlines.push(g.swap.end);
   for (const p of g.players)
-    if (p.rentDue || p.navEnd) deadlines.push(p.rentDue?.end ?? p.navEnd);
+    if (p.choice || p.rentDue || p.navEnd)
+      deadlines.push(p.choice?.end ?? p.rentDue?.end ?? p.navEnd);
   if (deadlines.length) {
     timer = setTimeout(
       () => {
@@ -612,6 +618,7 @@ function controls(p, t) {
   const hotel = resting(g, p);
   const waiting = !!pendingTurn || inMotion();
   const blocked = awaitingPurchase(p);
+  let driveToggle = "";
   let main = "",
     extras = "";
   if (g.over) main = btn("查看排名", "result", "gold");
@@ -664,9 +671,31 @@ function controls(p, t) {
         "turn",
       );
     if (!p.roll && !hotel) {
+      const power = powered(g, p),
+        steps = chargeSteps(g, p);
+      const v = power === "ebike" ? 3 : 0,
+        b = power === "car" ? 0 : p.bonus;
+      if (p.vehicle) {
+        driveToggle = btn(
+          (p.drive === false ? "关　" : "开　") +
+            (p.vehicle.id === "car" ? "汽车 +1 骰" : "电瓶车 +3 步"),
+          "drive:" + (p.drive === false ? 1 : 0),
+          power ? "ok" : "",
+          p.turtle === g.round,
+        );
+        if (p.turtle !== g.round)
+          hint =
+            (steps ? "充电 +" + steps + " · " : "") +
+            "预计 " +
+            adjusted(g, p, (power === "car" ? 2 : 1) + v + b) +
+            "～" +
+            adjusted(g, p, (power === "car" ? 12 : 6) + v + b) +
+            " 步";
+      }
+      if (p.net) extras += btn("撤网", "unnet");
       main = btn(
         '<span class="die"><i></i><i></i><i></i><i></i><i></i></span>掷骰子' +
-          (p.bonus ? " +" + p.bonus : ""),
+          (b && p.turtle !== g.round ? " +" + b : ""),
         "roll",
         "gold roll",
       );
@@ -704,6 +733,11 @@ function controls(p, t) {
       p.project != null ||
       !!g.sale,
   );
+  if (p.choice) {
+    driveToggle = "";
+    main = btn("请二选一", "answer", "gold");
+    extras = "";
+  }
   const reportBtn = `<button class="paperButton ${duePaper() ? "newIssue" : ""}" data-cmd="paper" ${!g.paper ? "disabled" : ""} title="${g.paper ? "第 " + g.paper.week + " 周周报 · 第 " + (g.paper.day - 6) + "～" + g.paper.day + " 天" : "第一周结束后发行"}"><svg viewBox="0 0 24 24"><path d="M5 5h16v15H4q-2 0-2-3V8h3v10M8 9h10M8 12h4v4H8zM15 12h3m-3 4h3"/></svg>周报</button>`;
   const row =
     '<div class="extras">' +
@@ -711,6 +745,7 @@ function controls(p, t) {
     "</div>" +
     reportBtn +
     bag +
+    driveToggle +
     '<div class="primary">' +
     main +
     "</div>";
@@ -734,6 +769,8 @@ function controls(p, t) {
       '等待地产交易 · <b data-time="' +
       Math.max(...Object.values(g.auctions).map((a) => a.end)) +
       '"></b>';
+  if (!p.roll && p.vehicle && chargeSteps(g, p) && p.slow)
+    hint += " · 充电 +" + chargeSteps(g, p);
   if (p.remaining)
     hint = mandatory(p) ? "请先在银行补欠" : "办理或跳过后继续移动";
   if (p.reward?.day === g.round)
@@ -945,6 +982,8 @@ function render() {
     close();
     lastVisit = "";
   }
+  if (p.choice && popup !== "answer") open("answer");
+  else if (!p.choice && popup === "answer") close();
   const beforeVisit = popup;
   visitPrompt();
   clock();
@@ -1205,7 +1244,7 @@ function visitPrompt() {
     (popup === "navigate" && p.visit !== "navigate")
   )
     close();
-  if (inMotion()) return;
+  if (inMotion() || p.choice) return;
   announce(g, p, esc);
   if (p.rentDue) {
     if (popup !== "rent") open("rent");
@@ -1355,13 +1394,30 @@ function refresh() {
           )
           .join(""),
     );
+  if (popup === "answer" && p.choice)
+    panel(
+      p.choice.id === "mirror" ? "镜面骰 · 选择一面" : "交换成功 · 挑一件带走",
+      pickOne(g, p, btn),
+      true,
+    );
+  if (popup === "garage" && p.vehicle)
+    panel(
+      "我的座驾 · " + models[p.vehicle.id][p.vehicle.skin],
+      garage(p.vehicle.id, btn, true),
+    );
   if (popup === "motion")
-    panel("动态效果", preferences(!code && !ws && !g.over, diceGranted));
+    panel(
+      "动态效果",
+      preferences(!code && !ws && !g.over, diceGranted) +
+        (!code && !ws && diceGranted && !g.over
+          ? btn("单人调试 · 领取第二批道具", "tryGear", "full gold")
+          : ""),
+    );
   if (popup === "shop" && p.visit === "shop") {
     const prev = $(".shelf")?.scrollTop || 0;
     panel(
       "道具商城",
-      storefront(g, p, Math.max(0, p.cash - locked(g, p)), btn) +
+      storefront(g, p, Math.max(0, p.cash - locked(g, p)), btn, sel) +
         visitFooter(p, "shop"),
     );
     $(".shelf").scrollTop = prev;
@@ -1369,11 +1425,33 @@ function refresh() {
   if (popup === "detail") panel(deck[sel].name, itemDetails(g, p, sel, btn));
   if (popup === "items") {
     const prev = $(".itemGrid")?.scrollTop || 0;
-    panel("我的道具", inventory(g, p));
+    panel(
+      "我的道具" +
+        (p.vehicle
+          ? btn(
+              models[p.vehicle.id][p.vehicle.skin] + " · 换外观",
+              "garage",
+              "changeRide",
+              !!p.roll || !!p.stay,
+            )
+          : ""),
+      inventory(g, p, btn, bagIndex, bagFilter),
+    );
     $(".itemGrid").scrollTop = prev;
     readBag();
   }
-  if (popup === "pick") panel(deck[sel].name, selectCard(g, p, sel, btn, site));
+  if (popup === "pick")
+    panel(
+      deck[sel].name,
+      selectCard(g, p, sel, btn, site, p.cash - locked(g, p)),
+    );
+  for (const el of dlg.querySelectorAll("[data-ride]")) {
+    el.getContext("2d").drawImage(
+      driver(p.role, { id: el.dataset.ride, skin: +el.dataset.skin }, "right"),
+      0,
+      0,
+    );
+  }
   if (popup === "rent" && p.rentDue)
     panel(
       "是否使用免租卡？",
@@ -1661,6 +1739,19 @@ function leaveOffice() {
   close();
   if (visiting && p.remaining) action("resume", p.pos);
 }
+dlg.addEventListener("input", ({ target }) => {
+  if (
+    popup !== "pick" ||
+    deck[sel]?.id !== "mail" ||
+    !["sendCash", "withdraw"].includes(target.id)
+  )
+    return;
+  const n = Number(target.value),
+    p = player();
+  $(target.id === "sendCash" ? "#withdraw" : "#sendCash").value = n;
+  $("#afterCash").textContent =
+    "存后现金 " + (p.cash - n) + " · 存款 " + (p.bank + n);
+});
 function click(e) {
   if (e.target.closest("#debugDice")) return;
   const el = e.target.closest("button");
@@ -1673,6 +1764,51 @@ function click(e) {
     n = Number(arg);
   hidePeek();
   if (cmd === "busy" || el.disabled) return;
+  if (
+    cmd === "tryGear" &&
+    !code &&
+    !ws &&
+    diceGranted &&
+    !g.over &&
+    popup === "motion"
+  ) {
+    for (const c of deck) if (c.no >= 36) give(player(), c.index, 2);
+    close();
+    open("items");
+    return;
+  }
+  if (cmd === "drive" || cmd === "unnet" || cmd === "skin") {
+    if (cmd === "skin") close();
+    return action(cmd, n);
+  }
+  if (cmd === "takeOption" && player().choice)
+    return action("choose", n, player().choice.end);
+  if (cmd === "odd") {
+    close();
+    return action("roll", n, "parity_dice");
+  }
+  if (cmd === "filter") {
+    bagFilter = arg;
+    bagIndex = -1;
+    refresh();
+    $(".itemGrid").scrollTop = 0;
+    return;
+  }
+  if (cmd === "detail" && popup === "items") {
+    bagIndex = n;
+    refresh();
+    return;
+  }
+  if (cmd === "items" && popup !== "pick") bagFilter = "全部";
+  if (cmd === "shelf") {
+    sel = n;
+    refresh();
+    return;
+  }
+  if (cmd === "restock") {
+    sel = 0;
+    return action("card", cards.bell);
+  }
   if (cmd === "swap") return action("swap", n, Number(el.dataset.offer));
   if (
     financePage(popup) &&
@@ -1912,7 +2048,9 @@ dlg.addEventListener("cancel", (e) => {
     open("result");
     return;
   }
-  if (["lobby", "result", "navigate", "rent", "project"].includes(popup))
+  if (
+    ["answer", "lobby", "result", "navigate", "rent", "project"].includes(popup)
+  )
     e.preventDefault();
   else popup = "";
 });

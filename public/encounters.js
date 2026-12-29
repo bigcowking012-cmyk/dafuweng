@@ -1,3 +1,4 @@
+import { loseVehicle } from "./gear.js";
 import { post } from "./ledger.js";
 import { enqueue, candidates, valueOfLot } from "./auction.js";
 import {
@@ -54,6 +55,10 @@ export function hurt(g, p, type, id, source = "road") {
         " · 赔付入存款 +" + value + (source === "fate" ? "" : " · 净损失 0");
     } else if (source === "fate") result += " · 未投保";
   }
+  if (!blocked && p.vehicle && ["mine", "crash"].includes(type)) {
+    result += " · " + loseVehicle(g, p);
+    if (source === "road") p.wreck = { day: g.round, result };
+  }
   if (source === "road") record(g, p, result);
   return { blocked, result };
 }
@@ -66,6 +71,10 @@ export function openBox(g, p, pos) {
   if (i < 0) return false;
   g.boxes.splice(i, 1);
   const id = g.drops?.[pos]?.card;
+  if (g.drops?.[pos]?.until && g.airdrop) {
+    g.airdrop.items = g.airdrop.items.filter((x) => x.pos !== pos);
+    if (!g.airdrop.items.length) delete g.airdrop;
+  }
   if (g.drops) delete g.drops[pos];
   const card = id ? deck[cards[id]] : drawCard(p);
   if (id) give(p, card.index);
@@ -387,6 +396,49 @@ export function fate(g, p, now = Date.now()) {
   const info = { site: p.pos },
     pool = effects(g, p, key, info, now),
     tier = rarity(70, 25);
+  if (p.vehicle && tier === 1 && Math.random() < 0.16) {
+    const bike = p.vehicle.id === "ebike",
+      lost = Math.random() < 0.25;
+    const [title, body] = lost
+      ? bike
+        ? [
+            "一模一样的车",
+            "早市散场，棚里只剩儿童三轮车。车筐里压着纸条，「骑到家才发现钥匙没用上。」",
+          ]
+        : ["车跟船走了", "你下船买了份鱼丸，回来时汽车已坐上开往邻岛的渡轮。"]
+      : bike
+        ? ["车篮里的谢礼", "帮花店捎了一束花，回来时车篮里多了一张消费券。"]
+        : [
+            "临时婚车",
+            "新人赶不上登记，你顺路捎了他们一程，收到一包喜糖和一个红包。",
+          ];
+    const result = lost
+      ? loseVehicle(g, p)
+      : bike
+        ? "获得消费券一张"
+        : "现金 +300";
+    if (!lost) {
+      if (bike) give(p, cards.consumption_coupon);
+      else post(g, p, 300, 0, title);
+    }
+    const f = (p.fate = {
+      key,
+      id: lost ? "vehicle_loss" : "vehicle_gift",
+      name: title,
+      title,
+      body,
+      result,
+      day: g.round,
+      tier,
+      tone: lost ? 1 : 0,
+    });
+    (p.journal ??= []).unshift({ ...f });
+    p.journal.length = Math.min(32, p.journal.length);
+    p.effect = title + " · " + result;
+    p.notes.push("命运 · " + p.effect);
+    p.lastFate = p.pos;
+    return;
+  }
   const list = fates.filter((e) => e.tier === tier),
     direct = choose(list);
   const event = pool[direct.id]

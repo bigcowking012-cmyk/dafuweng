@@ -353,6 +353,7 @@ export function effect(c, age, build, wide, special, gain) {
     }
   c.restore();
 }
+import { driver } from "./vehicles.js";
 export function pawn(
   c,
   p,
@@ -399,7 +400,17 @@ export function pawn(
   if (mood === "hurt") c.rotate(Math.sin(age * 0.025) * 0.12);
   if (mood === "sleep") label(c, "Zz", s * 0.35, -s * 0.95, 15, ivory);
   if (mood === "hurt") label(c, "★  ★  ★", 0, -s * 1.09, 13, "#ffd645");
-  c.drawImage(frame, -s * 0.5, -s * 1.06, s, s * 1.125);
+  if (p.vehicle && !point.doorway) {
+    const ride = driver(p.role, p.vehicle, dir, mood, blink);
+    c.drawImage(
+      ride,
+      -s * 0.52,
+      -s * 1.07 +
+        (walking ? Math.sin((point.frame * Math.PI) / 3) * s * 0.014 : 0),
+      s * 1.04,
+      s * 1.12,
+    );
+  } else c.drawImage(frame, -s * 0.5, -s * 1.06, s, s * 1.125);
   c.restore();
   if (self) {
     const a = x - s * 0.38,

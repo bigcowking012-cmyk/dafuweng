@@ -126,6 +126,127 @@ const graph = (down) =>
   ) +
   shine("M9 8h7");
 const features = {
+  ebike:
+    [11, 37]
+      .map((x) => circle(x, 35, 8, ink) + circle(x, 35, 4, cream))
+      .join("") +
+    path(
+      "M5 27Q13 19 22 28H28L25 10H31L39 26Q29 27 28 35H17Q15 25 5 27Z",
+      sea,
+    ) +
+    box(6, 18, 15, 5, 2, coral) +
+    box(21, 8, 12, 5, 2, cyan) +
+    path("M31 12H45L42 22H33Z", gold) +
+    shine("M35 15h6"),
+  car:
+    box(7, 29, 8, 13, 3, ink) +
+    box(33, 29, 8, 13, 3, ink) +
+    path("M3 33V22L9 19L13 9Q24 5 35 9L39 19L45 22V33Q24 39 3 33Z", gold) +
+    path("M11 19L15 11H33L37 19Z", cyan) +
+    shine("M19 13l-3 4") +
+    circle(11, 26, 4, white, ink) +
+    circle(37, 26, 4, white, ink) +
+    box(18, 28, 12, 4, 2, ink),
+  tiny_dice:
+    at(17, 19, -16, die(blue, white, three)) +
+    at(
+      35,
+      28,
+      28,
+      box(-5, -11, 10, 15, 5, gold) + circle(0, 10, 4, amber, ink),
+    ) +
+    circle(13, 39, 4, sea, ink),
+  net:
+    line("M8 41L26 21", ink, 9) +
+    line("M8 41L26 21", amber, 4) +
+    circle(29, 18, 15, mint, ink) +
+    line(
+      "M18 11L34 27M17 19L26 28M24 6L40 22M18 25L36 7M26 29L41 14",
+      pine,
+      1.6,
+    ) +
+    at(30, 17, 12, star, 0.94),
+  bell:
+    box(4, 34, 40, 8, 4, blue) +
+    path("M7 32Q8 16 24 16T41 32Z", gold) +
+    box(19, 10, 10, 6, 2, amber) +
+    shine("M13 27Q15 22 20 22") +
+    line("M5 9L10 14M13 4L15 9M38 15L44 9", cherry, 3),
+  mail:
+    box(4, 15, 40, 26, 4, cyan) +
+    at(24, 15, -4, coin, 1.2) +
+    path("M4 18L24 31L44 18V39H4Z", white) +
+    line("M6 37L17 28M42 37L31 28", blue) +
+    circle(24, 32, 5, red, ink),
+  brake:
+    box(20, 19, 8, 26, 2, night) +
+    at(24, 19, 45, box(-14, -14, 28, 28, 4, gold)) +
+    line("M24 10V28M15 19H33", ink, 5) +
+    line("M4 34H14M8 40H14M34 34H44M34 40H40", cherry, 3),
+  checkout:
+    at(
+      18,
+      24,
+      18,
+      box(-11, -20, 22, 40, 6, sea) +
+        circle(0, -10, 5, white, ink) +
+        line("M-5 11H6", pine),
+    ) +
+    circle(33, 29, 10, sun, ink) +
+    line("M33 12v4M45 17l-3 4M20 16l3 4", amber, 3) +
+    box(21, 36, 24, 6, 3, coral),
+  crane:
+    line("M8 41V8H42M8 13L23 4L36 10", ink, 7) +
+    line("M8 41V8H42", gold, 3) +
+    line("M30 10V19M19 30L30 18L41 30") +
+    box(20, 29, 20, 14, 2, cream) +
+    path("M16 31L30 20L44 31Z", coral) +
+    box(27, 34, 6, 9, 1, cyan),
+  barter:
+    at(15, 23, -14, box(-10, -13, 20, 26, 4, sea)) +
+    at(32, 25, 12, box(-10, -13, 20, 26, 4, violet) + at(0, 0, 0, star, 0.65)) +
+    path("M13 7H30V3L40 9L30 15V11H13Z", sun, ink, 1.8) +
+    path("M35 37H18V33L8 39L18 45V41H35Z", sun, ink, 1.8),
+  home:
+    path("M5 18L18 6L31 18V29H5Z", cream) +
+    path("M2 19L18 4L34 19L30 22L18 12L6 22Z", red) +
+    at(
+      32,
+      31,
+      -40,
+      line("M-27 0H0M-23 1V8M-16 2V7", ink, 8) +
+        line("M-27 0H0M-23 1V8M-16 2V7", gold, 4) +
+        circle(0, 0, 9, gold, ink) +
+        circle(0, 0, 4, ink),
+    ),
+  mirror:
+    at(
+      31,
+      18,
+      14,
+      box(-13, -16, 26, 33, 9, lilac) +
+        box(-10, -13, 20, 27, 7, cyan) +
+        shine("M-6 6L6-7M2 5L6 1"),
+    ) +
+    at(16, 30, -11, die(violet, white, three)) +
+    at(30, 18, 14, die(blue, white, four), 0.67),
+  reverse:
+    box(3, 28, 10, 15, 1, blue) +
+    box(14, 20, 11, 23, 1, cyan) +
+    box(25, 32, 18, 11, 1, sea) +
+    path("M35 28V18Q35 8 22 13V20L6 11L22 2V6Q45 1 43 28Z", coral) +
+    line("M18 26h3M18 32h3M7 34h2M29 37h8", white, 2),
+  airdrop:
+    line("M5 19L19 37M43 19L29 37M18 17L22 34M30 17L26 34") +
+    path(
+      "M4 21Q5 3 24 3Q43 3 44 21Q37 16 31 21Q24 16 17 21Q10 16 4 21Z",
+      coral,
+    ) +
+    path("M17 20Q17 7 24 3Q31 7 31 20Q24 16 17 20Z", cream) +
+    box(13, 29, 22, 15, 3, violet) +
+    box(11, 27, 26, 6, 2, lilac) +
+    box(21, 27, 6, 17, 1, gold) +
+    at(40, 36, 12, star, 0.5),
   remote_dice:
     at(15, 27, -13, die(blue, white, three)) +
     at(

@@ -1,3 +1,10 @@
+import {
+  powered,
+  chargeSteps,
+  gearTargets,
+  gearEnabled,
+  useGear,
+} from "./gear.js";
 import { resting } from "./stays.js";
 import { post } from "./ledger.js";
 import { enqueue, candidates } from "./auction.js";
@@ -18,6 +25,8 @@ import { spendable } from "./economy.js";
 import { advance, enterOffice } from "./visits.js";
 
 export function targets(g, p, id) {
+  const other = gearTargets(g, p, id);
+  if (other) return other;
   const owned = (t) => t.owner === p.id;
   switch (id) {
     case "worker":
@@ -62,8 +71,14 @@ export function targets(g, p, id) {
   }
 }
 export function available(g, p, c) {
-  if (!c || !p.cards[c.index] || p.ready || p.rentDue || g.over) return false;
+  if (p.choice || !c || !p.cards[c.index] || p.ready || p.rentDue || g.over)
+    return false;
   const id = c.id;
+  if (
+    !gearEnabled(g, p, id) ||
+    (p.net && ["stay", "teleport", "home"].includes(id))
+  )
+    return false;
   if (p.stay && ["shuffle", "mine", "roadblock", "pickup"].includes(id))
     return false;
   if (id === "shuffle" && !g.players.some((q) => q !== p && !q.stay))
@@ -79,6 +94,7 @@ export function available(g, p, c) {
       (p.nav && id === "navigation")
     )
       return false;
+    if (id === "home") return targets(g, p, id).length > 0;
     return id !== "turn" || p.from != null;
   }
   if (p.active || p.remaining || c.timing === "自动" || id === "free_pass")
@@ -88,7 +104,7 @@ export function available(g, p, c) {
   if (id === "emergency_withdrawal") return spendable(g, p) > 0;
   return targets(g, p, id)?.length !== 0;
 }
-export function useCard(g, p, n, k) {
+export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
   const c = Number.isInteger(n) && deck[n];
   if (!available(g, p, c)) return false;
   if (c.id === "sweeper" && p.remaining) {
@@ -107,6 +123,7 @@ export function useCard(g, p, n, k) {
     detail = "";
   if (["demolition", "rent_control"].includes(id)) target = choose(options);
   if (id === "remodel") target = Math.floor(k / 10);
+  if (id === "crane") target = Math.floor(k / g.board.length);
   if (options && !options.includes(target)) return false;
   const t = g.board[target],
     s = g.streets[target];
@@ -182,23 +199,25 @@ export function useCard(g, p, n, k) {
       detail = s.name + " 地价减半至第 " + s.sale + " 天";
       break;
     default:
-      return false;
+      detail = useGear(g, p, id, k, now, locked);
+      if (!detail) return false;
   }
-  take(p, id);
+  if (id !== "net") take(p, id);
   p.active = true;
   record(g, p, c.name + " · " + detail);
   return true;
 }
 
 export function move(g, p, n, id, now) {
-  if (p.roll || resting(g, p)) return false;
-  const fixed = p.turtle === g.round;
+  if (p.choice || p.roll || resting(g, p)) return false;
+
   if (id == null && n != null) id = n === 7 ? "double_dice" : "remote_dice";
   if (
     id != null &&
     (!movement.includes(id) || !available(g, p, deck[cards[id]]))
   )
     return false;
+  if (id === "home" && !targets(g, p, id).includes(n)) return false;
   if (id === "remote_dice" && (!Number.isInteger(n) || n < 1 || n > 6))
     return false;
   if (id === "parity_dice" && ![0, 1].includes(n)) return false;
@@ -206,14 +225,42 @@ export function move(g, p, n, id, now) {
     take(p, id);
     record(g, p, "使用" + deck[cards[id]].name);
   }
+  if (id === "mirror") {
+    const face = 1 + random(6);
+    p.choice = { id, options: [face, 7 - face], end: now + 5000 };
+    return true;
+  }
+  return launch(g, p, n, id, now);
+}
+export function resolveChoice(g, p, i, now) {
+  const q = p.choice;
+  if (!q || (i !== 0 && i !== 1)) return false;
+  const n = q.options[i];
+  delete p.choice;
+  if (q.id === "mirror") return launch(g, p, n, "mirror", now);
+  give(p, n);
+  record(g, p, "交换获得" + deck[n].name);
+  return true;
+}
+function launch(g, p, n, id, now) {
+  const fixed = p.turtle === g.round;
+  const vehicle = !id && powered(g, p);
   p.rolledAt = now;
   p.moveId = id || "";
-  if (id === "teleport" || id === "stay") {
+  if (id === "teleport" || id === "stay" || id === "home") {
     p.roll = 1;
-    if (id === "teleport") {
-      p.pos = choose(tiles.map((_, i) => i).filter((i) => i !== p.pos));
+    if (id !== "stay") {
+      p.pos =
+        id === "home"
+          ? n
+          : choose(tiles.map((_, i) => i).filter((i) => i !== p.pos));
       p.from = choose(neighbors[p.pos]);
-      p.direction = choose(neighbors[p.pos].filter((i) => i !== p.from));
+      p.direction =
+        id === "home" && neighbors[p.pos].includes(p.direction)
+          ? p.direction
+          : choose(neighbors[p.pos].filter((i) => i !== p.from));
+      if (p.from === p.direction)
+        p.from = neighbors[p.pos].find((i) => i !== p.direction);
       p.managed = true;
       p.teleported = true;
       p.landedAt = now;
@@ -232,25 +279,34 @@ export function move(g, p, n, id, now) {
   p.sweep = id === "sweeper";
   p.controlled = id === "remote_dice";
   const die = () => 1 + random(6);
-  p.dice = p.controlled
-    ? [n]
-    : id === "double_dice"
-      ? [die(), die()]
-      : id === "parity_dice"
-        ? [2 * random(3) + (n ? 1 : 2)]
-        : [die()];
+  p.dice =
+    id === "tiny_dice"
+      ? [1 + random(3)]
+      : p.controlled || id === "mirror"
+        ? [n]
+        : id === "double_dice" || vehicle === "car"
+          ? [die(), die()]
+          : id === "parity_dice"
+            ? [2 * random(3) + (n ? 1 : 2)]
+            : [die()];
   const ordinary =
-    !p.controlled && p.dice.length === 1 && id !== "parity_dice" && !fixed;
+    !p.controlled &&
+    p.dice.length === 1 &&
+    !["tiny_dice", "mirror", "parity_dice"].includes(id) &&
+    !fixed;
   const raw = p.dice.reduce((a, b) => a + b);
   p.roll = fixed
     ? 1
     : Math.max(
         1,
         raw +
+          (vehicle === "ebike" ? 3 : 0) +
+          chargeSteps(g, p) +
           (ordinary ? p.bonus : 0) +
           (id === "acceleration" ? 2 : 0) -
           (p.slow || 0),
       );
+  delete p.charge;
   p.boost = p.roll - raw;
   if (ordinary) {
     p.bonus = 0;

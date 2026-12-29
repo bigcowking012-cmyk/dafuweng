@@ -70,6 +70,8 @@ const server = http.createServer(async (req, res) => {
       "art.js",
       "game.js",
       "actions.js",
+      "gear.js",
+      "vehicles.js",
       "deck.js",
       "encounters.js",
       "industry.js",
@@ -144,7 +146,8 @@ function schedule(r) {
   if (!r.g || r.g.over || r.host < 0) return;
   const times = Object.values(r.g.auctions).map((a) => a.end);
   for (const p of r.g.players)
-    if (p.rentDue || p.navEnd) times.push(p.rentDue?.end ?? p.navEnd);
+    if (p.choice || p.rentDue || p.navEnd)
+      times.push(p.choice?.end ?? p.rentDue?.end ?? p.navEnd);
   if (r.g.swap) times.push(r.g.swap.end);
   if (r.g.sale) times.push(r.g.sale.next);
   if (r.until) times.push(r.until);

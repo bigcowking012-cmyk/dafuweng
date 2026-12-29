@@ -117,6 +117,7 @@ const types = {
   fate: "命运",
   park: "公园",
   plaza: "广场",
+  charge: "充电站",
   fork: "岔路",
   start: "起点",
 };
@@ -303,6 +304,8 @@ for (const side of [0, 1]) {
   }
 }
 roads.push({ name: "海湾休闲路", path: [...promenade, 2], shortcut: true });
+for (const i of [18, 63])
+  Object.assign(tiles[i], { base: "charge", name: "充电站" });
 export const offices = {
   hospital: facilities.hospital.name,
   police: facilities.police.name,
@@ -624,8 +627,19 @@ function visit(g, p, t) {
     owner = g.players[t.owner],
     self = p === owner;
   const { cost, bonus, unit, wait, common, rare, labRare } = service(k, t.lv);
+  function outcome(text) {
+    p.serviceNotice = {
+      day: g.round,
+      level: t.lv,
+      title: businesses[k][0],
+      name: t.name,
+      text,
+      kind: k,
+    };
+    record(g, p, text);
+  }
   if (k === 2 && !buildSites(g, p).length)
-    return record(g, p, "没有可升级地产 · 免施工费");
+    return outcome("没有可升级地产 · 免施工费");
   const coupon = !self && take(p, "consumption_coupon");
   const price = self ? 0 : coupon ? Math.floor(fee(t) / 2) : fee(t);
   if (price) payOwner(g, p, t, price, feeNames[k]);
@@ -642,10 +656,15 @@ function visit(g, p, t) {
       entered: g.round,
       until: g.round + 2,
     };
-    result = "第 " + p.hotelDay + " 天住宿，不能移动";
+    result =
+      "第 " +
+      p.hotelDay +
+      " 天住宿，正常第 " +
+      (p.hotelDay + 1) +
+      " 天从门口出发";
   } else if (k === 1 || k === 3) {
     const tier = k === 1 ? rarity(common, rare) : rarity(40, labRare);
-    if (k === 3 && !tier) result = "研发失败";
+    if (k === 3 && !tier) result = "研发失败，未获得道具";
     else {
       const card = drawCard(p, tier);
       result = ["常见", "稀有", "珍稀"][tier] + " · " + card.name + " +1";
@@ -662,7 +681,7 @@ function visit(g, p, t) {
       : "现金奖金 +" + prize + " · 游客净额 " + (prize - price);
   } else if (k === 5) {
     p.bonus += bonus;
-    result = "下次普通骰 +" + bonus;
+    result = "下次普通骰 +" + bonus + " 步，遥控骰不消耗";
   }
   const ledger =
     cost || k === 4
@@ -674,10 +693,8 @@ function visit(g, p, t) {
       : "";
   if (ledger && !self) owner.notes.push(t.name + ledger);
   if (price && ledger) g.payments.at(-1).ledger = ledger;
-  record(
-    g,
-    p,
-    (coupon ? "消费券 · " : "") +
+  outcome(
+    (coupon ? "消费券 · 节省 " + (fee(t) - price) + " 元 · " : "") +
       businesses[k][0] +
       (self
         ? " · 业主免服务费"

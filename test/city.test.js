@@ -99,12 +99,17 @@ test("20 continuous residential streets and 8 ring two-stop sites separated by p
         );
         assert.equal(pair.length, 2);
         assert(neighbors[pair[0]].includes(pair[1]));
+        const stops = pair.flatMap((i) =>
+          neighbors[i].filter((j) => !pair.includes(j)),
+        );
+        const other = stops.some((j) => j === 18 || j === 63)
+          ? "charge"
+          : pair.includes(mall)
+            ? "shop"
+            : "plaza";
         assert.deepEqual(
-          pair
-            .flatMap((i) => neighbors[i].filter((j) => !pair.includes(j)))
-            .map((j) => tiles[j].base)
-            .sort(),
-          ["park", pair.includes(mall) ? "shop" : "plaza"],
+          stops.map((j) => tiles[j].base).sort(),
+          ["park", other].sort(),
         );
       } else {
         for (let i = 1; i < group.length; i++)

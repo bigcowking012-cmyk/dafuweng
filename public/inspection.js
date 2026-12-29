@@ -43,6 +43,7 @@ const stat = (label, v) =>
   `<div><small>${label}</small><strong>${v}</strong></div>`;
 const fold = (id, title, body) =>
   `<details data-fold="${id}"><summary>${title}</summary>${body}</details>`;
+import { pricePerStep } from "./gear.js";
 export function upgradeQuote(g, t, current = rent(t, g)) {
   return t.lv >= 5 || (t.big && !t.lv)
     ? null
@@ -79,6 +80,10 @@ function facilities(g, t, p) {
       fork: "停在路口可选择下次出发方向，经过随机选路。",
       park: "停留领取休假补贴 ¥ 450。",
       blank: "自由通行，没有过路费。",
+      charge:
+        "驾车或骑车停在本站掷骰，每点付 " +
+        pricePerStep +
+        " 元现金，次日额外移动相同步数。步行、路过免费。",
       plaza: "公共广场，落脚免费。",
       fate: "停下触发个人命运。常见 70% · 稀有 25% · 罕见 5%。",
     }[t.base];
@@ -341,7 +346,7 @@ function commerce(t) {
 export function inspect(g, t, p) {
   const extra = facilities(g, t, p);
   if (!t.price)
-    return `<div class="fileBody">${t.office ? `<canvas class="venuePic" data-art="${landmarkId(t.office, 1)}"></canvas>` : ""}<h3>${icon(t.office === "bank" ? "bank" : "pin")} ${districts[t.d]} · ${t.name}</h3>${extra}</div>`;
+    return `<div class="fileBody">${t.base === "charge" ? '<canvas class="venuePic" data-art="charge"></canvas>' : t.office ? `<canvas class="venuePic" data-art="${landmarkId(t.office, 1)}"></canvas>` : ""}<h3>${icon(t.office === "bank" ? "bank" : "pin")} ${districts[t.d]} · ${t.name}</h3>${extra}</div>`;
   const data = profile(g, t, p);
   const {
     st,

@@ -1,4 +1,5 @@
-import { deck, choose, rarity, give, shopPrices } from "./deck.js";
+import { charge, shelfItem } from "./gear.js";
+import { take, deck, choose, rarity, give, shopPrices } from "./deck.js";
 import { post } from "./ledger.js";
 import { hurt, openBox, fate, cityEncounter, progress } from "./encounters.js";
 export { hurt };
@@ -18,7 +19,10 @@ export function refill(g) {
   const free = tiles
     .map((_, i) => i)
     .filter((i) => !g.boxes.includes(i) && !g.players.some((p) => p.pos === i));
-  while (g.boxes.length < rules.boxes && free.length) {
+  while (
+    g.boxes.filter((i) => !g.drops?.[i]?.until).length < rules.boxes &&
+    free.length
+  ) {
     const candidates = free.filter((i) =>
       g.boxes.every(
         (j) => Math.hypot(tiles[i].x - tiles[j].x, tiles[i].y - tiles[j].y) > 4,
@@ -40,10 +44,8 @@ export function enterOffice(p, office) {
   if (office === "market") enterMarket(p);
   if (office === "shop") {
     p.shopSerial = (p.shopSerial || 0) + 1;
-    p.shelf = Array.from({ length: 3 + random(3) }, () => ({
-      index: choose(pools[rarity(75, 20)]).index,
-      sold: false,
-    }));
+    p.rang = false;
+    p.shelf = Array.from({ length: 3 + random(3) }, shelfItem);
   }
 }
 export function buyItem(g, p, slot, serial, lockedCash) {
@@ -87,6 +89,15 @@ export function advance(g, p, now, skip = false) {
       } else if (!hurt(g, p, "mine", "mine/" + g.round + "/" + p.pos).blocked)
         p.remaining = 0;
     }
+    if (p.moveId === "brake" && p.remaining && exits(p).length > 1) {
+      p.remaining = 0;
+      record(g, p, "路口刹车 · 明天可选方向");
+    }
+    if (p.net && p.remaining && openBox(g, p, p.pos)) {
+      take(p, "net");
+      p.net = false;
+      record(g, p, "捞捞网 · 已收网");
+    }
     const office = tiles[p.pos].office;
     if (skip && p.nav && p.remaining && exits(p).length > 1) p.nav = false;
     if (skip && office === "bank") coverDebt(g, p);
@@ -105,10 +116,15 @@ export function advance(g, p, now, skip = false) {
     }
   }
   if (p.remaining) return;
+  if (p.net) {
+    p.net = p.active = false;
+    record(g, p, "空网 · 已退回捞捞网");
+  }
   p.landedAt = now;
   openBox(g, p, p.pos);
   const site = p.pos,
     t = g.board[tiles[site].parcel];
+  if (tiles[site].base === "charge") charge(g, p);
   if (tiles[site].base === "fate") fate(g, p, now);
   else land(g, p);
   progress(g, p, t);

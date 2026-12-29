@@ -1,3 +1,6 @@
+import { landmark } from "./landmarks.js";
+import { deck, cards } from "./deck.js";
+import { tiles } from "./city.js";
 import { protect, release, continueHint } from "./notices.js";
 import { fateArt, drawReaction } from "./event-art.js";
 import { valueOfLot } from "./auction.js";
@@ -14,7 +17,15 @@ export function resetCards(g, p, room) {
   active = null;
   pending = [];
   storage = room ? "bay-read/" + room + "/" + p.id : "";
-  if (g.round === 1 && storage && !p.fate && !g.headlines)
+  if (
+    g.round === 1 &&
+    storage &&
+    !p.fate &&
+    !g.headlines &&
+    !p.serviceNotice &&
+    !p.charge &&
+    !p.wreck
+  )
     sessionStorage.removeItem(storage);
   seen = new Set(
     storage ? JSON.parse(sessionStorage.getItem(storage) || "[]") : [],
@@ -48,9 +59,12 @@ function pump() {
   clearTimeout(task);
   if (!active && !pending.length) return;
   if (document.hidden) return;
-  const pause = document.querySelector(
-    "dialog[open]:not(#bulletin,[data-page=result]),#publicSale:not([hidden]),#offer:not([hidden]),#noticeDay:not([hidden])",
-  );
+  const service = (active ?? pending[0])?.building;
+  const pause =
+    (!service && document.querySelector("#offer:not([hidden])")) ||
+    document.querySelector(
+      "dialog[open]:not(#bulletin,[data-page=result]),#publicSale:not([hidden]),#noticeDay:not([hidden])",
+    );
   if (pause) {
     if (active) {
       active = null;
@@ -62,16 +76,21 @@ function pump() {
   if (!active) {
     active = pending.shift();
     active.at = performance.now();
-    if (active.personal) box.removeAttribute("popover");
+    box.removeAttribute("popover");
     box.className = "tone" + active.tone;
     box.innerHTML = active.html;
     const c = box.querySelector("canvas");
-    if (c) drawReaction(c, active.role, active.tone);
-    if (active.personal) box.showModal();
-    else {
-      box.popover = "manual";
-      box.showPopover();
-    }
+    if (active.building) {
+      const { kind, level } = active.building;
+      c.getContext("2d").drawImage(
+        landmark(kind, level),
+        0,
+        0,
+        c.width,
+        c.height,
+      );
+    } else if (c) drawReaction(c, active.role, active.tone);
+    box.showModal();
     box.scrollTop = 0;
     protect(box);
     remember(active.key);
@@ -111,6 +130,37 @@ function label(c) {
 }
 export function announce(g, p, esc) {
   const messages = [...(p.warnings || [])];
+  if (p.serviceNotice?.day === g.round) {
+    const s = p.serviceNotice;
+    push({
+      key: "visit/" + s.day,
+      tone: 2,
+      building: s,
+      duration: 6000,
+      html:
+        '<canvas class="venuePic" width="264" height="174"></canvas>' +
+        "<small>" +
+        esc(s.name) +
+        " · " +
+        s.level +
+        " 级</small><b>" +
+        esc(s.title) +
+        "</b><p>" +
+        esc(s.text) +
+        "</p>" +
+        continueHint,
+    });
+  }
+  if (p.charge?.day === g.round + 1) {
+    const { steps, fee, day } = p.charge;
+    push({
+      key: "charge/" + g.round,
+      tone: 0,
+      duration: 6000,
+      html: `<div class="charged"><span>${"⚀⚁⚂⚃⚄⚅"[steps - 1]}</span><b>充电站 · 掷出 ${steps} 点</b><p>现金 −${fee} 元</p><strong>第 ${day} 天移动 +${steps} 步</strong></div>${continueHint}`,
+    });
+  }
+  if (p.wreck?.day === g.round) messages.push(p.wreck.result);
   if (p.swapNotice?.day === g.round) messages.push(p.swapNotice.result);
   for (const c of [
     ...(g.headlines || []).filter(
@@ -132,30 +182,23 @@ export function announce(g, p, esc) {
       esc(c.body) +
       "</p>" +
       (c.result ? "<strong>" + esc(c.result) + "</strong>" : "") +
-      (c.player ? '<button aria-label="关闭事件">×</button>' : continueHint);
+      continueHint;
     push({
       key: c.key,
-      personal: !c.player,
       html,
       tone: c.tone,
       role: c.role ?? p.role,
       duration: c.player ? 5000 : 6000,
     });
   }
-  for (const [group, rows, personal] of [
-    ["city", g.announcements, false],
-    ["self", messages, true],
+  for (const [group, rows] of [
+    ["city", g.announcements],
+    ["self", messages],
   ]) {
     if (rows.length)
       push({
         key: group + "/" + g.round + "/" + rows.join("|"),
-        personal,
-        html:
-          "<b>海湾动态</b>" +
-          rows.map(esc).join("<br>") +
-          (personal
-            ? continueHint
-            : '<button aria-label="关闭事件">×</button>'),
+        html: "<b>海湾动态</b>" + rows.map(esc).join("<br>") + continueHint,
         tone: 0,
         duration: 4200,
       });
@@ -205,6 +248,25 @@ export function eventBar(g, p, esc) {
       `<span tabindex="0">${esc(title)} · ${left}<em>第 ${start}～${end} 天<br>${esc(details)}</em></span>`,
     );
   }
+  if (g.reverseDay)
+    chip(
+      "全城掉头",
+      g.reverseDay,
+      g.reverseDay,
+      "明天有来路的直道玩家一起掉头",
+    );
+  if (g.airdrop)
+    chip(
+      "烟花空投",
+      g.airdrop.start,
+      g.airdrop.end,
+      g.airdrop.items
+        .map(
+          (x) =>
+            tiles[tiles[x.pos].parcel].name + " · " + deck[cards[x.card]].name,
+        )
+        .join("　"),
+    );
   const policy = g.policy;
   if (policy) {
     const kind = { build: "建设费", shop: "商业费", rent: "租金" }[policy.type];

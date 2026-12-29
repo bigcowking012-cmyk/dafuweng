@@ -1,3 +1,4 @@
+import { openDay, models } from "./gear.js";
 import { newWeek } from "./seasons.js";
 import { letters } from "./stories.js";
 import { checkout, resting } from "./stays.js";
@@ -22,7 +23,7 @@ import {
   salePrice,
 } from "./city.js";
 import { cards, take, give, discount, shopPrices, deck } from "./deck.js";
-import { move, useCard, resolveCards } from "./actions.js";
+import { resolveChoice, move, useCard, resolveCards } from "./actions.js";
 import { interest, tuning } from "./industry.js";
 import {
   factoryQuote,
@@ -166,6 +167,7 @@ export function nextDay(g) {
     deliver(g, p);
     if (p.auto) autoProjects(g, p);
   }
+  openDay(g);
   refill(g);
 }
 export function extend(g, round) {
@@ -239,6 +241,7 @@ export function expire(g, now = Date.now()) {
   checkSwap(g, now);
   if (g.sale) return tickSale(g, now);
   for (const p of g.players) {
+    if (p.choice?.end <= now) resolveChoice(g, p, 0, now);
     if (p.rentDue?.end <= now) resolveRent(g, p, false);
     if (p.navEnd <= now && p.visit === "navigate") {
       delete p.navEnd;
@@ -309,6 +312,32 @@ export function act(g, p, a, now = Date.now()) {
   if (!p || g.over || a.round !== g.round) return false;
   const { op, n, k } = a;
   if (g.sale) return bidPublic(g, p, a, now);
+  if (p.choice)
+    return (
+      op === "choose" &&
+      p.choice.end > now &&
+      p.choice.end === k &&
+      resolveChoice(g, p, n, now)
+    );
+  if (!p.ready && !p.roll && !p.stay) {
+    if (op === "drive" && p.vehicle && (n === 1 || n === 0)) {
+      p.drive = !!n;
+      return true;
+    }
+    if (
+      op === "skin" &&
+      p.vehicle &&
+      Number.isInteger(n) &&
+      models[p.vehicle.id][n]
+    ) {
+      p.vehicle.skin = n;
+      return true;
+    }
+    if (op === "unnet" && p.net) {
+      p.net = p.active = false;
+      return true;
+    }
+  }
   if (p.visit === "bank" && !p.rentDue && needsCorrection(p)) {
     const due = bankNeed(g, p, locked(g, p));
     if (
@@ -364,7 +393,7 @@ export function act(g, p, a, now = Date.now()) {
       (n === 1 || n === 0) &&
       resolveRent(g, p, n === 1)
     );
-  if (op === "card") return useCard(g, p, n, k);
+  if (op === "card") return useCard(g, p, n, k, now, locked(g, p));
   if (p.visit === "navigate") {
     if (
       op !== "navigate" ||
@@ -489,6 +518,7 @@ function autoProjects(g, p) {
 }
 export function autoFinish(g, p, now = Date.now()) {
   autoProjects(g, p);
+  if (p.choice) resolveChoice(g, p, 0, now);
   if (resting(g, p)) return;
   if (!p.roll) act(g, p, { op: "roll", round: g.round }, now);
   if (p.visit === "bank") coverDebt(g, p, locked(g, p));
@@ -511,7 +541,11 @@ export function bot(g, p, now = Date.now()) {
     route = [];
   if (p.cards[cards.insurance] && p.cover < g.round)
     play("card", cards.insurance);
-  if (p.cards[cards.double_dice] && p.turtle !== g.round) play("roll", 7);
+  if (!p.vehicle)
+    for (const id of ["car", "ebike"])
+      if (p.cards[cards[id]] && play("card", cards[id], random(4))) break;
+  if (!p.vehicle && p.cards[cards.double_dice] && p.turtle !== g.round)
+    play("roll", 7);
   else play("roll");
   do {
     route.push(...p.route);
@@ -608,6 +642,8 @@ export function view(g, id) {
         shelf,
         shopSerial,
         warnings,
+        serviceNotice,
+        choice,
         stockSerial,
         openingLots,
         factorySerial,

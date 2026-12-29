@@ -12,17 +12,17 @@ function setup() {
   const send = (p, op, n, k) => act(g, p, { op, n, k, round: g.round }, 100);
   return { g, send, p: g.players[0], q: g.players[1] };
 }
-test("public shops preserve road IDs and all 33 items have prices and distinct icons", () => {
+test("public shops preserve road IDs and all 47 items have prices and distinct icons", () => {
   assert.deepEqual(
     tiles.flatMap((t, i) => (t.office === "shop" ? [i] : [])),
     [7, 123],
   );
-  assert.equal(deck.length, 33);
+  assert.equal(deck.length, 47);
   assert.deepEqual(
     Object.keys(shopPrices).sort(),
     deck.map((c) => c.id).sort(),
   );
-  assert.equal(new Set(deck.map((c) => pictogram(c.id))).size, 33);
+  assert.equal(new Set(deck.map((c) => pictogram(c.id))).size, 47);
   for (const c of deck) {
     assert(shopPrices[c.id] > 0);
     assert(!pictogram(c.id).includes("undefined"));

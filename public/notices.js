@@ -212,7 +212,11 @@ export function dayChange(g, p, reset, delay, room) {
       else if (p.hotelDay === day - 1)
         flash("住宿结束 · 恢复行动", "可以正常掷骰了", 1600, 1560);
     }
-    if (p.hotelDay !== hotel && p.hotelDay === day + 1) {
+    if (
+      p.hotelDay !== hotel &&
+      p.hotelDay === day + 1 &&
+      p.serviceNotice?.day !== day
+    ) {
       flash(
         "入住大酒店 · 明天无法移动",
         (g.board[p.hotelSite]?.name ?? "大酒店") +
