@@ -1,4 +1,4 @@
-import { game } from "../public/game.js";
+import { setupGame as game } from "../public/game.js";
 // Legacy accounting scenarios use a fixed balance independent of seat count.
 export function fixedFunds(...args) {
   const g = game(...args);

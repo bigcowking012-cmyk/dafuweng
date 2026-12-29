@@ -257,7 +257,9 @@ function banking(g, p, active) {
       ok.textContent = leaving
         ? "不存取，离开银行"
         : valid
-          ? (val < 0 ? "确认取出 " : "确认存入 ") + M(Math.abs(val))
+          ? (val < 0 ? "确认取出 " : "确认存入 ") +
+            M(Math.abs(val)) +
+            (force && Math.abs(val) < need ? "" : " 并离开")
           : "请选择存取金额";
     };
   }
@@ -674,12 +676,16 @@ export function dismissDetails() {
   ui.detail = false;
   return true;
 }
-export function financePanel(g, p, off, footer, panel) {
+export function financePanel(g, p, off, panel) {
   const type = ui.type,
     active = (type === "stock" || p.visit === type) && !off;
   const bank = type === "bank",
     stock = type === "stock";
-  const title = bank ? "港口银行" : stock ? "股票交易" : "晴港实业投资中心";
+  const title = bank
+    ? "港口银行"
+    : stock
+      ? "股票交易"
+      : (g.mapId === "maple" ? "枫桥" : "晴港") + "实业投资中心";
   const scroll = $("#dialog .finScroll")?.scrollTop || 0,
     rail = $("#dialog .railScroll")?.scrollTop || 0;
   const typing =
@@ -707,15 +713,7 @@ export function financePanel(g, p, off, footer, panel) {
         : "随时查阅") +
       "</small>" +
       sea,
-    content +
-      (active &&
-      p.visit === type &&
-      !mandatory(p, g) &&
-      p.remaining &&
-      p.cards[cards.sweeper] &&
-      !p.moveId
-        ? '<div class="finFoot">' + footer(p, type) + "</div>"
-        : ""),
+    content,
     mandatory(p, g),
   );
   paint();
@@ -787,7 +785,12 @@ export function financeClick(g, p, cmd, arg, action, refresh, leave) {
       op === "factoryTrade" || op === "stockTrade" ? ui.quote : null;
     ui.pending = { op, amount, key };
     paint();
-    action(op, amount, key, quote);
+    action(
+      op,
+      amount,
+      op === "transfer" ? p.bankSerial : key,
+      op === "transfer" ? { revision: p.bankRevision } : quote,
+    );
   }
   if (
     (cmd === "confirmCash" || cmd === "confirmOrder") &&

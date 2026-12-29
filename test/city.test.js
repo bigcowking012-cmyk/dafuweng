@@ -1,5 +1,5 @@
 import { fixedFunds as game } from "../fixtures/funds.js";
-import { game as realGame } from "../public/game.js";
+import { setupGame as realGame } from "../public/game.js";
 import { discount } from "../public/deck.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -118,6 +118,7 @@ if (!target) {
     "finance-art",
     "street-art",
     "icons",
+    "canal",
   ]) {
     copyFileSync("public/" + mod + ".js", join(dir, "code", mod + ".js"));
   }

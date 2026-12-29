@@ -1,3 +1,4 @@
+import {post} from "../public/ledger.js";
 import {fixedFunds as game} from "../fixtures/funds.js";
 import { give, cards } from "../public/deck.js";
 import test from "node:test";
@@ -20,7 +21,7 @@ function arrive(bank, steps = 1) {
     direction: pos,
     cards: [1, 0, 0],
   });
-  const send = (op, n) => act(g, p, { op, n, k: p.pos, round: g.round }, 100);
+  const send = (op, n) => act(g, p, { op, n, k: op==="transfer"?p.bankSerial:p.pos, round: g.round }, 100);
   assert(send("roll", steps));
   assert.equal(p.visit, "bank");
   if (!p.remaining) assert(send("decline"));
@@ -35,7 +36,8 @@ test("bank stop cannot close or borrow until cash is covered, or deposit is exha
   assert(!send("ready"));
   assert(send("transfer", -1500));
   assert.equal(p.cash, 0);
-  assert(send("loan"));
+  assert.equal(p.visit,null);
+  assert(!send("loan"));
   for (const bank of [0, 800]) {
     const { p, send } = arrive(bank);
     if (bank) {
@@ -55,7 +57,7 @@ test("bank transit without stock reservations and timeout takes the minimum exac
     if (manual) {
       assert(!send("releaseBuys"));
       assert(send("transfer", -2000));
-      assert(send("resume", pos));
+      assert(!send("resume", pos));
     } else autoFinish(g, p, 110);
 
     assert.equal(p.bank, 3000);
@@ -157,7 +159,7 @@ test("a deficit can cost only one property per week", () => {
 test("immediate trades book actual cost, net sale receipts and private bounded ledger", () => {
   const { g, p, send } = arrive(5000);
   assert(send("transfer", -2500));
-  for (let i = 0; i < 101; i++) assert(send("transfer", i % 2 ? 1 : -1));
+  for (let i = 0; i < 101; i++) post(g,p,i%2?1:-1,i%2?-1:1,"流水测试","转账");
   assert.equal(p.ledger.length, 100);
   const price = g.stocks[0].price;
   const trade = (n) =>
@@ -217,7 +219,7 @@ test("bank pass, timeout and restored snapshot settle negative deposits once", (
     assert.equal(bankNeed(g, p, 2600).need, 400);
     if (manual) {
       assert(send("transfer", 1000));
-      assert(send("resume", pos));
+      assert(!send("resume", pos));
     } else autoFinish(g, p, 125);
     const restored = view(g, 0).players[0];
     assert.equal(restored.bank, manual ? 200 : 0);

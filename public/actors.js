@@ -15,6 +15,8 @@ export function pose(
   seated = false,
 ) {
   const { color: gold, shadow } = roles[role];
+  const potter = role === 11,
+    maker = role === 12;
   const manager = role === 10,
     captain = role === 6,
     chef = role === 7,
@@ -36,6 +38,8 @@ export function pose(
     "#134a5c",
     "#f9c068",
     "#27213b",
+    "#243450",
+    "#6c2532",
   ][role];
   const specs = [0, 2, 4, 10].includes(role);
 
@@ -138,7 +142,16 @@ export function pose(
       c.save();
       c.translate(hx, hy + 1);
       c.rotate(side ? 0.18 * step : 0.09);
-      if (captain) {
+      if (potter) {
+        path("M-6 2H6L5 8Q17 14 8 23H-8Q-16 14 -5 8Z", ivory);
+        path("M-9 12Q0 19 9 12M-8 19H8", null, "#2f77bf", 3);
+      } else if (maker) {
+        line([0, -2], [0, 9], ink, 3);
+        path("M5 12L16 5V21L5 16Z", brass);
+        oval(-2, 14, 12, 9, "#ff5737");
+        oval(-6, 12, 3, 3, ivory, ink, 1.6);
+        line([-3, 23], [-3, 27], brass, 3);
+      } else if (captain) {
         // Brass spyglass with an azure end lens.
         c.rotate(-0.49);
         box(-4, -11, 8, 30, 2, navy);
@@ -212,7 +225,12 @@ export function pose(
     shadow,
     null,
   );
-  if (role === 3) {
+  if (potter || maker) {
+    path("M-15 -50L0 -38L15 -50V-23H-15Z", potter ? navy : shadow);
+    path("M-11 -49L2 -38L11 -49", null, ivory, 3);
+    box(-16, -31, 32, 6, 2, brass);
+    if (potter) oval(-8, -34, 3, 2, "#89d3ee", null);
+  } else if (role === 3) {
     box(-13, -47, 26, 21, 5, back ? "#ad6431" : "#176455");
     for (const k of [-1, 1]) {
       line([11 * k, -48], [10 * k, -36], "#ffcd49", 4);
@@ -312,6 +330,13 @@ export function pose(
               ? -0.08
               : 0,
   );
+  if (potter)
+    for (const sign of [-1, 1]) {
+      oval(32 * sign, -25, 12, 14, hair);
+      oval(33 * sign, -30, 7, 5, "#506383", null);
+      oval(32 * sign, -14, 6, 6, gold);
+      line([34 * sign, -10], [36 * sign, 7], brass, 3);
+    }
   // Rear hair moves with the head. Keep the face clear on side views.
   if (captain) {
     const k = back ? 1 : -1;
@@ -577,6 +602,34 @@ export function pose(
         ink,
         1.9,
       );
+  }
+  if (potter) {
+    path(
+      "M-34 5Q-46 -31 -12 -39Q34 -49 36 -3L24 -9L22 -16L14 -8L-8 -11L-4 -19Q-16 -7 -26 -8L-28 6Z",
+      hair,
+    );
+    path("M-22 -25Q-9 -36 8 -32", null, "#486288", 4);
+    for (let i = 0; i < 5; i++)
+      oval(
+        26 + Math.cos(i * 1.257) * 6,
+        -20 + Math.sin(i * 1.257) * 6,
+        4,
+        4,
+        ivory,
+        ink,
+        1.3,
+      );
+    oval(26, -20, 4, 4, brass);
+  } else if (maker) {
+    path(
+      "M-34 2L-40 -28L-29 -25L-19 -41L-2 -36L16 -45L24 -31L37 -26L35 3L23 -14L12 -7L4 -14L-12 -6L-20 -14Z",
+      hair,
+    );
+    path("M-35 -24Q0 -33 35 -24L36 -13Q0 -20 -35 -13Z", "#ff5336");
+    path("M-30 -18Q0 -25 30 -18", null, brass, 3);
+    oval(1, -22, 10, 10, ivory);
+    path("M-5 -22L1 -28L7 -22L1 -16Z", "#ea4025", null);
+    path("M-32 -20L-48 -27L-43 -14L-49 -5L-33 -10Z", gold);
   }
   function rectHat(x, y, w, h, col) {
     box(x, y, w, h, 5, col);

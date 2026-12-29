@@ -1,5 +1,13 @@
-import { deck, cards, choose, rarity, take, shopPrices } from "./deck.js";
-import { tiles, neighbors, record, random, rent } from "./city.js";
+import {
+  deck,
+  cards,
+  choose,
+  weightedCard,
+  rarity,
+  take,
+  shopPrices,
+} from "./deck.js";
+import { cityFor, record, random, rent } from "./city.js";
 import { post } from "./ledger.js";
 import { checkout } from "./stays.js";
 
@@ -43,7 +51,7 @@ export function loseVehicle(g, p) {
 export function shelfItem() {
   const tier = rarity(75, 20);
   return {
-    index: choose(deck.filter((c) => c.tier === tier)).index,
+    index: weightedCard(deck.filter((c) => c.tier === tier)).index,
     sold: false,
   };
 }
@@ -77,8 +85,9 @@ export function relocation(g, a, b) {
   );
 }
 const reversible = (p) =>
-  !p.stay && p.from != null && neighbors[p.pos].length === 2;
+  !p.stay && p.from != null && cityFor(p).neighbors[p.pos].length === 2;
 function zones(g) {
+  const { tiles } = cityFor(g);
   const open = tiles.flatMap((t, i) =>
     !g.boxes.includes(i) && !g.traps[i] && !g.players.some((q) => q.pos === i)
       ? [i]
@@ -130,6 +139,7 @@ export function gearEnabled(g, p, id) {
   return true;
 }
 export function useGear(g, p, id, k, now, locked) {
+  const { tiles } = cityFor(g);
   switch (id) {
     case "ebike":
     case "car":
@@ -171,11 +181,11 @@ export function useGear(g, p, id, k, now, locked) {
     }
     case "barter": {
       const pool = deck.filter((c) => swappable(c, k)),
-        one = choose(pool);
+        one = weightedCard(pool);
       take(p, deck[k].id);
       p.choice = {
         id,
-        options: [one.index, choose(pool.filter((c) => c !== one)).index],
+        options: [one.index, weightedCard(pool.filter((c) => c !== one)).index],
         end: now + 10000,
       };
       return `你交出了「${deck[k].name}」，请从两件新道具里挑一件。`;
@@ -188,7 +198,7 @@ export function useGear(g, p, id, k, now, locked) {
       const prizes = deck.filter((c) => c.tier === 1);
       const items = [0, 1].map(() => ({
         pos: choose(places.splice(random(places.length), 1)[0]),
-        card: choose(prizes).id,
+        card: weightedCard(prizes).id,
       }));
       g.airdrop = { items, start: g.round + 1, end: g.round + 3 };
       return (
@@ -209,7 +219,7 @@ export function openDay(g) {
     for (const p of g.players)
       if (reversible(p)) {
         p.direction = p.from;
-        p.from = neighbors[p.pos].find((i) => i !== p.direction);
+        p.from = cityFor(g).neighbors[p.pos].find((i) => i !== p.direction);
         p.notes.push("全城掉头 · 已沿来路转向");
       }
     delete g.reverseDay;

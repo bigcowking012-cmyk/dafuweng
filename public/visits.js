@@ -1,11 +1,11 @@
 import { addCoverage } from "./insurance.js";
 import { charge, shelfItem } from "./gear.js";
-import { take, deck, choose, rarity, give, shopPrices } from "./deck.js";
+import { take, deck, weightedCard, rarity, give, shopPrices } from "./deck.js";
 import { post } from "./ledger.js";
-import { hurt, openBox, fate, cityEncounter, progress } from "./encounters.js";
+import { hurt, openBox, fate, progress } from "./encounters.js";
 export { hurt };
 import { coverDebt, enterMarket } from "./economy.js";
-import { tiles, random, walk, land, record, exits } from "./city.js";
+import { cityFor, random, walk, land, record, exits } from "./city.js";
 export const rules = {
   boxes: 4,
   refill: 2,
@@ -16,6 +16,7 @@ export const rules = {
   term: 10,
 };
 export function refill(g) {
+  const { tiles } = cityFor(g);
   if ((g.round - 1) % rules.refill !== 0) return;
   const free = tiles
     .map((_, i) => i)
@@ -34,7 +35,7 @@ export function refill(g) {
     g.boxes.push(id);
     (g.drops ??= {})[id] = {
       day: g.round,
-      card: Math.random() < 0.9 ? choose(pools[rarity(60, 34)]).id : null,
+      card: Math.random() < 0.9 ? weightedCard(pools[rarity(60, 34)]).id : null,
     };
     free.splice(free.indexOf(id), 1);
   }
@@ -42,7 +43,10 @@ export function refill(g) {
 const pools = [0, 1, 2].map((tier) => deck.filter((c) => c.tier === tier));
 export function enterOffice(p, office) {
   p.visit = office;
-  if (office === "bank") p.bankSerial = (p.bankSerial || 0) + 1;
+  if (office === "bank") {
+    p.bankSerial = (p.bankSerial || 0) + 1;
+    p.bankRevision = 0;
+  }
   if (office === "market") enterMarket(p);
   if (office === "shop") {
     p.shopSerial = (p.shopSerial || 0) + 1;
@@ -54,7 +58,7 @@ export function buyItem(g, p, slot, serial, lockedCash) {
   if (
     p.visit !== "shop" ||
     p.remaining ||
-    tiles[p.pos].office !== "shop" ||
+    cityFor(g).tiles[p.pos].office !== "shop" ||
     !p.roll ||
     p.shopSerial !== serial ||
     !Number.isInteger(slot)
@@ -77,7 +81,7 @@ export function study(g, p) {
     max = degrees.length - 1;
   if (level === max) {
     p.exam = { day: g.round, level };
-    record(g, p, "晴港夜校 · 博士返校分享");
+    record(g, p, cityFor(g).name + "夜校 · 博士返校分享");
     return;
   }
   const die = random(6) + 1,
@@ -90,11 +94,13 @@ export function study(g, p) {
   record(
     g,
     p,
-    "晴港夜校 · " +
+    cityFor(g).name +
+      "夜校 · " +
       (passed ? "升至" + degrees[p.degree] : "保留 " + points + " 点进度"),
   );
 }
 export function advance(g, p, now, skip = false) {
+  const { tiles } = cityFor(g);
   p.visit = null;
   p.segmentStart = p.pos;
   p.route = [];
@@ -106,9 +112,7 @@ export function advance(g, p, now, skip = false) {
     const trap = g.traps[p.pos];
     if (trap) {
       delete g.traps[p.pos];
-      if (p.sweep)
-        record(g, p, "机器娃娃清除" + (trap === "mine" ? "地雷" : "路障"));
-      else if (trap === "roadblock") {
+      if (trap === "roadblock") {
         p.remaining = 0;
         record(g, p, "路障拦停");
       } else if (!hurt(g, p, "mine", "mine/" + g.round + "/" + p.pos).blocked)
@@ -192,7 +196,6 @@ export function borrow(g, p) {
   return true;
 }
 export function closeDay(g) {
-  cityEncounter(g);
   for (const p of g.players) {
     if (p.loan?.due === g.round) {
       post(g, p, -p.loan.amount, 0, "自动偿还贷款", "贷款");

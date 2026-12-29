@@ -145,8 +145,6 @@ test("passing fate, two independent visitors, shared box, eligibility with no as
   assert.notEqual(p.fate.key, q.fate.key);
 });
 test("mine claims go into savings, shield and sweeper continue, roadblocks stop and land", (t) => {
-  // The sweeper uses a real die. Avoid landing on the park and collecting
-  // an unrelated cash reward on top of the insurance payment.
   t.mock.method(Math, "random", () => 0.2);
   for (const mode of ["mine", "shield", "sweeper", "roadblock"]) {
     const { g, p, q } = setup();
@@ -159,9 +157,10 @@ test("mine claims go into savings, shield and sweeper continue, roadblocks stop 
     if (mode === "shield") add(p, mode);
     if (mode === "sweeper") {
       add(p, mode);
-      p.bonus = 2;
+      assert(use(g,p,mode));
+      assert(!g.traps[path[1]]);
     }
-    assert(send(g, p, "roll", 2, mode === "sweeper" ? mode : undefined));
+    assert(send(g, p, "roll", 2));
     assert(!g.traps[path[1]]);
     assert.equal(p.bank, mode === "mine" ? 12800 : 12000);
     assert.equal(p.cash, mode === "mine" ? 14200 : 15000);
@@ -395,7 +394,7 @@ test("turn follows entry, parity respects slow, acceleration keeps face and turt
   assert(send(table.g, table.q, "roll"));
   assert.equal(table.q.roll, 1);
 });
-test("sweeper at an exchange only clears the remaining route and timeout releases navigation", (t) => {
+test("sweeper cannot activate in transit and timeout releases navigation", (t) => {
   t.mock.method(Math, "random", () => 0.55);
   const { g, p, q } = setup(),
     short = roads[4].path;
@@ -404,10 +403,11 @@ test("sweeper at an exchange only clears the remaining route and timeout release
   assert(send(g, p, "roll"));
   assert.equal(p.remaining, 2);
   add(p, "sweeper");
-  assert(use(g, p, "sweeper"));
+  assert(!use(g, p, "sweeper"));
   assert(send(g, p, "resume", p.pos));
-  assert.equal(p.pos, short[4]);
-  assert.equal(p.cash, 15000);
+  assert.equal(p.pos, short[3]);
+  assert.equal(p.cash, 14200);
+  assert(use(g,p,"sweeper"));
   q.pos = path[1];
   q.direction = 0;
   add(q, "navigation");

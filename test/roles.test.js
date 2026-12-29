@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { freeRole, roles } from "../public/roles.js";
-import { game, view } from "../public/game.js";
+import { setupGame as game, view } from "../public/game.js";
 
 test("six seats get different characters even when the same role is requested", () => {
   const seats = [];
@@ -34,7 +34,7 @@ test("role selection is public and independent of player seat, name and starting
   }
 });
 
-test("the four harbor characters are selectable without changing legacy IDs", () => {
+test("the harbor and canal characters are selectable without changing legacy IDs", () => {
   assert.deepEqual(
     roles.map((r) => r.name),
     [
@@ -47,7 +47,7 @@ test("the four harbor characters are selectable without changing legacy IDs", ()
       "沈星帆",
       "胡椒叔",
       "夏泡泡",
-      "阿镜","谢得子",
+      "阿镜","谢得子","陶小釉","丁灯",
     ],
   );
   const seats = [

@@ -26,7 +26,7 @@ export function paintMark(c, key) {
   c.fill(stencil.get(key));
   c.restore();
 }
-function image(id) {
+export function image(id) {
   if (!images.has(id)) {
     const pic = new Image();
     pic.src =

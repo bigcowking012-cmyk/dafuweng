@@ -72,7 +72,7 @@ export function television(button, redraw) {
     follow(players, me, points) {
       const player = liveSubject(players, me, points, previous);
       previous = player?.id;
-      const name = player?.name ?? "晴港市";
+      const name = player?.name ?? "棋盘直播";
       if (channel.textContent !== name) channel.textContent = name;
       return previous ?? me;
     },

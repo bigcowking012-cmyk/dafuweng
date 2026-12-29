@@ -1,3 +1,4 @@
+import { cityEncounter } from "./encounters.js";
 import { openDay, models } from "./gear.js";
 import { newWeek } from "./seasons.js";
 import { letters } from "./stories.js";
@@ -59,10 +60,8 @@ import {
 } from "./visits.js";
 export { goods, market, held, factory, capacity };
 import {
-  streets,
+  cityFor,
   parcel,
-  boardSize,
-  tiles,
   random,
   exits,
   record,
@@ -84,8 +83,8 @@ export function balances(g, p) {
     (v, [k, f]) => v + f.price * (p.hold[k] || 0),
     0,
   );
-  const pending = g.auctions[parcel(p.pos)]?.members.includes(p.id)
-    ? salePrice(g, g.board[parcel(p.pos)])
+  const pending = g.auctions[parcel(p.pos, p)]?.members.includes(p.id)
+    ? salePrice(g, g.board[parcel(p.pos, p)])
     : 0;
   return {
     现金: p.cash,
@@ -98,13 +97,21 @@ export function balances(g, p) {
 }
 export const worth = (g, p) =>
   Object.values(balances(g, p)).reduce((sum, n) => sum + n, 0);
-export function game(names, limit = defaultDays, roles = []) {
+export function game(...args) {
+  const g = setupGame(...args);
+  cityEncounter(g);
+  return g;
+}
+// Prepare the board separately so fixtures can arrange an exact opening state.
+export function setupGame(names, limit = defaultDays, roles = [], map = "bay") {
+  const { mapId, tiles, streets, start, boardSize } = cityFor({ mapId: map });
   const extra = 36000 / names.length;
   const players = names.map((name, id) => ({
     id,
     name,
     role: roles[id] ?? id,
-    pos: 0,
+    pos: start,
+    mapId,
     from: null,
     direction: null,
     cash: openingCash + extra,
@@ -133,6 +140,7 @@ export function game(names, limit = defaultDays, roles = []) {
   }));
   const g = {
     players,
+    mapId,
     stocks: stocks(),
     boxes: [],
     traps: {},
@@ -176,6 +184,7 @@ export function nextDay(g) {
   }
   openDay(g);
   refill(g);
+  cityEncounter(g);
 }
 export function extend(g, round) {
   if (!g.over || g.final || !g.limit || g.round !== round) return false;
@@ -186,9 +195,9 @@ export function extend(g, round) {
 }
 export function locked(g, p) {
   if (g.sale) return reserved(g, p);
-  const a = g.auctions[parcel(p.pos)];
+  const a = g.auctions[parcel(p.pos, p)];
   return a?.offers[p.id] != null
-    ? a.offers[p.id] - salePrice(g, g.board[parcel(p.pos)])
+    ? a.offers[p.id] - salePrice(g, g.board[parcel(p.pos, p)])
     : 0;
 }
 function commitSale(g, i, a) {
@@ -289,8 +298,8 @@ export function expire(g, now = Date.now()) {
 }
 // Cash is checked separately so an eligible visitor can see the shortfall.
 export function purchaseOpen(g, p, now = Date.now()) {
-  const t = g.board[parcel(p.pos)],
-    a = g.auctions[parcel(p.pos)];
+  const t = g.board[parcel(p.pos, p)],
+    a = g.auctions[parcel(p.pos, p)];
   return !!(
     p.roll &&
     !p.stay &&
@@ -305,7 +314,7 @@ export function purchaseOpen(g, p, now = Date.now()) {
   );
 }
 export function upgradeOpen(g, p) {
-  const t = g.board[parcel(p.pos)];
+  const t = g.board[parcel(p.pos, p)];
   return !!(
     p.roll &&
     !p.stay &&
@@ -406,8 +415,8 @@ export function act(g, p, a, now = Date.now()) {
   const coupon = n === 1 && (op === "buy" || op === "build");
   const cardId = op === "buy" ? "buy_coupon" : "building_coupon";
   if (coupon && (p.active || !p.cards[cards[cardId]])) return false;
-  const t = g.board[parcel(p.pos)],
-    sale = g.auctions[parcel(p.pos)];
+  const t = g.board[parcel(p.pos, p)],
+    sale = g.auctions[parcel(p.pos, p)];
   const first = t.big && !t.lv;
   if (
     op === "build" &&
@@ -492,7 +501,7 @@ export function act(g, p, a, now = Date.now()) {
     purchaseOpen(g, p, now) &&
     p.cash >= salePrice(g, t)
   ) {
-    const auction = (g.auctions[parcel(p.pos)] ??= {
+    const auction = (g.auctions[parcel(p.pos, p)] ??= {
       phase: "join",
       price: salePrice(g, t),
       subsidies: [],
@@ -559,9 +568,16 @@ export function act(g, p, a, now = Date.now()) {
     op === "transfer" &&
     p.visit === "bank" &&
     n &&
+    (k == null || k === p.bankSerial) &&
+    (a.revision == null || a.revision === p.bankRevision) &&
     (n > 0 ? p.cash - locked(g, p) >= n : -n <= spendable(g, p))
   ) {
+    p.bankRevision = (p.bankRevision || 0) + 1;
     post(g, p, -n, n, n > 0 ? "存入银行" : "提取现金", "转账");
+    if (!bankNeed(g, p, locked(g, p)).need) {
+      if (p.remaining) advance(g, p, now);
+      else p.visit = null;
+    }
   } else if (op === "factoryTrade") return factoryTrade(g, p, a);
   else if (op === "stockTrade") return stockTrade(g, p, a);
   else return false;
@@ -598,6 +614,8 @@ export function bot(g, p, now = Date.now()) {
     route = [];
   if (p.cards[cards.insurance] && p.cover < g.round)
     play("card", cards.insurance);
+  if (p.cards[cards.sweeper] && Object.keys(g.traps).length)
+    play("card", cards.sweeper);
   if (!p.vehicle)
     for (const id of ["car", "ebike"])
       if (p.cards[cards[id]] && play("card", cards[id], random(4))) break;
@@ -608,8 +626,13 @@ export function bot(g, p, now = Date.now()) {
     route.push(...p.route);
     if (p.visit === "bank" && p.remaining && (p.cash < 0 || p.bank < 0))
       coverDebt(g, p, locked(g, p));
-    else if (p.visit === "bank" && p.cash < 6000)
-      play("transfer", -Math.min(3000, spendable(g, p)));
+    else if (
+      p.visit === "bank" &&
+      p.remaining &&
+      p.cash < 6000 &&
+      play("transfer", -Math.min(3000, spendable(g, p)))
+    )
+      continue;
     if (p.visit === "market" && g.firms.length) {
       const f = g.firms[random(g.firms.length)];
       act(
@@ -654,7 +677,7 @@ export function bot(g, p, now = Date.now()) {
   if (p.rentDue) play("rent", Number(p.rentDue.amount >= 500));
   p.route = route;
   p.segmentStart = start;
-  const t = g.board[parcel(p.pos)];
+  const t = g.board[parcel(p.pos, p)];
   if (t.price && t.owner < 0) play("buy");
   if (t.owner === p.id)
     play("build", 0, t.big && !t.lv ? random(businesses.length) : null);
@@ -829,6 +852,7 @@ export function settle(g, now = Date.now()) {
     return;
   }
   closeDay(g);
+  const { streets } = cityFor(g);
   const weekClose = g.round % tuning.week === 0;
   const log = [...g.live],
     notes = ps.map((p) => p.notes);

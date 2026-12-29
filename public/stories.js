@@ -1,5 +1,6 @@
 import { base, list } from "./story-data.js";
-import { tiles } from "./city.js";
+import { mapleStories } from "./maple.js";
+import { cityFor } from "./city.js";
 import { choose } from "./deck.js";
 const fill = (s, fields) => s.replace(/\{(.+?)\}/g, (_, k) => fields[k] ?? "");
 function keep(p, card) {
@@ -33,16 +34,27 @@ export function tell(g, p, event, info) {
     E12: p.checkout?.day >= day - 3,
   };
   p.lastFate = info.site;
-  const all = [
-    { ...base[key], id: key },
-    ...list.filter(
-      (x) =>
-        x.key === key &&
-        (!x.id.startsWith("E") || Number(x.id.slice(1)) <= 3 || real[x.id]) &&
-        (!x.next ||
-          (free(p, day) && (x.id !== "S13" || (other && free(other, day))))),
-    ),
-  ];
+  const localStory =
+    g.mapId === "maple" && mapleStories.find((s) => s.key === key);
+  const all = localStory
+    ? [
+        localStory.next && !free(p, day)
+          ? { ...localStory, next: null }
+          : localStory,
+      ]
+    : [
+        { ...base[key], id: key },
+        ...list.filter(
+          (x) =>
+            x.key === key &&
+            (!x.id.startsWith("E") ||
+              Number(x.id.slice(1)) <= 3 ||
+              real[x.id]) &&
+            (!x.next ||
+              (free(p, day) &&
+                (x.id !== "S13" || (other && free(other, day))))),
+        ),
+      ];
   const unread = all.filter((x) => !seen.includes(x.id));
   const pool = unread.length ? unread : all;
   const memory = unread.filter((x) => real[x.id]),
@@ -54,7 +66,7 @@ export function tell(g, p, event, info) {
       ? series
       : single;
   const local = options.filter((x) =>
-    x.id.startsWith("ABCD"[tiles[info.site]?.d] ?? "-"),
+    x.id.startsWith("ABCD"[cityFor(g).tiles[info.site]?.d] ?? "-"),
   );
   const s = choose(local.length ? local : options);
   const fields = {
@@ -116,7 +128,9 @@ export function tell(g, p, event, info) {
 export function letters(g, p, ending = false) {
   const story = p.serial;
   if (!story) return;
-  const s = list.find((x) => x.id === story.id);
+  const s = (story.id.startsWith("F_") ? mapleStories : list).find(
+    (x) => x.id === story.id,
+  );
   while (story.step < s.next.length) {
     const next = s.next[story.step];
     if (!ending && g.round < story.day + next.day) break;

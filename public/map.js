@@ -1,6 +1,9 @@
+import { canal } from "./canal.js";
+import { cityFor, displayCity } from "./city.js";
 import { createScenery } from "./scenery.js";
 import { venue } from "./street-art.js";
 import {
+  image as itemImage,
   trapPlace,
   dropPlace,
   paintDrop,
@@ -48,7 +51,7 @@ const map = document.querySelector("#city"),
   mini = document.querySelector("#mini");
 const sprites = new Map(),
   back = document.createElement("canvas");
-const pad = islands(back, world, roads, tiles);
+let pad, layout, drawScenery, fronts, sites, entrances, gates;
 loadAtlas(() => {
   streetView = null;
   draw();
@@ -315,7 +318,7 @@ export function inMotion() {
   return !!anim[id]?.route?.length || doors.has(id);
 }
 // View-only anchors. Each facade points back to its existing road stop.
-const fronts = [
+const bayFronts = [
   [116, 13.19, 11.16, 1.58],
   [125, 24.86, 15.14, 1.56],
   [7, 7.58, 1.94, 1.42],
@@ -327,7 +330,7 @@ const fronts = [
   [95, 13.14, 9.76, 1.38],
 ];
 // Fixed roadside lots for public sites. The road keeps its own walkable node.
-const sites = [
+const baySites = [
   [0, 11.56, 9.91],
   [9, 11.77, 3.04],
   [18, 28.68, 2.44],
@@ -364,13 +367,39 @@ const sites = [
   y,
   ["school", "charge", "fate"].includes(tiles[i].base) ? 1.27 : 1.13,
 ]);
-const entrances = [...fronts, ...sites];
-const gates = new Map(
-  entrances.map(([i, x, y, w]) => [
-    i,
-    { x, y, w, h: w * (tiles[i].office ? 0.7 : 5 / 6) },
-  ]),
-);
+const reference = cityFor({});
+function loadMap(state) {
+  if (layout === cityFor(state)) return;
+  layout = cityFor(state);
+  displayCity(state);
+  const autumn = layout.mapId === "maple";
+  function place([i, x, y, w]) {
+    if (!autumn) return [i, x, y, w];
+    if (i === 5 || i === 50 || i === 0)
+      return [i === 5 ? 16 : i === 50 ? 61 : 1, 36 - x, y, w];
+    if (i >= 114 && i <= 126) return [i, 36 - x, y, w];
+    const a = reference.tiles[i],
+      b = tiles[i];
+    return [i, x + b.x - a.x, y + b.y - a.y, w];
+  }
+  fronts = bayFronts.map(place);
+  sites = baySites.map(place);
+  entrances = [...fronts, ...sites];
+  gates = new Map(
+    entrances.map(([i, x, y, w]) => [
+      i,
+      { x, y, w, h: w * (tiles[i].office ? 0.7 : 5 / 6) },
+    ]),
+  );
+  pad = autumn
+    ? canal(back, world, roads, tiles, entrances)
+    : islands(back, world, roads, tiles);
+  drawScenery = autumn ? null : createScenery(tiles, roads, entrances);
+  streetView = null;
+  map.setAttribute("aria-label", layout.name + "市可拖动地图");
+  document.body.dataset.city = layout.mapId;
+  document.title = "海湾大亨 · " + layout.name + "市";
+}
 function clearJunctions(curve) {
   const clear = (v, q) => Math.hypot(v.x - q.x, v.y - q.y) > 1.03;
   return curve.filter((v) => clear(v, curve[0]) && clear(v, curve.at(-1)));
@@ -393,15 +422,28 @@ function track(c, X, Y, size, small = false) {
     c.restore();
     return;
   }
-  const pavement = [
-    "#52627a",
-    "#63768a",
-    "#666779",
-    "#536e75",
-    "#598091",
-    "#598091",
-    "#d4985f",
-  ];
+  const pavement =
+    layout.mapId === "maple"
+      ? [
+          "#74636a",
+          "#805b52",
+          "#73685f",
+          "#715657",
+          "#577676",
+          "#577676",
+          "#a9543e",
+          "#94786b",
+          "#94786b",
+        ]
+      : [
+          "#52627a",
+          "#63768a",
+          "#666779",
+          "#536e75",
+          "#598091",
+          "#598091",
+          "#d4985f",
+        ];
   for (let layer = 0; layer < 6; layer++) {
     for (const [j, { curve }] of roads.entries()) {
       const bridge = j === 4 || j === 5;
@@ -995,7 +1037,7 @@ function drawPayments(c, points, X, Y, ts) {
 // Reuse road strokes and paths while hovering, panning or following a pawn.
 // Cache only the viewport plus a small travel margin, at the current pixel ratio.
 const roadLayer = document.createElement("canvas");
-const drawScenery = createScenery(tiles, roads, entrances);
+
 let streetView;
 function drawRoads(target, w, h) {
   const dpr = Math.min(devicePixelRatio, 2);
@@ -1015,7 +1057,7 @@ function drawRoads(target, w, h) {
     const c = context(roadLayer, w + 2 * margin, h + 2 * margin);
     const X = (x) => (x - center.x) * unit + w / 2 + margin,
       Y = (y) => (y - center.y) * unit + h / 2 + margin;
-    drawScenery(c, X, Y, unit, w + 2 * margin, h + 2 * margin);
+    drawScenery?.(c, X, Y, unit, w + 2 * margin, h + 2 * margin);
     // Connect each title sign to its frontage before painting the shared road surface.
     for (const point of tiles) {
       const t = tiles[point.parcel];
@@ -1109,61 +1151,62 @@ function draw(ambient = false) {
     (world.height + 2 * pad) * unit,
   );
   const time = enabled("water") ? ts / 1000 : 0;
-  for (const [boat, [x, y]] of [
-    [12.85, 11.35],
-    [20.83, 17.35],
-    [29.6, 5.8],
-    [6.4, 23],
-    [15.55, 11.24],
-    [24.6, 15.4],
-    [6.4, 5.9],
-    [29.6, 22.8],
-    [11, 30.3],
-    [1, 4],
-    [24, -1],
-    [33, 19.4],
-    [-2, 13],
-    [38, 17],
-    [11.6, -1.3],
-    [23, 30.5],
-  ].entries()) {
-    const sx = X(x),
-      sy = Y(y);
-    if (sx < -unit || sy < -unit || sx > w + unit || sy > h + unit) continue;
-    for (let j = 1; j <= 3; j++) {
-      const offset = Math.sin(time * 1.8 + j + x);
-      ellipse(
-        c,
-        sx + (j - 2 + offset * 0.09) * unit * 0.42,
-        sy + unit * 0.06 * j,
-        unit * (0.14 + offset * 0.05),
-        unit * 0.014,
-        "#b1faffcc",
+  if (layout.mapId !== "maple")
+    for (const [boat, [x, y]] of [
+      [12.85, 11.35],
+      [20.83, 17.35],
+      [29.6, 5.8],
+      [6.4, 23],
+      [15.55, 11.24],
+      [24.6, 15.4],
+      [6.4, 5.9],
+      [29.6, 22.8],
+      [11, 30.3],
+      [1, 4],
+      [24, -1],
+      [33, 19.4],
+      [-2, 13],
+      [38, 17],
+      [11.6, -1.3],
+      [23, 30.5],
+    ].entries()) {
+      const sx = X(x),
+        sy = Y(y);
+      if (sx < -unit || sy < -unit || sx > w + unit || sy > h + unit) continue;
+      for (let j = 1; j <= 3; j++) {
+        const offset = Math.sin(time * 1.8 + j + x);
+        ellipse(
+          c,
+          sx + (j - 2 + offset * 0.09) * unit * 0.42,
+          sy + unit * 0.06 * j,
+          unit * (0.14 + offset * 0.05),
+          unit * 0.014,
+          "#b1faffcc",
+        );
+      }
+      if (!overview && time) {
+        const r = unit * (0.024 + 0.018 * Math.cos(time * 2 + y));
+        const gx = sx + unit * 0.58,
+          gy = sy + unit * 0.2;
+        ellipse(c, gx, gy, r, r * 0.22, "#e8ffff");
+        ellipse(c, gx, gy, r * 0.18, r, "#e8ffff");
+      }
+      ellipse(c, sx, sy, unit * 0.44, unit * 0.08, "#15658c77");
+      const boatType = boat % 3;
+      const swell = time ? Math.sin(time * 1.7 + x) : 0;
+      c.save();
+      c.translate(sx, sy + swell * unit * 0.035);
+      c.rotate(swell * 0.055);
+      if (boatType === 1) c.scale(-1, 1);
+      c.drawImage(
+        art("boat" + boatType),
+        -0.43 * unit,
+        -0.76 * unit,
+        0.86 * unit,
+        0.86 * unit,
       );
+      c.restore();
     }
-    if (!overview && time) {
-      const r = unit * (0.024 + 0.018 * Math.cos(time * 2 + y));
-      const gx = sx + unit * 0.58,
-        gy = sy + unit * 0.2;
-      ellipse(c, gx, gy, r, r * 0.22, "#e8ffff");
-      ellipse(c, gx, gy, r * 0.18, r, "#e8ffff");
-    }
-    ellipse(c, sx, sy, unit * 0.44, unit * 0.08, "#15658c77");
-    const boatType = boat % 3;
-    const swell = time ? Math.sin(time * 1.7 + x) : 0;
-    c.save();
-    c.translate(sx, sy + swell * unit * 0.035);
-    c.rotate(swell * 0.055);
-    if (boatType === 1) c.scale(-1, 1);
-    c.drawImage(
-      art("boat" + boatType),
-      -0.43 * unit,
-      -0.76 * unit,
-      0.86 * unit,
-      0.86 * unit,
-    );
-    c.restore();
-  }
   const me = g.players[id],
     highlight = g.sale
       ? null
@@ -1205,9 +1248,20 @@ function draw(ambient = false) {
               [roads[3], 5, 11.6],
             ]
           : []),
-        [roads[4], 20.5, 11.43],
-        [roads[5], 15.25, 17.48],
-        [roads[6], 17.85, 16.23],
+        ...(layout.mapId === "maple"
+          ? unit > 18
+            ? [
+                [roads[4], 18, 10.64],
+                [roads[5], 18, 17.2],
+                [roads[7], 12.5, 12.3],
+                [roads[8], 23.6, 17.3],
+              ]
+            : []
+          : [
+              [roads[4], 20.5, 11.43],
+              [roads[5], 15.25, 17.48],
+              [roads[6], 17.85, 16.23],
+            ]),
       ]) {
         const label = route.name + " · " + (route.path.length - 1) + " 步";
         box(c, X(x) - 59, Y(y) - 10, 118, 20, 8, "#156675");
@@ -1289,7 +1343,13 @@ function draw(ambient = false) {
           "#ff713d",
           2,
         );
-      c.drawImage(venue(tiles[i].base), x - sw / 2, y - sh / 2, sw, sh);
+      c.drawImage(
+        venue(tiles[i].base, layout.name),
+        x - sw / 2,
+        y - sh / 2,
+        sw,
+        sh,
+      );
     }
     for (const [i, cx, cy, scale] of fronts) {
       const x = X(cx),
@@ -1414,13 +1474,14 @@ function draw(ambient = false) {
           w = label.length * 12 + 10;
         box(c, x - w / 2, y - 10, w, 20, 7, "#173a50", "#ffed99", 1);
         text(c, label, x, y, 12, "#ffefab");
-      } else if (overview && i < 4) {
+      } else if (overview && (i < 4 || t.base === "fork")) {
         box(c, x - 11, y - 11, 22, 22, 11, ink, "#fff", 1);
-        text(c, String(i + 1), x, y, 13, "#fff");
+        text(c, i < 4 ? String(i + 1) : "岔", x, y, 13, "#fff");
       }
     }
   }
   c.drawImage(front, 0, 0, w, h);
+  drawSweeps(c, X, Y, ts);
   const waitingDrops = ghosts.filter(
     (e) => ts < e.at && !g.boxes.includes(e.pos),
   );
@@ -1457,7 +1518,7 @@ function draw(ambient = false) {
             : 0.045);
         ellipse(c, X(pt.x), Y(pt.y), radius, radius, "#ffe27c", "#874a23", 1.2);
       }
-      const next = exits({ pos: to, from });
+      const next = exits({ pos: to, from, mapId: g.mapId });
       if (next.length !== 1) break;
       from = to;
       to = next[0];
@@ -1527,34 +1588,20 @@ function draw(ambient = false) {
         ) {
           const angle =
             (["right", "down", "left", "up"].indexOf(q.dir) * Math.PI) / 2;
-          if (p.moveId === "acceleration" || p.moveId === "sweeper") {
+          if (p.moveId === "acceleration") {
             c.save();
             c.translate(x, y);
             c.rotate(angle);
-            if (p.moveId === "sweeper") {
+            for (let k = -1; k <= 1; k++)
               box(
                 c,
-                s * 0.24,
-                -s * 0.13,
-                s * 0.33,
-                s * 0.26,
-                5,
-                "#ffba3b",
-                ink,
+                -s * (0.78 + 0.03 * q.frame),
+                s * k * 0.11,
+                s * (k === 0 ? 0.47 : 0.35),
+                3,
                 2,
+                "#fff2a2",
               );
-              ellipse(c, s * 0.58, 0, s * 0.09, s * 0.2, "#bcebf4", ink, 2);
-            } else
-              for (let k = -1; k <= 1; k++)
-                box(
-                  c,
-                  -s * (0.78 + 0.03 * q.frame),
-                  s * k * 0.11,
-                  s * (k === 0 ? 0.47 : 0.35),
-                  3,
-                  2,
-                  "#fff2a2",
-                );
             c.restore();
           }
         }
@@ -1832,6 +1879,7 @@ function draw(ambient = false) {
   if (
     landed ||
     doors.size ||
+    sweepRuns.length ||
     transfers.length ||
     ghosts.length ||
     ticket ||
@@ -1863,6 +1911,8 @@ export function updateMap(newGame, me, reset) {
   if (reset) savedCamera = null;
   if (reset || newGame.players[me].ready || newGame.sale || newGame.over)
     warping = false;
+  loadMap(newGame);
+  trackSweeps(newGame, me, reset);
   g = newGame;
   id = me;
   if (reset) {
@@ -2005,6 +2055,88 @@ function arrowHit(e) {
       (i) => Math.hypot(x - tiles[i].x, y - tiles[i].y) <= 0.29,
     ) ?? null
   );
+}
+// A sweep is a server receipt. Ghosts are paint only and never enter the hit list.
+let sweepSeq = 0,
+  sweepRuns = [];
+function trackSweeps(state, me, reset) {
+  if (reset) {
+    sweepSeq = state.sweepSeq || 0;
+    sweepRuns = [];
+  }
+  for (const run of state.sweeps || []) {
+    if (run.seq <= sweepSeq) continue;
+    sweepSeq = run.seq;
+    if (!enabled("items") || (run.who !== me && !motion.others)) continue;
+    itemImage("sweeper");
+    for (const { trap, drop } of run.steps) {
+      if (trap) itemImage(trap);
+      if (drop) itemImage(drop.card || "gift");
+    }
+    sweepRuns.push({ ...run, at: performance.now(), ms: 195 / motion.speed });
+  }
+}
+function drawSweeps(c, X, Y, ts) {
+  sweepRuns = sweepRuns.filter(
+    (run) => ts - run.at < run.ms * (run.steps.length + 2),
+  );
+  for (const run of sweepRuns) {
+    const f = (ts - run.at) / run.ms;
+    const draw = (key, pt, x, y, size, angle = 0, alpha = 1) => {
+      const img = itemImage(key);
+      if (!img.naturalWidth) return;
+      c.save();
+      c.globalAlpha = alpha;
+      c.translate(X(pt.x) + (unit * x) / 100, Y(pt.y) + (unit * y) / 100);
+      c.rotate(angle);
+      const side = (size * unit) / 100;
+      c.drawImage(img, -side / 2, -side / 2, side, side);
+      c.restore();
+    };
+    run.steps.forEach(({ pos, trap, drop }, i) => {
+      const t = Math.max(0, (f - i - 1) / 2);
+      if (t >= 1 || (!trap && !drop)) return;
+      const pt = tiles[pos],
+        marker = hasRoadMark(pt),
+        arrow = availableExits().includes(pos);
+      function kick(key, { x, y, size }, sign) {
+        draw(
+          key,
+          pt,
+          x + sign * t * 98,
+          y - 130 * t * (1.8 - t),
+          size * (1 + 0.45 * t),
+          sign * t * 5,
+          1 - t,
+        );
+      }
+      if (trap) kick(trap, trapPlace(marker, drop, arrow), 1);
+      if (drop)
+        kick(
+          drop.card || "gift",
+          dropPlace(
+            { traps: { [pos]: trap }, board: g.board },
+            pos,
+            marker,
+            arrow,
+          ),
+          -1,
+        );
+    });
+    const i = Math.floor(f);
+    if (i < run.steps.length) {
+      const a = i ? run.steps[i - 1].pos : run.start,
+        b = run.steps[i].pos;
+      draw(
+        "sweeper",
+        roadPoint(a, b, f - i),
+        0,
+        -14 - 12 * Math.sin(Math.PI * (f - i)),
+        76,
+        0.19 * Math.sin(2 * Math.PI * f),
+      );
+    }
+  }
 }
 function hasRoadMark(t) {
   return (
@@ -2152,6 +2284,10 @@ map.onwheel = (e) => {
   camera("zoom", e.deltaY < 0 ? 0.1 : -0.1);
 };
 map.onpointerdown = (e) => {
+  if (!e.isPrimary) {
+    drag = null;
+    return;
+  }
   if (e.button !== 0) return;
   card.hidden = true;
   waitingFor = null;
@@ -2161,6 +2297,7 @@ map.onpointerdown = (e) => {
 };
 map.onpointermove = (e) => {
   if (!drag) {
+    if (e.pointerType === "touch") return;
     const exit = arrowHit(e);
     const i = exit == null && !overview && !inMotion() ? hit(e, false) : -1;
     map.style.cursor =
@@ -2174,7 +2311,11 @@ map.onpointermove = (e) => {
   }
   let dx = e.clientX - drag.x,
     dy = e.clientY - drag.y;
-  if (!overview && Math.hypot(dx, dy) > 4) {
+  if (Math.hypot(dx, dy) > (e.pointerType === "touch" ? 9 : 4)) {
+    if (overview) {
+      drag.moved = true;
+      return;
+    }
     drag.moved = true;
     pointedExit = null;
     hover = -1;
@@ -2207,7 +2348,8 @@ map.onpointerup = (e) => {
     }
     return;
   }
-  const i = hit(e);
+  const item = hit(e, false);
+  const i = item >= 2000 ? item : hit(e);
   const exit = arrowHit(e);
   if (!drag?.moved && exit != null) {
     pointedExit = null;
@@ -2243,3 +2385,24 @@ document.addEventListener("baymotion", () => {
 });
 document.addEventListener("visibilitychange", draw);
 new ResizeObserver(draw).observe(map);
+// Android Chrome can swallow the first synthetic click just after a pan.
+// Handle touch releases on the camera buttons, leaving mouse and keyboard alone.
+const cameraPanel = document.querySelector("#camera");
+cameraPanel.addEventListener(
+  "touchend",
+  (e) => {
+    const b = e.target.closest("button");
+    if (
+      !b ||
+      e.touches.length ||
+      e.changedTouches.length !== 1 ||
+      !e.cancelable
+    )
+      return;
+    e.preventDefault();
+    const pt = e.changedTouches[0];
+    if (b.contains(document.elementFromPoint(pt.clientX, pt.clientY)))
+      b.click();
+  },
+  { passive: false },
+);

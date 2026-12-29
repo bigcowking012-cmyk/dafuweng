@@ -5612,3 +5612,271 @@ html:not(.calm) body > header:has(.newDay)::before {
 #viewport:has(#roomTV[aria-expanded="true"]) #noticeDay {
   left: calc(50cqw - 2px);
 }
+
+/* Two cities, one shared cast. */
+.mapPicker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 0;
+  margin: 8px 0 16px;
+  border: none;
+  min-width: 0;
+}
+.mapPicker legend {
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+#dialog .mapPicker label {
+  justify-content: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  margin: 0;
+  padding: 10px 12px;
+  color: #193b53;
+  border: 2px solid #91b4b8;
+  border-radius: 14px;
+  background: linear-gradient(140deg, #fffced, #b6eadd);
+}
+#dialog .mapPicker label:last-child {
+  background: linear-gradient(140deg, #fff7d1, #ffbc85);
+}
+#dialog .mapPicker label:has(:checked) {
+  border-color: #124f65;
+  box-shadow:
+    0 3px #124f65,
+    inset 0 0 0 2px #fffbe6;
+}
+#dialog .mapPicker input {
+  width: 19px;
+  height: 19px;
+  accent-color: #065965;
+  margin: 0;
+  flex: none;
+}
+#dialog .mapPicker b {
+  font-size: 19px;
+}
+#dialog .mapPicker small {
+  display: block;
+  color: #264656;
+  font-size: 13px;
+}
+#dialog .roleGrid {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+#dialog[data-page="characters"] {
+  width: min(850px, 96vw);
+}
+#dialog[data-page="characters"] .roleGrid canvas {
+  width: clamp(46px, 8.5vh, 82px);
+}
+#dialog[data-page="characters"] .star canvas {
+  height: clamp(108px, 20vh, 195px);
+}
+@media (min-width: 760px) and (max-width: 1160px) {
+  .top #mode {
+    display: flex;
+    font-size: 13px;
+    padding: 6px;
+  }
+  .top h1 {
+    font-size: 18px;
+  }
+  .top h1 canvas {
+    height: 38px;
+    width: 38px;
+  }
+}
+@media (pointer: coarse) and (min-width: 760px) {
+  button,
+  summary,
+  label {
+    touch-action: manipulation;
+  }
+  button,
+  select,
+  summary {
+    min-height: 40px;
+  }
+  #mini,
+  #city {
+    touch-action: none;
+    -webkit-touch-callout: none;
+  }
+  #camera button,
+  #camera button:nth-child(-n + 2),
+  #labels,
+  #radar {
+    min-height: 42px;
+    min-width: 44px;
+  }
+  #dialog,
+  #bulletin,
+  #audioControls {
+    max-height: 94dvh;
+    overscroll-behavior: contain;
+  }
+  #dialog .head .x,
+  #dialog .x {
+    min-width: 42px;
+    min-height: 42px;
+  }
+  #dialog input[type="range"] {
+    min-height: 42px;
+    touch-action: pan-y;
+  }
+  #dialog .roleGrid button {
+    font-size: 14px;
+  }
+  #dialog[data-page="characters"] .star {
+    display: none;
+  }
+  #dialog[data-page="characters"] .wardrobe {
+    display: block;
+  }
+  #dialog .goodsLayout .itemSlot {
+    min-height: 70px;
+  }
+  #dialog [data-cmd="enterTown"] {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+  }
+}
+@media (pointer: coarse) and (min-width: 760px) and (orientation: landscape) {
+  :root {
+    --top: 58px;
+    --gutter: 8px;
+  }
+  body {
+    overscroll-behavior: none;
+  }
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 28vw, 330px);
+    height: calc(100dvh - var(--top) - 2 * var(--gutter) - 5px);
+  }
+  #board {
+    height: 100%;
+  }
+  aside {
+    display: flex;
+    align-items: stretch;
+    margin: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    gap: 10px;
+    padding-bottom: 5px;
+  }
+  aside .panel {
+    flex-shrink: 0;
+  }
+  aside #news {
+    min-height: 94px;
+    flex: 1 0 94px;
+  }
+  .top {
+    gap: 6px;
+  }
+  .top #bar {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .top button {
+    min-height: 40px;
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+  #controls {
+    min-height: 78px;
+    padding: 8px 8px 13px;
+  }
+  #controls .extras {
+    max-width: none;
+  }
+  #controls .extras button {
+    min-height: 38px;
+  }
+  #ranks .rank {
+    min-height: 42px;
+  }
+  #mini {
+    width: clamp(120px, 16vw, 184px);
+    height: auto;
+  }
+}
+@media (pointer: coarse) and (max-width: 1024px) {
+  .top h1 {
+    display: none;
+  }
+  .top #dayStats .week > i {
+    display: none;
+  }
+}
+/* Preserve the order amount and confirmation together even with Chrome's bars visible. */
+@media (pointer: coarse) and (max-height: 760px) and (min-width: 760px) {
+  #dialog .brief13 {
+    height: 54px;
+    padding: 0 8px;
+  }
+  #dialog .brief13 b {
+    font-size: 16px;
+  }
+  #dialog .brief13 span {
+    font-size: 13px;
+  }
+  #dialog .brief13 :is(canvas, svg) {
+    max-height: 52px;
+  }
+  #dialog .line13 {
+    height: 26px;
+  }
+  #dialog .actions13 {
+    padding: 4px 10px 8px;
+  }
+  #dialog .actions13 button {
+    height: 60px;
+  }
+  #dialog .lots13 {
+    margin: 6px 0;
+    height: 12px;
+  }
+  #dialog .legend13 {
+    display: none;
+  }
+  #dialog .ticket :is(.slide13, .quota13) {
+    height: 43px;
+  }
+  #dialog .shortcut13 {
+    height: 42px;
+  }
+  #dialog .ticket .impact13 {
+    margin: 5px 0;
+    min-height: 55px;
+    font-size: 13px;
+    padding: 3px;
+  }
+  #dialog .ticket .impact13 b {
+    font-size: 20px;
+  }
+  #dialog .ticket .commit13,
+  #dialog .bankBody .commit13 {
+    height: 43px;
+  }
+  #dialog .walletPair {
+    margin: 6px 0;
+  }
+  #dialog .walletPair > div {
+    padding-block: 4px;
+  }
+  #dialog .goodsLayout .itemGrid {
+    max-height: 52dvh;
+  }
+  #dialog .bankNav button:not(.x) {
+    height: 44px;
+  }
+}

@@ -87,6 +87,22 @@ export const roles = [
     shadow: "#49428c",
     line: "海景房留给你，海鸥另算。",
   },
+  {
+    name: "陶小釉",
+    job: "南窑陶艺师",
+    bio: "她烧的第一批茶杯全歪了，茶山的师傅却一口气订了八套。说是搁在坡上刚好放平。",
+    color: "#22ab98",
+    shadow: "#10675e",
+    line: "这次开窑，给你留个头彩。",
+  },
+  {
+    name: "丁灯",
+    job: "鱼灯师傅",
+    bio: "跟着爷爷扎了十年鱼灯。想在枫桥开间铺子，让外地人也能拎条小鱼回家。",
+    color: "#fb865a",
+    shadow: "#bf382e",
+    line: "跟着我的灯走，过桥别掉队！",
+  },
 ];
 export function freeRole(people, preferred) {
   const free = roles

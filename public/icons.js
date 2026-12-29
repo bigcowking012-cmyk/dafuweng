@@ -226,11 +226,11 @@ const features = {
     path("M5 18L18 6L31 18V29H5Z", cream) +
     path("M2 19L18 4L34 19L30 22L18 12L6 22Z", red) +
     at(
-      32,
-      31,
-      -40,
-      line("M-27 0H0M-23 1V8M-16 2V7", ink, 8) +
-        line("M-27 0H0M-23 1V8M-16 2V7", gold, 4) +
+      34,
+      23,
+      -30,
+      line("M-30 0H0M-25 0V6M-18 0V5", ink, 8) +
+        line("M-30 0H0M-25 0V6M-18 0V5", gold, 4) +
         circle(0, 0, 9, gold, ink) +
         circle(0, 0, 4, ink),
     ),

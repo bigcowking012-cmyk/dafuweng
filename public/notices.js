@@ -3,7 +3,7 @@ import { landmarkId } from "./landmarks.js";
 import { turnSound } from "./sound.js";
 import { $, html, esc, money, btn, icon } from "./hud.js";
 import { eligible, sources } from "./auction.js";
-import { districts, levels, businesses, parcel } from "./city.js";
+import { cityFor, districts, levels, businesses, parcel } from "./city.js";
 import { aid, bidSeconds } from "./game.js";
 import { tuning } from "./industry.js";
 
@@ -107,7 +107,7 @@ export function cause(g, s) {
 }
 export function opening(g, p) {
   const s = g.sale,
-    a = g.auctions[parcel(p.pos)];
+    a = g.auctions[parcel(p.pos, p)];
   const pub = s?.preparing,
     sealed = a?.phase === "prepare" && a.members.includes(p.id);
   if (!pub && !sealed) {
@@ -117,7 +117,7 @@ export function opening(g, p) {
   const key = pub ? "sale" + s.id : [g.round, p.pos, a.end].join("-");
   if (key === lastIntro) return;
   lastIntro = key;
-  const t = g.board[pub ? s.site : parcel(p.pos)],
+  const t = g.board[pub ? s.site : parcel(p.pos, p)],
     title = pub ? sources[s.source] : "有人和你看中了同一块地";
   const label = pub
     ? eligible(s, p.id)
@@ -157,7 +157,7 @@ export function newspaper(g, p, archive = false) {
   const w = g.paper,
     r = p.weeklyIncome;
   if (!w || w.day !== r?.day) return "";
-  return `<div class="paper">${panorama("weekly")}<div class="paperKicker">晴港市　/　第 ${w.week} 周　·　第 ${w.day - tuning.week + 1}～${w.day} 天</div>
+  return `<div class="paper">${panorama("weekly")}<div class="paperKicker">${cityFor(g).name}市　/　第 ${w.week} 周　·　第 ${w.day - tuning.week + 1}～${w.day} 天</div>
  <div class="aid"><b>学历补贴　+${money(r.education || 0)}</b><span>${degrees[r.degree || 0]} · 每级每周 100 元</span></div>
  ${r.subsidy ? `<div class="aid"><b>城市扶持补贴　+${money(r.subsidy)}</b><span>已发到你的现金账户 · 第 ${w.week}/${aid.weeks} 周${w.week === aid.weeks ? " · 扶持期结束" : ""}</span></div>` : ""}
  ${w.policy ? `<div class="aid">新周政策 · ${esc(w.policy)}</div>` : ""}<h3>本周关注</h3>${w.stories.map((s) => "<p>" + esc(s) + "</p>").join("")}

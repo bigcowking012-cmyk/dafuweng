@@ -215,7 +215,13 @@ export function draw(c) {
   if (drawStreet(c, a)) return;
   if (a === "charge" || a === "school") {
     use(c, 240, 200);
-    ctx.drawImage(venue(a), 0, 0, 240, 200);
+    ctx.drawImage(
+      venue(a, document.body.dataset.city === "maple" ? "枫桥" : "晴港"),
+      0,
+      0,
+      240,
+      200,
+    );
     return;
   }
   if (a.startsWith("tower-")) {

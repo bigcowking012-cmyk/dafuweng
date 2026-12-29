@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { act, game, view, autoFinish } from "../public/game.js";
+import { act, setupGame as game, view, autoFinish } from "../public/game.js";
 import { deck, cards, give, shopPrices } from "../public/deck.js";
 import { enterOffice } from "../public/visits.js";
 import { pictogram } from "../public/icons.js";

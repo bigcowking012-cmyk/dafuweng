@@ -3,7 +3,6 @@ export const plannable = [
   "turn",
   "navigation",
   "acceleration",
-  "sweeper",
   "double_dice",
   "parity_dice",
   "tiny_dice",
@@ -151,8 +150,8 @@ export const deck = [
     "sweeper",
     "机器娃娃",
     1,
-    "静止时",
-    "这次走路时，沿途的地雷和路障一并扫掉，没人受伤，也不会被拦。路上的道具留着，房租照付。",
+    "室外静止时",
+    "娃娃沿你面朝的方向走 9 格，遇到岔路自己选。沿途的道具、礼包、地雷和路障全踢飞。你留在原地，还能照常掷骰。",
   ],
   [
     19,
@@ -392,13 +391,12 @@ export const deck = [
   name,
   tier,
   timing: plannable.includes(id)
-    ? id === "sweeper"
-      ? "掷骰前用，或走完后预用"
-      : "掷骰前用，或走完后预用"
+    ? "掷骰前用，或走完后预用"
     : ["net", "car", "ebike"].includes(id)
       ? "室外静止时"
       : timing,
   description,
+  drawWeight: ["mine", "roadblock"].includes(id) ? 2 : 1,
   index,
 }));
 export const fates = [
@@ -463,7 +461,6 @@ export const movement = [
   "navigation",
   "parity_dice",
   "acceleration",
-  "sweeper",
   "stay",
   "teleport",
   "tiny_dice",
@@ -472,6 +469,11 @@ export const movement = [
   "home",
 ];
 export const choose = (a) => a[Math.floor(Math.random() * a.length)];
+// Only for new supplies. Select the tier and check eligibility first.
+export function weightedCard(pool, rng = Math.random) {
+  let ticket = rng() * pool.reduce((n, c) => n + c.drawWeight, 0);
+  for (const c of pool) if ((ticket -= c.drawWeight) < 0) return c;
+}
 export function rarity(a, b) {
   const roll = Math.random() * 100;
   return roll < a ? 0 : roll < a + b ? 1 : 2;
@@ -496,7 +498,7 @@ export function give(p, i, count = 1) {
   return powers[i];
 }
 export function drawCard(p, tier = rarity(60, 34)) {
-  const c = choose(deck.filter((x) => x.tier === tier));
+  const c = weightedCard(deck.filter((x) => x.tier === tier));
   give(p, c.index);
   return c;
 }
@@ -572,7 +574,7 @@ export const anecdotes = {
   15: "盾上有道深深的凹痕。阿浪说，那天他才知道，椰子熟了是真会往下掉的。",
   16: "施工队已经下班了。路障前还排着一列车，最前面那辆是施工队的。",
   17: "阿浪郑重地在地图上画了个叉。绕了一圈回来，他只记得这里埋着什么好东西。",
-  18: "机器娃娃把第一个路障带回了家。它以为那是自己的充电座。",
+  18: "老板教它把垃圾踢开。第二天，老板在树上找到了自己刚买的遥控骰。",
   19: "晴港举办慢行比赛。乌龟得了第一，赛后才知道比的是谁最后到。",
   20: "上午还是游乐园，下午改成了研究所。旋转木马从此叫离心机。",
   21: "酒店前台刚送走客人，旋转门又把人送回来了。",

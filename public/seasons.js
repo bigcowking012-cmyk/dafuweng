@@ -1,5 +1,5 @@
 import { choose } from "./deck.js";
-import { districts } from "./city.js";
+import { cityFor } from "./city.js";
 const weeks = [
   ["construction_season", "城建补贴周", "build", -15],
   ["material_shortage", "建材紧缺", "build", 15],
@@ -9,6 +9,7 @@ const weeks = [
   ["rental_relief", "惠民租金周", "rent", -15],
 ];
 export function newWeek(g) {
+  const { districts } = cityFor(g);
   if (g.round < 8 || g.round % 7 !== 1 || g.policyDay === g.round) return;
   g.policyDay = g.round;
   const last = g.policy?.id;
@@ -47,6 +48,8 @@ export function newWeek(g) {
   if (!options.length) return;
   const { areas, ...policy } = choose(options);
   const district = choose(areas);
+  if (g.mapId === "maple" && policy.id === "tourism_festival")
+    policy.name = "枫桥灯会";
   const label =
     policy.name +
     " · " +

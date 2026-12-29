@@ -18,8 +18,8 @@ import {
   give,
 } from "./deck.js";
 import {
-  neighbors,
-  tiles,
+  walk,
+  cityFor,
   record,
   damage,
   improve,
@@ -28,7 +28,7 @@ import {
   policyPrices,
   random,
 } from "./city.js";
-import { openBox, insureFree } from "./encounters.js";
+import { removeDrop, openBox, insureFree } from "./encounters.js";
 import { spendable } from "./economy.js";
 import { advance, enterOffice } from "./visits.js";
 
@@ -49,7 +49,9 @@ export function targets(g, p, id) {
         )
         .map((t) => t.parcel);
     case "pickup":
-      return g.boxes.filter((i) => i === p.pos || neighbors[p.pos].includes(i));
+      return g.boxes.filter(
+        (i) => i === p.pos || cityFor(g).neighbors[p.pos].includes(i),
+      );
     case "boom":
       return [
         ...new Set(
@@ -106,7 +108,11 @@ export function available(g, p, c) {
     (p.net && ["stay", "teleport", "home"].includes(id))
   )
     return false;
-  if (p.stay && ["shuffle", "mine", "roadblock", "pickup"].includes(id))
+  if (id === "sweeper" && resting(g, p)) return false;
+  if (
+    p.stay &&
+    ["shuffle", "mine", "roadblock", "pickup", "sweeper"].includes(id)
+  )
     return false;
   if (id === "shuffle" && !g.players.some((q) => q !== p && !q.stay))
     return false;
@@ -120,11 +126,9 @@ export function available(g, p, c) {
         !(p.nav && id === "navigation") &&
         (id !== "turn" || p.from != null)
       );
-    if (id === "sweeper" && p.remaining && !p.moveId && !p.sweep) return true;
     if (
       p.roll ||
-      (p.turtle === g.round &&
-        !["sweeper", "turn", "navigation"].includes(id)) ||
+      (p.turtle === g.round && !["turn", "navigation"].includes(id)) ||
       (p.nav && id === "navigation")
     )
       return false;
@@ -139,15 +143,9 @@ export function available(g, p, c) {
   return targets(g, p, id)?.length !== 0;
 }
 export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
+  const { tiles } = cityFor(g);
   const c = Number.isInteger(n) && deck[n];
   if (!available(g, p, c)) return false;
-  if (c.id === "sweeper" && p.remaining) {
-    take(p, c.id);
-    p.sweep = true;
-    p.moveId = c.id;
-    record(g, p, "机器娃娃会清除你接下来经过的地雷和路障。");
-    return true;
-  }
   if (movement.includes(c.id)) return false;
   if (k != null && !Number.isSafeInteger(k)) return false;
   const id = c.id,
@@ -162,6 +160,27 @@ export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
   const t = g.board[target],
     s = g.streets[target];
   switch (id) {
+    case "sweeper": {
+      const route = walk({ ...p }, 9);
+      let cleared = 0;
+      const steps = route.map((pos) => {
+        const trap = g.traps[pos],
+          drop = removeDrop(g, pos);
+        if (trap) delete g.traps[pos];
+        cleared += Number(!!trap) + Number(!!drop);
+        return { pos, trap, drop };
+      });
+      const runs = (g.sweeps ??= []);
+      runs.push({
+        seq: (g.sweepSeq = (g.sweepSeq || 0) + 1),
+        start: p.pos,
+        who: p.id,
+        steps,
+      });
+      if (runs.length > 12) runs.shift();
+      detail = `向前走了 9 格，踢飞了 ${cleared} 件东西。`;
+      break;
+    }
     case "auction_card":
       detail = enqueue(g, id, p);
       if (!detail) return false;
@@ -285,6 +304,7 @@ export function resolveChoice(g, p, i, now) {
   return true;
 }
 function launch(g, p, n, id, now) {
+  const { tiles, neighbors } = cityFor(g);
   const fixed = p.turtle === g.round;
   const vehicle = !id && powered(g, p);
   p.rolledAt = now;
@@ -318,7 +338,6 @@ function launch(g, p, n, id, now) {
     p.from = null;
   }
   p.nav ||= id === "navigation";
-  p.sweep = id === "sweeper";
   p.controlled = id === "remote_dice";
   const die = () => 1 + random(6);
   p.dice =
@@ -415,7 +434,7 @@ export function resolveCards(g, log) {
   for (const p of g.players) {
     p.turtle = p.slowDay;
     p.slowDay = null;
-    p.active = p.sweep = p.teleported = false;
+    p.active = p.teleported = false;
     p.moveId = "";
   }
 }

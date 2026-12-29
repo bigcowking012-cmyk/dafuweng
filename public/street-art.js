@@ -187,8 +187,9 @@ function sloop({ path, dot, box }, cloth, shade) {
 // A serviced site has a paved forecourt, a building or garden and a fixed sign.
 // The separate path joins it to the stop. Portable items stay on the roadway.
 const grounds = new Map();
-export function venue(kind) {
-  if (grounds.has(kind)) return grounds.get(kind);
+export function venue(kind, city = "晴港") {
+  const key = kind === "school" ? city + kind : kind;
+  if (grounds.has(key)) return grounds.get(key);
   const site = document.createElement("canvas");
   site.width = 360;
   site.height = 300;
@@ -199,7 +200,7 @@ export function venue(kind) {
   const [title, trim, ground] = {
     start: ["起点", "#bf422f", "#ffcb68"],
     park: ["公园", "#086447", "#90d451"],
-    school: ["晴港夜校", "#24467c", "#94cc64"],
+    school: [city + "夜校", "#24467c", "#94cc64"],
     charge: ["充电站", "#08616e", "#71dbc9"],
     plaza: ["广场", "#135b87", "#8ddce4"],
     fate: ["命运", "#60329c", "#bea2ff"],
@@ -319,6 +320,6 @@ export function venue(kind) {
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.fillText(title, 60, 85);
-  grounds.set(kind, site);
+  grounds.set(key, site);
   return site;
 }

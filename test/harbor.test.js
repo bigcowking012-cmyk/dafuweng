@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  game,
+  setupGame as game,
   act,
   view,
   expire,
@@ -56,9 +56,9 @@ for (const site of [5, 50]) {
         else assert(send("decline", 0, site));
         assert(!bankPending(g, p));
         assert(send("transfer", 100));
-        assert(send("transfer", -50));
+        assert(!send("transfer", -50));
         assert(!send("leaveBank", p.bankSerial + 1));
-        assert(send("leaveBank", p.bankSerial));
+        assert(!send("leaveBank", p.bankSerial));
         assert.equal(view(g, 0).players[0].visit, null);
         assert(!send("loan"));
         assert(!send("transfer", 200));
@@ -102,7 +102,7 @@ for (const site of [5, 50]) {
         assert.equal(p.remaining, 1);
         assert(!send("loan"));
         assert(send("transfer", 100));
-        assert(send("resume", site));
+        assert(!send("resume", site));
         assert.equal(p.remaining, 0);
       }
     },

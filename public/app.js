@@ -3,6 +3,7 @@ import { models, chargeSteps, powered, adjusted } from "./gear.js";
 import { driver } from "./vehicles.js";
 import { garage, pickOne } from "./panels.js";
 import { resting, stateName } from "./stays.js";
+import { dropHint } from "./road-items.js";
 import { archive, resetCards, eventBar } from "./bulletins.js";
 import { asFacility } from "./inspection.js";
 import { panorama, bay } from "./event-art.js";
@@ -52,6 +53,7 @@ let site = null,
   payKind = null;
 import { rules } from "./visits.js";
 import {
+  cityFor,
   districts,
   service,
   salePrice,
@@ -159,7 +161,22 @@ try {
   const saved = Number(localStorage.getItem("seaside-role"));
   if (Number.isInteger(saved) && roles[saved]) soloRole = saved;
 } catch {}
-function solo(limit = defaultDays) {
+let soloMap = "bay",
+  roomMap = "bay";
+function mapPicker(value) {
+  return `<fieldset class="mapPicker"><legend>选择城市</legend>${[
+    ["bay", "晴港", "碧海沙滩 · 从商务区出发"],
+    ["maple", "枫桥", "鱼灯夜市 · 从灯市区出发"],
+  ]
+    .map(
+      ([id, title, sub]) =>
+        `<label><input type="radio" name="town" value="${id}" ${id === value ? "checked" : ""}><span><b>${title}市</b><small>${sub}</small></span></label>`,
+    )
+    .join("")}</fieldset>`;
+}
+const town = () => $("#dialog [name=town]:checked")?.value || soloMap;
+function solo(limit = defaultDays, mapId = soloMap) {
+  soloMap = mapId;
   interrupted = null;
   soloAck = "";
   diceGranted = false;
@@ -177,14 +194,17 @@ function solo(limit = defaultDays) {
   // Rotate the three local opponents through the full cast without changing seat count.
   const lineup = [
     soloRole,
-    ...[1, 2, 3].map(
-      (i) => (soloRole + Math.floor((i * roles.length) / 4)) % roles.length,
-    ),
+    ...(mapId === "maple"
+      ? [11, 12, 7, 3].filter((i) => i !== soloRole).slice(0, 3)
+      : [1, 2, 3].map(
+          (i) => (soloRole + Math.floor((i * roles.length) / 4)) % roles.length,
+        )),
   ];
   g = game(
     lineup.map((i) => roles[i].name),
     limit,
     lineup,
+    soloMap,
   );
   for (const p of g.players.slice(1)) p.auto = true;
   close();
@@ -194,6 +214,14 @@ let pendingTurn = "",
   lastTurn = 0;
 function cue(op, p = player()) {
   financeAck(op, p);
+  if (op === "transfer" && popup === "bank" && p.visit !== "bank") {
+    close();
+    const entry = p.ledger?.find((r) => r.group === "转账");
+    if (entry)
+      toast(
+        (entry.bank > 0 ? "已存入 " : "已取出 ") + money(Math.abs(entry.bank)),
+      );
+  }
 
   if (["build", "complete"].includes(op)) play("build");
   if (
@@ -217,7 +245,7 @@ function action(op, n, k, quote) {
       if (["roll", "ready"].includes(op)) {
         if (pendingTurn) return;
         pendingTurn = op;
-        controls(player(), g.board[parcel(player().pos)]);
+        controls(player(), g.board[parcel(player().pos, player())]);
       }
       ws.send(JSON.stringify(a));
     } else {
@@ -310,6 +338,7 @@ function join(id, key) {
         key,
         seconds,
         limit: roomLimit,
+        mapId: roomMap,
       }),
     );
   socket.onmessage = (e) => {
@@ -324,7 +353,7 @@ function join(id, key) {
       if (financePage(popup)) refresh();
       pendingTurn = "";
       if (code && g && popup !== "lobby")
-        controls(player(), g.board[parcel(player().pos)]);
+        controls(player(), g.board[parcel(player().pos, player())]);
       if (code && g && popup !== "lobby") offer();
       if (!code || key) {
         ws = null;
@@ -349,6 +378,7 @@ function join(id, key) {
     seats = m.seats;
     seconds = m.seconds;
     roomLimit = m.limit;
+    roomMap = m.mapId;
     until = Date.now() + m.left;
     offset = m.now - Date.now();
     me = m.id;
@@ -421,8 +451,8 @@ function dismissOffer() {
 function offer() {
   const el = $("#offer"),
     p = player(),
-    t = g.board[parcel(p.pos)],
-    a = g.auctions[parcel(p.pos)],
+    t = g.board[parcel(p.pos, p)],
+    a = g.auctions[parcel(p.pos, p)],
     key = landingKey(),
     building = upgradeOpen(g, p);
   if (
@@ -548,7 +578,7 @@ function offer() {
   clock();
 }
 $("#city").addEventListener("arrived", () => {
-  controls(player(), g.board[parcel(player().pos)]);
+  controls(player(), g.board[parcel(player().pos, player())]);
   offer();
   visitPrompt();
 });
@@ -559,8 +589,8 @@ function buildCost(p, t) {
     : cost(t);
 }
 function choices(p) {
-  const t = g.board[parcel(p.pos)],
-    sale = g.auctions[parcel(p.pos)];
+  const t = g.board[parcel(p.pos, p)],
+    sale = g.auctions[parcel(p.pos, p)];
   if (
     !p.roll ||
     p.ready ||
@@ -596,7 +626,7 @@ function choices(p) {
   return "";
 }
 function controls(p, t) {
-  const a = g.auctions[parcel(p.pos)],
+  const a = g.auctions[parcel(p.pos, p)],
     inside = a?.members.includes(me);
   const finished = g.players.filter((q) => q.ready).length,
     remind = code && !g.over && !p.ready && finished * 2 > g.players.length;
@@ -846,8 +876,8 @@ function controls(p, t) {
 
 function auctionPanel() {
   const p = player(),
-    a = g.auctions[parcel(p.pos)],
-    t = g.board[parcel(p.pos)];
+    a = g.auctions[parcel(p.pos, p)],
+    t = g.board[parcel(p.pos, p)];
   if (
     !a ||
     a.phase !== "bid" ||
@@ -879,6 +909,21 @@ function auctionPanel() {
   );
 }
 function tilePanel() {
+  if (sel >= 2000) {
+    const trap = sel >= 3000,
+      i = sel % 1000;
+    panel(
+      "路上有物品",
+      trap
+        ? g.traps[i]
+          ? dropHint(g, i, true)
+          : "障碍已清除"
+        : g.boxes.includes(i)
+          ? dropHint(g, i)
+          : "物品已被取走",
+    );
+    return;
+  }
   if (sel >= 1000) {
     const venue = asFacility(g.board[sel - 1000]);
     panel(icon("pin") + venue.name, inspect(g, venue, player()));
@@ -888,7 +933,7 @@ function tilePanel() {
     p = player(),
     a = g.auctions[sel];
   const active =
-    parcel(p.pos) === sel &&
+    parcel(p.pos, p) === sel &&
     !p.remaining &&
     !p.rentDue &&
     !p.ready &&
@@ -976,13 +1021,17 @@ receipt.oncancel = (e) => {
 
 function render() {
   let p = player(),
-    t = g.board[parcel(p.pos)];
+    t = g.board[parcel(p.pos, p)];
 
   $("#mode").disabled =
     !!code || !!p.roll || g.round !== 1 || g.over || !!g.sale;
   html(
     "#mode",
-    code ? "房间 " + code : $("#mode").disabled ? "单人试玩" : "单人 · 选角色",
+    code
+      ? "房间 " + code
+      : $("#mode").disabled
+        ? cityFor(g).name + " · 单人"
+        : cityFor(g).name + " · 换城/角色",
   );
   html("#friends", icon("friends") + (code ? "房间信息" : "好友联机"));
   const fresh = resetMap;
@@ -994,7 +1043,7 @@ function render() {
   dayChange(g, p, fresh, arrivalDelay(), code);
   controls(p, t);
   offer();
-  const a = g.auctions[parcel(p.pos)];
+  const a = g.auctions[parcel(p.pos, p)];
 
   if (a?.phase === "bid" && a.members.includes(me) && a.offers[me] == null) {
     const key = g.round + "-" + p.pos + "-" + a.end;
@@ -1194,8 +1243,7 @@ setInterval(() => {
     Object.keys(g.auctions).length
   )
     return;
-  if (!dlg.open && !$("#bulletin").open && paperReady(g, player()))
-    open("paper", null, "auto");
+  if (!dlg.open && paperReady(g, player())) open("paper", null, "auto");
 }, 250);
 let automaticPaper = false;
 function reading() {
@@ -1204,7 +1252,7 @@ function reading() {
 function acknowledgePaper() {
   if (!reading() || !dlg.querySelector(".paper")) return;
   paperRead(g, player());
-  controls(player(), g.board[parcel(player().pos)]);
+  controls(player(), g.board[parcel(player().pos, player())]);
   foldPaper(!automaticPaper);
   rustle();
 }
@@ -1268,8 +1316,8 @@ function visitPrompt() {
     (popup === "navigate" && p.visit !== "navigate")
   )
     close();
+  announce(g, p, esc, inMotion() || !!p.choice);
   if (inMotion() || p.choice) return;
-  announce(g, p, esc);
   if (p.rentDue) {
     if (popup !== "rent") open("rent");
     return;
@@ -1308,23 +1356,16 @@ function visitPrompt() {
 }
 function visitFooter(p, type) {
   if (p.visit !== type) return "";
-  if (financePage(type))
-    return btn("机器娃娃 · 清扫余下路程", "clearRoad", "full");
   if (p.remaining)
-    return (
-      (p.cards[cards.sweeper] && !p.moveId
-        ? btn("机器娃娃 · 清扫余下路程", "clearRoad", "full")
-        : "") +
-      btn(
-        "办完出发 · 继续走 " + p.remaining + " 步",
-        "resume:" + p.pos,
-        "gold full",
-      )
+    return btn(
+      "办完出发 · 继续走 " + p.remaining + " 步",
+      "resume:" + p.pos,
+      "gold full",
     );
   return btn("返回棋盘", "close", "ok full");
 }
 function buildingPanel(p, free) {
-  const t = g.board[free ? p.project : parcel(p.pos)];
+  const t = g.board[free ? p.project : parcel(p.pos, p)];
   if (!t || (!free && !upgradeOpen(g, p))) return close();
   panel(
     t.name + " · " + (free ? "选一种建筑让施工队开工" : "想在这里建什么？"),
@@ -1373,12 +1414,20 @@ function picker(current, inRoom) {
     <div class="roleGrid">${choices}</div>
    </div><p class="quote">「${r.line}」<small>${r.bio}</small></p>`;
 }
+let selectedTown = "bay";
+dlg.addEventListener("change", (e) => {
+  if (e.target.name === "town" && popup === "characters") {
+    selectedTown = town();
+    dlg.querySelector('[data-cmd="enterTown"]').textContent =
+      selectedTown === soloMap ? "进入棋盘" : "在新城市重新开局";
+  }
+});
 function refresh() {
   let p = player(),
     off = p?.ready || g.over || (code && grace);
   if (["construct", "project"].includes(popup))
     buildingPanel(p, popup === "project");
-  if (financePage(popup)) financePanel(g, p, off, visitFooter, panel);
+  if (financePage(popup)) financePanel(g, p, off, panel);
   if (popup === "insurance") {
     panel(
       "海湾保险 · 停在这里必须投保",
@@ -1386,7 +1435,7 @@ function refresh() {
         "<div class='detail'>" +
         insuranceStatus(g.round, p.cover) +
         " · " +
-        g.board[parcel(p.pos)].name +
+        g.board[parcel(p.pos, p)].name +
         "</div>" +
         (p.cover >= g.round
           ? "<p>新买的天数接在原保期后面，剩下的天数不会浪费。</p>"
@@ -1481,7 +1530,7 @@ function refresh() {
   if (popup === "rent" && p.rentDue)
     panel(
       "是否使用免租券？",
-      `<p>${g.board[parcel(p.pos)].name} · 房东 ${esc(g.players[g.board[parcel(p.pos)].owner].name)}<br>这块地收 ${money(p.rentDue.parts[0][1])}。房东在同一条街上的其他房产只收一半，共 ${money(p.rentDue.amount - p.rentDue.parts[0][1])}。</p><p>整街租金 ` +
+      `<p>${g.board[parcel(p.pos, p)].name} · 房东 ${esc(g.players[g.board[parcel(p.pos, p)].owner].name)}<br>这块地收 ${money(p.rentDue.parts[0][1])}。房东在同一条街上的其他房产只收一半，共 ${money(p.rentDue.amount - p.rentDue.parts[0][1])}。</p><p>整街租金 ` +
         money(p.rentDue.amount) +
         " · 剩余 <b data-time='" +
         p.rentDue.end +
@@ -1512,7 +1561,7 @@ function refresh() {
       true,
     );
   if (popup === "pay") {
-    const t = g.board[parcel(p.pos)],
+    const t = g.board[parcel(p.pos, p)],
       build = payKind.build,
       amount = build ? cost(t) : salePrice(g, t),
       initial = build && payKind.kind != null,
@@ -1583,15 +1632,20 @@ function refresh() {
       "玩法指南",
       btn("动态效果与调试", "motion", "full") +
         (!code && g.round === 1 && !p.roll
-          ? btn("选择角色", "mode", "full")
+          ? btn("选择城市和角色", "mode", "full")
           : "") +
         `<h3>先走一圈</h3>
 <p>所有人一起行动。一回合就是一天。选好方向，掷骰出发，办完事情点「结束回合」。单人局有三位电脑对手，好友房可以设倒计时，超时系统会替你掷骰。</p>
-<p>停在岔路口，下次出发前点箭头选路。途中经过岔路，系统随机选路。拖动地图看四周，滚轮缩放，按空格回到自己身边。点小地图或玩家头像也能定位。</p>
-<p>想试试买道具？从起点选北岸环路，用遥控骰走 4 步。在银行办完事继续走，就能到道具商城。想试试投资？选北湾近道走 5 步，路上经过工厂交易所，最后停在命运格。</p>
+<p>停在岔路口，下次出发前点箭头选路。途中经过岔路，系统随机选路。拖动地图看四周，用右下角的＋和−缩放，点「回位」看自己。也可以用滚轮和空格键。点小地图或玩家头像也能定位。</p>
+<p>${g.mapId === "maple" ? "从灯市区出发，向上走 2 步就到纸伞巷的银行。向下沿鱼灯巡游路走 5 步，就能在米仓巷路口选择下一次往哪走。" : "想试试买道具？从起点选北岸环路，用遥控骰走 4 步。在银行办完事继续走，就能到道具商城。想试试投资？选北湾近道走 5 步，路上经过工厂交易所，最后停在命运格。"}</p>
 <h3>路过和停下，有什么区别？</h3>
-<p>银行在中央街 2 号和未来大道 2 号。路过银行、证券交易所或工厂交易所时，你会停下来办事，办完再走剩下的步数。银行能存取款，正好停在银行才能贷款。现金或存款欠了钱，先用另一个账户里的钱补。</p>
-<p>道具商城要停下才能逛，每次有 3～5 件商品，只收现金。地上的道具和礼包也要停下才能捡。停在棕榈湾 2 号的海湾保险必须掷骰投保，每点保 ${rules.insuranceDays} 天，花 ${rules.insuranceDays * rules.premium} 元现金。赔款存入银行。</p>
+<p>银行在${g.board
+          .filter((t) => t.office === "bank")
+          .map((t) => t.name)
+          .join(
+            "和",
+          )}。路过银行、证券交易所或工厂交易所时，你会停下来办事，办完再走剩下的步数。存取成功就会离开。想贷款要正好停在银行，先办贷款再存取。现金或存款欠了钱，先用另一个账户里的钱补。</p>
+<p>道具商城要停下才能逛，每次有 3～5 件商品，只收现金。地上的道具和礼包也要停下才能捡。停在${g.board.find((t) => t.office === "insurance").name}的海湾保险必须掷骰投保，每点保 ${rules.insuranceDays} 天，花 ${rules.insuranceDays * rules.premium} 元现金。赔款存入银行。</p>
 <p>点道具看用法。走完后，有些移动道具可以先选好，下次掷骰时自动用，也可以提前取消。移动道具和车辆加成只能选一种。</p>
 <p>住院、被拘留或住酒店时，还能收租、买卖股票和使用不影响移动的道具。墙上的电视会直播其他玩家在棋盘上的行动。点一下放大，再点画面缩小。想自己看别处，点「查看地图」。</p>
 <h3>买地和收租</h3>
@@ -1628,6 +1682,7 @@ function refresh() {
     panel(
       "重新开始？",
       "<p>当前单人进度将清空。</p>" +
+        mapPicker(soloMap) +
         btn(defaultDays + " 天 · 可续战", "solo", "gold full") +
         btn("无限回合", "endless", "full"),
     );
@@ -1682,8 +1737,14 @@ function refresh() {
     );
   if (popup === "characters")
     panel(
-      "选择你的角色",
-      picker(soloRole, false) + btn("进入棋盘", "close", "gold full"),
+      "城市与角色",
+      mapPicker(selectedTown) +
+        picker(soloRole, false) +
+        btn(
+          selectedTown === soloMap ? "进入棋盘" : "在新城市重新开局",
+          "enterTown",
+          "gold full",
+        ),
     );
   if (popup === "friends")
     panel(
@@ -1692,6 +1753,7 @@ function refresh() {
         esc(new URLSearchParams(location.search).get("room") || "") +
         '"></label>' +
         btn("加入房间", "join", "ok full") +
+        mapPicker(soloMap) +
         '<hr><label>总天数<select id="limit"><option value="' +
         defaultDays +
         '">' +
@@ -1714,6 +1776,8 @@ function refresh() {
     panel(
       "房间 " + code,
       "<p>" +
+        cityFor({ mapId: roomMap }).name +
+        "市　" +
         (roomLimit ? roomLimit + " 天 · 可续战" : "无限回合") +
         "　每轮 " +
         (seconds ? seconds + " 秒" : "不限时") +
@@ -1899,7 +1963,13 @@ function click(e) {
     return;
   }
   if (cmd === "mode") {
+    selectedTown = soloMap;
     open("characters");
+    return;
+  }
+  if (cmd === "enterTown") {
+    if (selectedTown !== soloMap) solo(g.limit, selectedTown);
+    else close();
     return;
   }
   if (cmd === "role") {
@@ -1952,10 +2022,6 @@ function click(e) {
     return;
   }
 
-  if (cmd === "clearRoad") {
-    if (!inMotion()) action("card", cards.sweeper);
-    return;
-  }
   if (cmd === "items" && inMotion()) return;
   if (cmd === "pick" || cmd === "site" || cmd === "street") {
     if (cmd === "pick") {
@@ -1973,8 +2039,7 @@ function click(e) {
     const c = deck[sel],
       k = cmd === "withdrawNow" ? Number($("#withdraw").value) : n;
     close();
-    if (c.id === "sweeper" && player().remaining) action("card", c.index);
-    else if (movement.includes(c.id)) action("roll", k, c.id);
+    if (movement.includes(c.id)) action("roll", k, c.id);
     else action("card", c.index, k);
     return;
   }
@@ -2044,6 +2109,7 @@ function click(e) {
     name = $("#nick").value.trim();
     seconds = +$("#seconds").value;
     roomLimit = +$("#limit").value;
+    roomMap = town();
     const id = cmd === "join" ? $("#room").value.trim() : "";
     if (!name || (cmd === "join" && !/^\d{6}$/.test(id)))
       return toast("请填写昵称和正确的房间号");
@@ -2054,8 +2120,8 @@ function click(e) {
       .writeText(location.href)
       .then(() => toast("已复制邀请链接"))
       .catch(() => toast("房间号 " + code));
-  else if (cmd === "endless") solo(0);
-  else if (cmd === "solo") solo();
+  else if (cmd === "endless") solo(0, town());
+  else if (cmd === "solo") solo(defaultDays, town());
   else open(cmd, arg == null ? null : n);
 }
 document.addEventListener("click", click);
@@ -2145,7 +2211,9 @@ $("#city").addEventListener("warpTo", (e) => {
   });
   render();
   camera("focus");
-  toast("已传送至 " + g.board[parcel(p.pos)].name + " · 点箭头选择下一步方向");
+  toast(
+    "已传送至 " + g.board[parcel(p.pos, p)].name + " · 点箭头选择下一步方向",
+  );
 });
 $("#city").addEventListener("chooseExit", (e) => action("direction", e.detail));
 $("#city").addEventListener("inspect", (e) => {

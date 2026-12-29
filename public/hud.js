@@ -238,7 +238,7 @@ export function dashboard(g, p, code, seats) {
   }
   for (const b of document.querySelectorAll("[data-summary]")) {
     const q = g.players[b.dataset.summary],
-      t = g.board[parcel(q.pos)];
+      t = g.board[parcel(q.pos, q)];
     const bid = bids.active.get(q.id);
     const sale = g.sale;
     const info = bid
@@ -283,6 +283,10 @@ function preview(e) {
   peek.style.top = Math.max(8, Math.min(top, innerHeight - h - 8)) + "px";
 }
 document.addEventListener("pointerover", preview);
+document.addEventListener("pointerup", (e) => {
+  if (e.pointerType === "touch" && e.target.closest("[data-tip]:not(button)"))
+    preview({ target: e.target });
+});
 document.addEventListener("focusin", preview);
 document.addEventListener("focusout", hidePeek);
 document.addEventListener("scroll", hidePeek, true);

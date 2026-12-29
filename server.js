@@ -43,6 +43,8 @@ const server = http.createServer(async (req, res) => {
       "icons.js",
       "street-art.js",
       "scenery.js",
+      "maple.js",
+      "canal.js",
       "event-art.js",
       "events.webp",
       "stories.webp",
@@ -122,6 +124,7 @@ function sync(r) {
   r.people.forEach((p, i) =>
     send(p.ws, {
       code: r.code,
+      mapId: r.mapId,
       seats,
       id: i,
       key: p.key,
@@ -187,8 +190,8 @@ function progress(r, force = false) {
         moved &&
         now - p.landedAt < 3000 &&
         !p.managed &&
-        g.board[parcel(p.pos)].price &&
-        [p.id, -1].includes(g.board[parcel(p.pos)].owner)
+        g.board[parcel(p.pos, p)].price &&
+        [p.id, -1].includes(g.board[parcel(p.pos, p)].owner)
       ) {
         r.grace = Math.max(r.grace, p.landedAt + 3000);
         continue;
@@ -269,6 +272,7 @@ wss.on("connection", (ws, req) => {
         r = {
           code,
           people: [],
+          mapId: a.mapId === "maple" ? "maple" : "bay",
           host: 0,
           limit: a.limit === 0 ? 0 : defaultDays,
           seconds: [15, 20, 30, 45, 60, 0].includes(a.seconds) ? a.seconds : 30,
@@ -324,7 +328,9 @@ wss.on("connection", (ws, req) => {
           r.people.map((x) => x.name),
           r.limit,
           r.people.map((x) => x.role),
+          r.mapId,
         );
+        r.g.matchId = Date.now();
         startRound(r);
       }
     } else if (r.g.over) {
@@ -368,12 +374,19 @@ wss.on("connection", (ws, req) => {
         r.g.endRequested = true;
         return sync(r);
       }
+      if (
+        a.op === "transfer" &&
+        (!Number.isSafeInteger(a.k) || !Number.isSafeInteger(a.revision))
+      )
+        return err("请用最新的银行窗口重新确认金额");
       if (!act(r.g, r.g.players[r.people.indexOf(p)], a))
         return err(
           r.g.sale
             ? "报价未接受，请核对最新价格、资格和现金"
-            : (a.op === "stockTrade" &&
-                stockError(r.g, r.g.players[r.people.indexOf(p)], a)) ||
+            : a.op === "transfer"
+              ? "余额不足或银行业务已变化，请核对金额和可用余额"
+              : (a.op === "stockTrade" &&
+                  stockError(r.g, r.g.players[r.people.indexOf(p)], a)) ||
                 (a.op === "factoryTrade" &&
                   factoryError(r.g, r.g.players[r.people.indexOf(p)], a)) ||
                 "操作未生效，请核对余额和回合",

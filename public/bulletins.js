@@ -1,6 +1,6 @@
 import { landmark } from "./landmarks.js";
 import { deck, cards } from "./deck.js";
-import { tiles } from "./city.js";
+import { cityFor, tiles } from "./city.js";
 import { protect, release, continueHint } from "./notices.js";
 import {
   fateArt,
@@ -17,23 +17,13 @@ let pending = [],
   task,
   storage = "";
 export function resetCards(g, p, room) {
+  const scope = room ? "bay-read/" + room + "/" + p.id + "/" + g.matchId : "";
+  if (scope && scope === storage) return;
   clearTimeout(task);
   hideCard();
   active = null;
   pending = [];
-  storage = room ? "bay-read/" + room + "/" + p.id : "";
-  if (
-    g.round === 1 &&
-    storage &&
-    !p.fate &&
-    !g.headlines &&
-    !p.serviceNotice &&
-    !p.rentSlip &&
-    !p.exam &&
-    !p.charge &&
-    !p.wreck
-  )
-    sessionStorage.removeItem(storage);
+  storage = scope;
   seen = new Set(
     storage ? JSON.parse(sessionStorage.getItem(storage) || "[]") : [],
   );
@@ -50,6 +40,7 @@ function hideCard() {
 }
 function closeCard() {
   if (!active) return;
+  remember(active.key);
   active = null;
   hideCard();
   pump();
@@ -66,23 +57,25 @@ function pump() {
   clearTimeout(task);
   if (!active && !pending.length) return;
   if (document.hidden) return;
-  const service = (active ?? pending[0])?.building;
+
   const pause =
-    (!service && document.querySelector("#offer:not([hidden])")) ||
+    moving ||
+    document.querySelector("#offer:not([hidden]),#proposal:not([hidden])") ||
     document.querySelector(
-      "dialog[open]:not(#bulletin,[data-page=result]),#publicSale:not([hidden]),#noticeDay:not([hidden])",
+      "dialog[open]:not(#bulletin,[data-page=result]),#publicSale:not([hidden]),#noticeDay:not([hidden]),#bar.newDay",
     );
   if (pause) {
     if (active) {
+      pending.unshift(active);
       active = null;
       hideCard();
     }
-    if (pending.length) task = setTimeout(pump, 180);
+
     return;
   }
   if (!active) {
     active = pending.shift();
-    active.at = performance.now();
+
     box.removeAttribute("popover");
     box.className = "tone" + active.tone;
     box.innerHTML = active.html;
@@ -100,20 +93,26 @@ function pump() {
     box.showModal();
     box.scrollTop = 0;
     protect(box);
-    remember(active.key);
   }
-  if (performance.now() - active.at >= active.duration) return closeCard();
-  task = setTimeout(pump, 160);
+}
+// Priority windows can open between snapshots. Return the unread card to
+// the head of the queue without polling while the player reads.
+const priority = new MutationObserver(() => {
+  if (active || pending.length) pump();
+});
+for (const el of document.querySelectorAll(
+  "#offer,#proposal,#bar,#noticeDay,#publicSale,dialog:not(#bulletin)",
+)) {
+  priority.observe(el, {
+    attributes: true,
+    attributeFilter: ["hidden", "open", "class", "data-page"],
+  });
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     clearTimeout(task);
-    if (active) active.hiddenAt = performance.now();
+
     return;
-  }
-  if (active?.hiddenAt) {
-    active.at += performance.now() - active.hiddenAt;
-    delete active.hiddenAt;
   }
   pump();
 });
@@ -129,14 +128,16 @@ function label(c) {
   return c.player
     ? "海湾快讯 · 第 " + c.day + " 天 · " + c.player
     : c.part
-      ? "晴港连载 · " + c.part + " / 3"
+      ? "街坊连载 · " + c.part + " / 3"
       : "命运 · " +
         ["常见", "稀有", "罕见"][c.tier ?? 0] +
         " · " +
         ["幸运", "厄运", "普通"][c.tone];
 }
 import { degrees } from "./visits.js";
-export function announce(g, p, esc) {
+let moving = false;
+export function announce(g, p, esc, blocked = false) {
+  moving = blocked;
   const messages = [...(p.warnings || [])];
   const slip = p.rentSlip;
   if (slip?.large && !slip.atBank && slip.day === g.round) {
@@ -149,8 +150,7 @@ export function announce(g, p, esc) {
     push({
       key: slip.key,
       tone: 1,
-      duration: 6000,
-      html: `<small>晴港市 · 过路费账单</small><h2>已付给 ${esc(g.players[slip.owner].name)}　¥ ${slip.amount.toLocaleString()}</h2><section class="tollRows">${rows}${slip.card ? `<div>${slip.card}<b>−¥ ${slip.total - slip.amount}</b></div>` : ""}</section><strong>现金　${slip.before.toLocaleString()} → ${slip.after.toLocaleString()}</strong>${continueHint}`,
+      html: `<small>${cityFor(g).name}市 · 过路费账单</small><h2>已付给 ${esc(g.players[slip.owner].name)}　¥ ${slip.amount.toLocaleString()}</h2><section class="tollRows">${rows}${slip.card ? `<div>${slip.card}<b>−¥ ${slip.total - slip.amount}</b></div>` : ""}</section><strong>现金　${slip.before.toLocaleString()} → ${slip.after.toLocaleString()}</strong>${continueHint}`,
     });
   }
   if (p.workReport?.day === g.round) {
@@ -158,7 +158,6 @@ export function announce(g, p, esc) {
       push({
         key: `work/${g.round}/${i}`,
         tone: 2,
-        duration: 6000,
         html: `<small>建筑公司 · 第 ${g.round} 天</small><h2>你的施工订单</h2><p>${esc(line)}</p>${continueHint}`,
       }),
     );
@@ -169,7 +168,6 @@ export function announce(g, p, esc) {
       key: "visit/" + s.day,
       tone: 2,
       building: s,
-      duration: 6000,
       html: `<canvas class="venuePic" width="264" height="174"></canvas>
         <small>${esc(s.name)} · ${s.level} 级${esc(s.title)}</small>
         <h2>${esc(s.headline)}</h2>
@@ -181,8 +179,7 @@ export function announce(g, p, esc) {
     push({
       key: "exam/" + g.round,
       tone: 0,
-      duration: 6500,
-      html: `<div class="charged"><small>晴港夜校 · 林老师的成绩单</small><h2>${die ? (passed ? "恭喜你升学了！" : "这次没通过，进度已保留") : "你已读完博士，今天回校分享经验"}</h2>${die ? `<p>你掷出了 ${die} 点，学习进度达到 ${points} 点。这次有 ${chance}% 的机会升学。</p><p>${passed ? "升学后，学习进度从 0 点重新算。" : "下次来夜校，从这次的进度接着学。"}</p>` : ""}<strong>${degrees[level]} · 每周补贴 ¥${level * 100}</strong></div>${continueHint}`,
+      html: `<div class="charged"><small>${cityFor(g).name}夜校 · 林老师的成绩单</small><h2>${die ? (passed ? "恭喜你升学了！" : "这次没通过，进度已保留") : "你已读完博士，今天回校分享经验"}</h2>${die ? `<p>你掷出了 ${die} 点，学习进度达到 ${points} 点。这次有 ${chance}% 的机会升学。</p><p>${passed ? "升学后，学习进度从 0 点重新算。" : "下次来夜校，从这次的进度接着学。"}</p>` : ""}<strong>${degrees[level]} · 每周补贴 ¥${level * 100}</strong></div>${continueHint}`,
     });
   }
   if (p.charge?.day === g.round + 1) {
@@ -190,22 +187,16 @@ export function announce(g, p, esc) {
     push({
       key: "charge/" + g.round,
       tone: 0,
-      duration: 6000,
       html: `<div class="charged"><span>${"⚀⚁⚂⚃⚄⚅"[steps - 1]}</span><b>充电站 · 掷出 ${steps} 点</b><p>你付了 ${fee} 元现金充电。</p><strong>第 ${day} 天，你有车就能多走 ${steps} 步</strong></div>${continueHint}`,
     });
   }
   if (p.wreck?.day === g.round) messages.push(p.wreck.result);
   if (p.swapNotice?.day === g.round) messages.push(p.swapNotice.result);
   for (const c of [
-    ...(g.headlines || []).filter(
-      (n) => n.day === g.round - 1 || (g.over && n.day === g.round),
-    ),
+    ...(g.headlines || []).filter((n) => n.day === g.round),
     ...(p.journal || []).filter((c) => c.day === g.round).reverse(),
   ]) {
-    if (c.id === "property_swap" && g.swap) {
-      remember(c.key);
-      continue;
-    }
+    if (c.id === "property_swap" && g.swap) continue;
     const html =
       fateArt(c) +
       "<small>" +
@@ -233,7 +224,6 @@ export function announce(g, p, esc) {
       html,
       tone: c.blocked || c.protectedLot || (c.covered && c.player) ? 2 : c.tone,
       role: c.role ?? p.role,
-      duration: c.player ? 5000 : 6000,
     });
   }
   for (const [group, rows] of [
@@ -248,7 +238,6 @@ export function announce(g, p, esc) {
           rows.map((s) => `<p>${esc(s)}</p>`).join("") +
           continueHint,
         tone: 0,
-        duration: 4200,
       });
   }
   // Let synchronous landing decisions open first.
@@ -262,7 +251,7 @@ export function archive(g, p, esc) {
     (a, b) => b.day - a.day,
   );
   return rows.length
-    ? '<details class="journal"><summary>晴港故事 · ' +
+    ? '<details class="journal"><summary>街坊故事 · ' +
         rows.length +
         " 条</summary>" +
         rows

@@ -14,7 +14,7 @@ import { models, adjusted, lots, relocation } from "./gear.js";
 import { spendable } from "./economy.js";
 
 const story = (c) =>
-  '<aside class="tale"><b>晴港轶事</b>' + anecdotes[c.no] + "</aside>";
+  '<aside class="tale"><b>道具轶事</b>' + anecdotes[c.no] + "</aside>";
 function group(c) {
   if (movement.includes(c.id)) return "移动";
   if (["free_pass", "building_coupon", "buy_coupon"].includes(c.id))
@@ -112,6 +112,7 @@ export function itemDetails(g, p, i, btn) {
             p.vehicle?.id === "ebike" ? "已骑上电瓶车" : "在室外停稳后才能骑车",
           car: p.vehicle?.id === "car" ? "已经在开车" : "在室外停稳后才能开车",
           net: "在室外停稳后才能挂网",
+          sweeper: "回到街上，停稳后才能派出机器娃娃",
           bell: "请在道具商城有余货时使用",
           checkout: "仅限酒店休息日",
           crane: "你得有一栋能搬的住宅和一块自己的住宅空地",

@@ -2,6 +2,10 @@
 
 项目源文件保存在 [dafuweng](https://github.com/bigcowking012-cmyk/dafuweng) 私有仓库。下文路径默认相对仓库根目录。[共享素材目录](https://github.com/bigcowking012-cmyk/sucaiqingdan)用于检索候选和提取申请。本批没有从共享库或原版游戏导入图像。
 
+## 枫桥新增素材
+
+项目原创程序绘制，无新增外部授权。`public/canal.js` 导出 `canal(canvas, world, roads, tiles, entrances)`，生成带留边的河岸静态底图。复用时需提供对应地图的尺寸、路网、节点和入口，调用示例见 [map.js](../public/map.js)。两位新街坊随 `roles.js` 和 `actors.js` 导出，编号 11、12。复用许可沿用下文约定。
+
 ## 直接拿图
 
 已有美术包时，解压后双击 `index.html` 查看图鉴，点击单幅图片可打开原文件。`index.json` 记录文件名、编号及切片坐标。`items/` 是 47 件独立 SVG，`scenes/` 是 40 幅故事横图，`notices/` 是 6 幅通用通知，`buildings/` 是 4 区各 5 级住宅，`coast/` 是 4 幅海滨装饰。`source/` 保留本轮 4 张母图，`code/` 提供角色、载具、地标、道具、金融图案和街景的绘制模块。包内不含音乐、音效和游戏逻辑。

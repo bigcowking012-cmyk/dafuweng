@@ -206,7 +206,9 @@ export function illustration(event) {
   const vehicle = event.id === "vehicle_loss" || event.id === "vehicle_gift";
   const key = vehicle
     ? event.id + "_" + event.vehicle
-    : (event.story ?? event.id);
+    : event.story?.startsWith("F_")
+      ? event.id
+      : (event.story ?? event.id);
   const scene = event.blocked
     ? event.id === "fall"
       ? 4

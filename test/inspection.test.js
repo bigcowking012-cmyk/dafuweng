@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { game, act, settle, view, expire, extend } from "../public/game.js";
+import { setupGame as game, act, settle, view, expire, extend } from "../public/game.js";
 import { land, resolveRent, fee, rent } from "../public/city.js";
 import { give, cards, discount } from "../public/deck.js";
 import { enqueue } from "../public/auction.js";

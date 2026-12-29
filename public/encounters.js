@@ -6,20 +6,14 @@ import {
   cards,
   deck,
   choose,
+  weightedCard,
   rarity,
   take,
   give,
   drawCard,
   fates,
 } from "./deck.js";
-import {
-  record,
-  canImprove,
-  improve,
-  damage,
-  neighbors,
-  tiles,
-} from "./city.js";
+import { record, canImprove, improve, damage, cityFor } from "./city.js";
 import { assets, held } from "./economy.js";
 import { pairs, offer, clearLot } from "./exchange.js";
 import { admit, resting } from "./stays.js";
@@ -50,7 +44,7 @@ export function hurt(g, p, type, id, source = "road") {
   const blocked = take(p, "shield");
   const covered = p.cover >= g.round;
   let result = "护身盾挡下了" + name + "，没有受伤";
-  if (source === "fate") p.hurtDay = g.round;
+  if (source !== "road") p.hurtDay = g.round;
   if (!blocked) {
     p.accident = { id, covered, value, source };
     if (source === "fate")
@@ -75,17 +69,22 @@ export function hurt(g, p, type, id, source = "road") {
 export function insureFree(g, p) {
   return addCoverage(g, p, 10) + "（免费）";
 }
-export function openBox(g, p, pos) {
+export function removeDrop(g, pos) {
   const i = g.boxes.indexOf(pos);
   if (i < 0) return false;
   g.boxes.splice(i, 1);
-  const id = g.drops?.[pos]?.card;
   if (g.drops?.[pos]?.until && g.airdrop) {
     g.airdrop.items = g.airdrop.items.filter((x) => x.pos !== pos);
     if (!g.airdrop.items.length) delete g.airdrop;
   }
   const drop = g.drops?.[pos] || { card: null };
   if (g.drops) delete g.drops[pos];
+  return drop;
+}
+export function openBox(g, p, pos) {
+  const drop = removeDrop(g, pos);
+  if (!drop) return false;
+  const id = drop.card;
   const card = id ? deck[cards[id]] : drawCard(p);
   if (id) give(p, card.index);
   p.reward = {
@@ -117,7 +116,7 @@ function nearby(g, start) {
   for (let i = 0; i <= 3; i++) {
     const hazards = layer.filter((k) => g.traps[k]);
     if (hazards.length) return hazards;
-    layer = [...new Set(layer.flatMap((k) => neighbors[k]))].filter(
+    layer = [...new Set(layer.flatMap((k) => cityFor(g).neighbors[k]))].filter(
       (k) => !seen.has(k),
     );
     layer.forEach((k) => seen.add(k));
@@ -140,6 +139,7 @@ const lotFates = [
   "vacant_land_auction",
 ];
 function effects(g, p, key, info, now) {
+  const { tiles } = cityFor(g);
   const day = g.round,
     own = g.board.filter((t) => t.owner === p.id && clearLot(g, t));
   const homes = own.filter((t) => !t.big),
@@ -286,7 +286,7 @@ function effects(g, p, key, info, now) {
     found_item: () => {
       const fresh = deck.filter((c) => !c.tier && !p.cards[c.index]);
       const name = fresh.length
-        ? give(p, choose(fresh).index)
+        ? give(p, weightedCard(fresh).index)
         : drawCard(p, 0).name;
       return `你捡到了「${name}」，已放进道具栏。`;
     },
@@ -333,7 +333,9 @@ function effects(g, p, key, info, now) {
         return transfer(1200)();
       }),
     item_exchange: selected(dup, (c) => {
-      const next = choose(deck.filter((a) => a.tier === c.tier && a !== c));
+      const next = weightedCard(
+        deck.filter((a) => a.tier === c.tier && a !== c),
+      );
       take(p, c.id);
       give(p, next.index);
       return `你用「${c.name}」换到了「${next.name}」。`;
@@ -399,6 +401,10 @@ function effects(g, p, key, info, now) {
         return `第 ${day + 1}～${g.relay.end} 天，只要有两位玩家分别停在不同城区的住宅，全员各得一件普通道具`;
       }),
   };
+  if (p.hurtDay === day) {
+    delete pool.fall;
+    delete pool.crash;
+  }
   if (p.stay || p.released?.day === day)
     for (const id of stops) delete pool[id];
   if (g.fateSaleDay !== day)
@@ -529,7 +535,13 @@ export function cityEncounter(g) {
   g.checked = g.round;
   if (Math.random() >= 0.03) return;
   const p = choose(
-    g.players.filter((q) => !q.stay && !resting(g, q) && q.hurtDay !== g.round),
+    g.players.filter(
+      (q) =>
+        !q.stay &&
+        q.released?.day !== g.round &&
+        !resting(g, q) &&
+        q.hurtDay !== g.round,
+    ),
   );
   if (!p) return;
   const tone = rarity(40, 40);
