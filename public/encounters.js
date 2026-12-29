@@ -1,4 +1,4 @@
-import { loseVehicle } from "./gear.js";
+import { reserved, loseVehicle } from "./gear.js";
 import { post } from "./ledger.js";
 import { enqueue, candidates, valueOfLot } from "./auction.js";
 import {
@@ -75,6 +75,7 @@ export function openBox(g, p, pos) {
     g.airdrop.items = g.airdrop.items.filter((x) => x.pos !== pos);
     if (!g.airdrop.items.length) delete g.airdrop;
   }
+  const drop = g.drops?.[pos] || { card: null };
   if (g.drops) delete g.drops[pos];
   const card = id ? deck[cards[id]] : drawCard(p);
   if (id) give(p, card.index);
@@ -85,6 +86,18 @@ export function openBox(g, p, pos) {
     hidden: !id,
     seq: p.cardFX.at(-1).seq,
   };
+  // A visual receipt never restores a collectible to the authoritative board.
+  const pickups = (g.pickups ??= []);
+  pickups.push({
+    id: (g.pickupSerial = (g.pickupSerial || 0) + 1),
+    day: g.round,
+    who: p.id,
+    pos,
+    drop,
+    seq: p.reward.seq,
+    step: p.remaining ? p.route.length : null,
+  });
+  if (pickups.length > 24) pickups.shift();
   record(g, p, (id ? "捡到" : "打开神秘礼包 · ") + card.name + " +1");
   return true;
 }
@@ -136,6 +149,7 @@ function effects(g, p, key, info, now) {
       Math.max(
         0,
         n -
+          reserved(p, deck[i].id) -
           Number(
             p.reward?.day === day &&
               p.reward.pos === p.pos &&

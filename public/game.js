@@ -23,7 +23,13 @@ import {
   salePrice,
 } from "./city.js";
 import { cards, take, give, discount, shopPrices, deck } from "./deck.js";
-import { resolveChoice, move, useCard, resolveCards } from "./actions.js";
+import {
+  resolveChoice,
+  reserve,
+  move,
+  useCard,
+  resolveCards,
+} from "./actions.js";
 import { interest, tuning } from "./industry.js";
 import {
   factoryQuote,
@@ -93,6 +99,7 @@ export function balances(g, p) {
 export const worth = (g, p) =>
   Object.values(balances(g, p)).reduce((sum, n) => sum + n, 0);
 export function game(names, limit = defaultDays, roles = []) {
+  const extra = 36000 / names.length;
   const players = names.map((name, id) => ({
     id,
     name,
@@ -100,8 +107,8 @@ export function game(names, limit = defaultDays, roles = []) {
     pos: 0,
     from: null,
     direction: null,
-    cash: openingCash,
-    bank: openingBank,
+    cash: openingCash + extra,
+    bank: openingBank + extra,
     hold: {},
     basis: {},
     visit: null,
@@ -121,7 +128,7 @@ export function game(names, limit = defaultDays, roles = []) {
     notes: [],
     effect: "",
     managed: false,
-    opening: openingCash + openingBank,
+    opening: openingCash + openingBank + 2 * extra,
     receipts: [],
   }));
   const g = {
@@ -308,6 +315,14 @@ export function upgradeOpen(g, p) {
     canImprove(g, t)
   );
 }
+export function bankPending(g, p, now = Date.now()) {
+  return (
+    p.visit === "bank" &&
+    !p.remaining &&
+    (!!p.rentDue ||
+      (!p.declined && (purchaseOpen(g, p, now) || upgradeOpen(g, p))))
+  );
+}
 export function act(g, p, a, now = Date.now()) {
   if (!p || g.over || a.round !== g.round) return false;
   const { op, n, k } = a;
@@ -333,12 +348,22 @@ export function act(g, p, a, now = Date.now()) {
       p.vehicle.skin = n;
       return true;
     }
-    if (op === "unnet" && p.net) {
-      p.net = p.active = false;
-      return true;
-    }
   }
-  if (p.visit === "bank" && !p.rentDue && needsCorrection(p)) {
+  const pending = bankPending(g, p, now);
+  if (pending && !["buy", "build", "decline", "rent", "bid"].includes(op))
+    return false;
+  if (!p.ready && !p.remaining && op === "unnet" && p.net) {
+    if (p.netDay === g.round) p.active = false;
+    p.net = false;
+    return true;
+  }
+  if (
+    op !== "bid" &&
+    p.visit === "bank" &&
+    !pending &&
+    needsCorrection(p) &&
+    bankNeed(g, p, locked(g, p)).need
+  ) {
     const due = bankNeed(g, p, locked(g, p));
     if (
       op !== "transfer" ||
@@ -349,8 +374,23 @@ export function act(g, p, a, now = Date.now()) {
   }
   if (p.project != null) return op === "complete" && completeJob(g, p, n, k);
   if (op === "swap") return answerSwap(g, p, n, k, now);
-  if (op === "decline" && purchaseOpen(g, p, now) && k === p.pos) {
+  if (
+    op === "leaveBank" &&
+    p.visit === "bank" &&
+    !p.remaining &&
+    n === p.bankSerial
+  ) {
+    p.visit = null;
+    return true;
+  }
+  if (
+    op === "decline" &&
+    (purchaseOpen(g, p, now) || upgradeOpen(g, p)) &&
+    k === p.pos
+  ) {
+    if (p.declined) return false;
     p.declined = true;
+    if (p.visit === "bank") p.managed = true;
     return true;
   }
   if (op === "ready" && purchaseOpen(g, p, now) && !p.declined) return false;
@@ -393,6 +433,9 @@ export function act(g, p, a, now = Date.now()) {
       (n === 1 || n === 0) &&
       resolveRent(g, p, n === 1)
     );
+  if (op === "reserve" && purchaseOpen(g, p, now) && !p.declined) return false;
+  if (op === "reserve" || op === "cancelPlan")
+    return reserve(g, p, op, n, k, now);
   if (op === "card") return useCard(g, p, n, k, now, locked(g, p));
   if (p.visit === "navigate") {
     if (
@@ -521,10 +564,12 @@ export function autoFinish(g, p, now = Date.now()) {
   if (p.choice) resolveChoice(g, p, 0, now);
   if (resting(g, p)) return;
   if (!p.roll) act(g, p, { op: "roll", round: g.round }, now);
-  if (p.visit === "bank") coverDebt(g, p, locked(g, p));
+  if (p.choice) resolveChoice(g, p, 0, now);
+  if (p.visit === "bank" && p.remaining) coverDebt(g, p, locked(g, p));
   if (p.visit === "navigate") p.nav = false;
   if (p.remaining) advance(g, p, now, true);
   resolveRent(g, p, false);
+  if (p.visit === "bank") coverDebt(g, p, locked(g, p));
   delete p.navEnd;
   insure(g, p);
   p.visit = null;
@@ -549,7 +594,7 @@ export function bot(g, p, now = Date.now()) {
   else play("roll");
   do {
     route.push(...p.route);
-    if (p.visit === "bank" && (p.cash < 0 || p.bank < 0))
+    if (p.visit === "bank" && p.remaining && (p.cash < 0 || p.bank < 0))
       coverDebt(g, p, locked(g, p));
     else if (p.visit === "bank" && p.cash < 6000)
       play("transfer", -Math.min(3000, spendable(g, p)));
@@ -601,7 +646,12 @@ export function bot(g, p, now = Date.now()) {
   if (t.price && t.owner < 0) play("buy");
   if (t.owner === p.id)
     play("build", 0, t.big && !t.lv ? random(businesses.length) : null);
-  if (purchaseOpen(g, p, now)) play("decline", 0, p.pos);
+  if (purchaseOpen(g, p, now) || bankPending(g, p, now))
+    play("decline", 0, p.pos);
+  if (p.visit === "bank") {
+    if (needsCorrection(p)) coverDebt(g, p, locked(g, p));
+    else if (p.cash < 6000) play("transfer", -Math.min(3000, spendable(g, p)));
+  }
   play("ready");
 }
 export function view(g, id) {
@@ -635,6 +685,9 @@ export function view(g, id) {
         rents,
         lastTrip,
         fate,
+        rentSlip,
+        exam,
+        planned,
         reward,
         effect,
         cards,
@@ -683,7 +736,15 @@ function publishWeek(g, log) {
   for (const p of g.players) {
     post(g, p, subsidy, 0, "城市扶持补贴");
     if (subsidy) p.notes.push("城市扶持补贴 · 现金 +" + subsidy);
+    const degree = p.degree || 0,
+      education = degree * 100;
+    if (education) {
+      post(g, p, education, 0, "学历补贴");
+      p.notes.push("学历补贴 · 现金 +" + education);
+    }
     p.weeklyIncome = {
+      degree,
+      education,
       day,
       subsidy,
       interest: p.interest,

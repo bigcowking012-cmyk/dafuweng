@@ -4,6 +4,8 @@ import { enabled } from "./motion.js";
 const images = new Map();
 const mark = {
   park: "M0 -22L-14 -5H-9L-19 8H-4V18H4V8H19L9 -5H14Z",
+  school:
+    "M-22 -16Q-10 -20 -2 -13V18Q-10 10 -22 13ZM22 -16Q10 -20 2 -13V18Q10 10 22 13Z",
   charge: "M1 -22L-16 4H-3L-7 22L17 -5H4L10 -22Z",
   plaza:
     "M-21 3H21Q18 13 4 13V17H10V21H-10V17H-4V13Q-18 13 -21 3M-2 0Q-6 -20 -20 -10Q-9 -25 0 -10Q10 -25 20 -10Q7 -20 2 0Z",

@@ -103,7 +103,7 @@ export function gearTargets(g, p, id) {
         .filter(
           (c) =>
             c.id !== "barter" &&
-            p.cards[c.index] >= 2 &&
+            p.cards[c.index] - reserved(p, c.id) >= 2 &&
             deck.filter((x) => swappable(x, c.index)).length >= 2,
         )
         .map((c) => c.index);
@@ -113,11 +113,11 @@ export function gearEnabled(g, p, id) {
   switch (id) {
     case "ebike":
     case "car":
-      return !p.stay && !p.roll && p.vehicle?.id !== id;
+      return !p.stay && p.vehicle?.id !== id;
     case "bell":
       return p.visit === "shop" && !p.rang && p.shelf?.some((x) => !x.sold);
     case "net":
-      return !p.roll && !p.net && !p.stay;
+      return !p.net && !p.stay;
     case "checkout":
       return p.stay?.type === "hotel" && p.hotelDay === g.round && !p.roll;
     case "mail":
@@ -139,6 +139,7 @@ export function useGear(g, p, id, k, now, locked) {
       p.drive = true;
       return models[id][k] + " · 掷骰前可关闭加成";
     case "net":
+      p.netDay = g.round;
       p.net = true;
       return "已挂网";
     case "bell":
@@ -232,3 +233,6 @@ export function openDay(g) {
     delete g.airdrop;
   }
 }
+
+export const reserved = (p, id) =>
+  Number((p.net && id === "net") || p.planned?.id === id);

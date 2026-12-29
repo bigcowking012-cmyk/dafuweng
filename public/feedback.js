@@ -139,8 +139,8 @@ function burst(from, tier) {
     );
   }
 }
-function cardFlight(card, count, from, row) {
-  const slot = $('#dialog[open] [data-card="' + card.index + '"]');
+function cardFlight(card, count, from, row, road) {
+  const slot = !road && $('#dialog[open] [data-card="' + card.index + '"]');
   const el = slot || $(bag);
   if (!el || !enabled("items") || document.hidden) return;
   const to = at(el);
@@ -153,7 +153,7 @@ function cardFlight(card, count, from, row) {
   cardNode.className = "flyingCard reward" + card.tier;
   const symbol = document.createElement("b");
   symbol.innerHTML = pictogram(card.id);
-  cardNode.append(symbol, card.name + (count > 1 ? " ×" + count : ""));
+  cardNode.append(symbol, card.name + (count > 1 || road ? " ×" + count : ""));
   const mid = {
     x: Math.max(90, Math.min(innerWidth - 90, from.x + row * 36)),
     y: Math.max(75, from.y - 85 - row * 30),
@@ -197,15 +197,15 @@ const effects = {
   navigation: "导航开启",
   auction_card: "拍卖锤落下",
 };
-function showCard({ index, count, seq }, from, row, p, dropPoint) {
+function showCard({ index, count, seq }, from, row, p, dropPoint, pickup) {
   const card = deck[index];
   if (count > 0) {
     if (!$("#dialog[open][data-page=items]") && p.cards[index])
       newCards.add(index);
     getBag();
-    const reward = seq && seq === p.reward?.seq ? p.reward : null;
+    const reward = pickup || (seq && seq === p.reward?.seq ? p.reward : null);
     if (reward && dropPoint) from = dropPoint(reward.pos);
-    const fly = () => cardFlight(card, count, from, row);
+    const fly = () => cardFlight(card, count, from, row, !!pickup);
     if (reward?.hidden && enabled("items") && !document.hidden) {
       const gift = document.createElement("div");
       gift.className = "openingGift";
@@ -222,7 +222,8 @@ function showCard({ index, count, seq }, from, row, p, dropPoint) {
         fly,
       );
     } else fly();
-    if (!row) play("item");
+    if (!row || pickup) play("item");
+    if (pickup && !enabled("items")) note(card.name + " +" + count, from);
   } else if (enabled("items")) {
     const msg =
       card.id === "remote_dice"
@@ -289,7 +290,15 @@ function rollMoney(el, prev, next) {
   }
   draw(start);
 }
-export function feedback(g, p, reset, landing, position, dropPoint) {
+export function feedback(
+  g,
+  p,
+  reset,
+  landing,
+  position,
+  dropPoint,
+  pickupTiming,
+) {
   const prev = snapshot;
   snapshot = {
     cash: p.cash,
@@ -317,12 +326,15 @@ export function feedback(g, p, reset, landing, position, dropPoint) {
   for (const e of used) showCard(e, position(), 0, p);
   const gained = receipts.filter((e) => e.count > 0);
   if (gained.length) {
-    const arrive = () => {
-      if (token === epoch)
-        gained.forEach((e, i) => showCard(e, position(), i, p, dropPoint));
-    };
-    if (landing > 0) setTimeout(arrive, landing);
-    else arrive();
+    gained.forEach((e, i) => {
+      const pickup = pickupTiming?.(e.seq);
+      const arrive = () => {
+        if (token === epoch) showCard(e, position(), i, p, dropPoint, pickup);
+      };
+      const wait = pickup ? pickup.at - performance.now() : landing;
+      if (wait > 0) setTimeout(arrive, wait);
+      else arrive();
+    });
   }
   const [cash, bank] = document.querySelectorAll("#wallet .balances b");
   rollMoney(cash, prev.cash, p.cash);

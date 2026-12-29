@@ -205,6 +205,7 @@ export function venue(kind) {
   const [title, trim, ground] = {
     start: ["起点", "#bf422f", "#ffcb68"],
     park: ["公园", "#086447", "#90d451"],
+    school: ["晴港夜校", "#24467c", "#94cc64"],
     charge: ["充电站", "#08616e", "#71dbc9"],
     plaza: ["广场", "#135b87", "#8ddce4"],
     fate: ["命运", "#60329c", "#bea2ff"],
@@ -244,7 +245,18 @@ export function venue(kind) {
     for (let i = 0; i < 3; i++)
       ball(x + 5 + i * 7, 70, 1.9, i === 1 ? "#ff7460" : ivory, null);
   }
-  if (kind === "charge") {
+  if (kind === "school") {
+    rect(15, 32, 90, 34, 4, "#ffe7ac");
+    path("M10 36L19 21H101L110 36Z", "#347bca");
+    for (const x of [21, 33, 79, 91]) rect(x, 43, 8, 14, 1, "#52c8fa");
+    rect(46, 26, 28, 42, 2, ivory);
+    path("M39 29L60 8L81 29Z", "#f76745");
+    ball(60, 33, 10, ivory);
+    path("M60 27V33L65 36", null, trim, 2.5);
+    rect(52, 49, 16, 19, 3, "#a35332");
+    path("M60 50V67", null, ink, 2);
+    rect(44, 66, 32, 5, 2, "#abc0de");
+  } else if (kind === "charge") {
     rect(15, 19, 90, 46, 7, "#18888c");
     rect(21, 28, 78, 33, 3, "#124966");
     for (const x of [27, 74]) {

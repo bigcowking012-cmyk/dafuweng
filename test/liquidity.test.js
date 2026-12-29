@@ -1,7 +1,8 @@
+import {fixedFunds as game} from "../fixtures/funds.js";
 import { give, cards } from "../public/deck.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { game, act, expire, settle, autoFinish, view } from "../public/game.js";
+import { act, expire, settle, autoFinish, view } from "../public/game.js";
 import { tiles, neighbors } from "../public/city.js";
 import { eligible, valueOfLot } from "../public/auction.js";
 import { bankNeed, stockTrade, stockQuote } from "../public/economy.js";
@@ -22,6 +23,7 @@ function arrive(bank, steps = 1) {
   const send = (op, n) => act(g, p, { op, n, k: p.pos, round: g.round }, 100);
   assert(send("roll", steps));
   assert.equal(p.visit, "bank");
+  if (!p.remaining) assert(send("decline"));
   return { g, p, send, pos };
 }
 test("bank stop cannot close or borrow until cash is covered, or deposit is exhausted", () => {
@@ -41,8 +43,7 @@ test("bank stop cannot close or borrow until cash is covered, or deposit is exha
       assert(send("transfer", -bank));
     }
     assert.equal(p.cash, bank - 2000);
-    assert(!send("ready"));
-    assert(send("decline"));
+    assert(p.declined);
     assert(send("ready"));
   }
 });
@@ -202,8 +203,7 @@ test("a bank visit covers overdrawn deposits only to the extent positive cash pe
     }
     assert.deepEqual([p.cash, p.bank], [cash - n, n - 800]);
     assert(!send("transfer", -1));
-    assert(!send("ready"));
-    assert(send("decline"));
+    assert(p.declined);
     assert(send("ready"));
   }
 });

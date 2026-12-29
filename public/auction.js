@@ -44,6 +44,7 @@ export function enqueue(
         id: ++g.lotId,
         ordinal: index + 1,
         total: targets.length,
+        trigger: p?.id,
         source,
         site: t.parcel,
         owner: t.owner,
@@ -57,7 +58,13 @@ export function enqueue(
   g.saleNotice = {
     id: g.lotId,
     day: g.round,
-    message: sources[source] + " · " + message,
+    message:
+      (p
+        ? p.name + (source === "auction_card" ? " 使用" : " 触发命运 · ")
+        : "") +
+      sources[source] +
+      " · " +
+      message,
   };
   return message;
 }

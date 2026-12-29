@@ -1,9 +1,9 @@
+import {fixedFunds as game} from "../fixtures/funds.js";
 import { factoryQuote, factoryTrade, enterMarket } from "../public/economy.js";
 import { roads } from "../public/city.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  game,
   act,
   settle,
   held,

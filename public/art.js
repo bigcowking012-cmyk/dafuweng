@@ -213,7 +213,7 @@ function animal(i) {
 export function draw(c) {
   const a = c.dataset.art;
   if (drawStreet(c, a)) return;
-  if (a === "charge") {
+  if (a === "charge" || a === "school") {
     use(c, 240, 200);
     ctx.drawImage(venue(a), 0, 0, 240, 200);
     return;

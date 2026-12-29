@@ -23,6 +23,8 @@ export function resetCards(g, p, room) {
     !p.fate &&
     !g.headlines &&
     !p.serviceNotice &&
+    !p.rentSlip &&
+    !p.exam &&
     !p.charge &&
     !p.wreck
   )
@@ -128,8 +130,24 @@ function label(c) {
         " · " +
         ["幸运", "厄运", "普通"][c.tone];
 }
+import { degrees } from "./visits.js";
 export function announce(g, p, esc) {
   const messages = [...(p.warnings || [])];
+  const slip = p.rentSlip;
+  if (slip?.large && !slip.atBank && slip.day === g.round) {
+    const rows = slip.parts
+      .map(
+        ([site, amount], i) =>
+          `<div><span>${g.board[site].name} · ${i ? "同街半租" : "本地全租"}</span><b>¥ ${amount}</b></div>`,
+      )
+      .join("");
+    push({
+      key: slip.key,
+      tone: 1,
+      duration: 6000,
+      html: `<small>晴港市 · 过路费账单</small><h2>付给 ${esc(g.players[slip.owner].name)}　¥ ${slip.amount.toLocaleString()}</h2><section class="tollRows">${rows}${slip.card ? `<div>${slip.card}<b>−¥ ${slip.total - slip.amount}</b></div>` : ""}</section><strong>现金　${slip.before.toLocaleString()} → ${slip.after.toLocaleString()}</strong>${continueHint}`,
+    });
+  }
   if (p.serviceNotice?.day === g.round) {
     const s = p.serviceNotice;
     push({
@@ -151,6 +169,15 @@ export function announce(g, p, esc) {
         continueHint,
     });
   }
+  if (p.exam?.day === g.round) {
+    const { level, die, points, chance, passed } = p.exam;
+    push({
+      key: "exam/" + g.round,
+      tone: 0,
+      duration: 6500,
+      html: `<div class="charged"><small>晴港夜校 · 林老师的成绩单</small><h2>${die ? (passed ? "恭喜升学！" : "再接再厉") : "博士返校分享"}</h2>${die ? `<p>掷出 ${die} 点 · 累计 ${points} 点 · 通过率 ${chance}%</p><p>${passed ? "新学段从零开始" : "进度保留，下次继续"}</p>` : ""}<strong>${degrees[level]} · 每周补贴 ¥${level * 100}</strong></div>${continueHint}`,
+    });
+  }
   if (p.charge?.day === g.round + 1) {
     const { steps, fee, day } = p.charge;
     push({
@@ -168,10 +195,21 @@ export function announce(g, p, esc) {
     ),
     ...(p.journal || []).filter((c) => c.day === g.round).reverse(),
   ]) {
+    if (c.id === "property_swap" && g.swap) {
+      remember(c.key);
+      continue;
+    }
     const html =
       fateArt(c) +
       "<small>" +
       esc(label(c)) +
+      (c.player
+        ? " · 全城播报"
+        : c.part > 1
+          ? " · 来信"
+          : c.trigger != null && c.trigger !== p.id
+            ? " · " + esc(g.players[c.trigger].name) + " 触发"
+            : " · 停在命运格") +
       "</small><b>" +
       esc(c.title) +
       "</b>" +
@@ -332,7 +370,9 @@ export function eventBar(g, p, esc) {
     );
   });
   swap.innerHTML =
-    "<b>地产互换 · 不补差价</b> <small data-time='" +
+    "<b>" +
+    esc(g.players[s.ids[0]].name) +
+    " 抽中命运 · 地产互换</b><p>双方同意才换地，不补差价，超时取消。</p> <small data-time='" +
     s.end +
     "'></small><p>" +
     summaries.join("</p><p>") +

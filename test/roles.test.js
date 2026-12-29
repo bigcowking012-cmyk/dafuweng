@@ -47,7 +47,7 @@ test("the four harbor characters are selectable without changing legacy IDs", ()
       "沈星帆",
       "胡椒叔",
       "夏泡泡",
-      "阿镜",
+      "阿镜","谢得子",
     ],
   );
   const seats = [
@@ -57,5 +57,5 @@ test("the four harbor characters are selectable without changing legacy IDs", ()
     { role: 3 },
     { role: 4 },
   ];
-  for (let id = 6; id < 10; id++) assert.equal(freeRole(seats, id), id);
+  for (let id = 6; id < roles.length; id++) assert.equal(freeRole(seats, id), id);
 });

@@ -1,3 +1,14 @@
+export const plannable = [
+  "brake",
+  "turn",
+  "navigation",
+  "acceleration",
+  "sweeper",
+  "double_dice",
+  "parity_dice",
+  "tiny_dice",
+  "mirror",
+];
 export const deck = [
   [
     11,
@@ -272,7 +283,7 @@ export const deck = [
     "捞捞网",
     0,
     "掷骰前",
-    "本次移动捞起途中经过的第一件道具或礼包。",
+    "下一次移动捞起途中第一件道具或礼包，成功才扣卡。",
   ],
   [
     40,
@@ -359,7 +370,13 @@ export const deck = [
   id,
   name,
   tier,
-  timing,
+  timing: plannable.includes(id)
+    ? id === "sweeper"
+      ? "掷骰前、途中清扫或落脚后预用"
+      : "掷骰前使用或落脚后预用"
+    : ["net", "car", "ebike"].includes(id)
+      ? "室外静止时"
+      : timing,
   description,
   index,
 }));

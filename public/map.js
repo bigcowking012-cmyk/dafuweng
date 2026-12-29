@@ -353,7 +353,7 @@ const sites = [
   i,
   x,
   y,
-  ["charge", "fate"].includes(tiles[i].base) ? 1.27 : 1.13,
+  ["school", "charge", "fate"].includes(tiles[i].base) ? 1.27 : 1.13,
 ]);
 const entrances = [...fronts, ...sites];
 const gates = new Map(
@@ -701,7 +701,98 @@ let seenPayment = 0,
   flashTimer;
 const paymentQueue = [];
 const wallet = document.querySelector("#wallet");
+// Keep claimed icons in the renderer only. A net may catch one midway and
+// the same segment can award a second item on the final square.
+let pickupSerial = 0,
+  ghosts = [],
+  lastSlip = "",
+  ticket = null;
+export function pickupTiming(seq) {
+  return ghosts.find((e) => e.who === id && e.seq === seq);
+}
+function collectPickups(reset) {
+  if (reset) {
+    pickupSerial = g.pickupSerial || 0;
+    ghosts = [];
+    return;
+  }
+  const now = performance.now();
+  for (const e of g.pickups || []) {
+    if (e.id <= pickupSerial) continue;
+    pickupSerial = e.id;
+    const a = anim[e.who];
+    let arrival = now;
+    if (a?.round === e.day && a.route?.length) {
+      const index = e.step == null ? -1 : a.route.indexOf(e.pos, 1);
+      arrival =
+        index < 0 ? a.end : a.at + a.distances[index * samples] * a.pace;
+    }
+    const at = Math.max(arrival, now) + (quiet() ? 0 : 250 / motion.speed);
+    ghosts.push({ ...e, at, hidden: !e.drop.card, drops: { [e.pos]: e.drop } });
+  }
+}
+function showSlip(ts) {
+  if (!ticket || ts < ticket.at) return;
+  const { slip: s, at } = ticket;
+  if (!ticket.node) {
+    const owner = g.players[s.owner],
+      node = document.createElement("div");
+    ticket.node = node;
+    node.className = "rentTicket";
+    node.setAttribute("role", "status");
+    const face = document.createElement("canvas");
+    face.dataset.art = "hero" + owner.role;
+    drawArt(face);
+    const title = document.createElement("b");
+    title.textContent = g.board[s.site].name + " → " + owner.name;
+    const cost = document.createElement("strong");
+    cost.textContent = s.amount ? "−¥ " + s.amount.toLocaleString() : "免付";
+    const detail = document.createElement("small");
+    detail.textContent =
+      "本地 " +
+      s.parts[0][1] +
+      (s.parts.length > 1
+        ? " ＋ 同街 " +
+          (s.parts.length - 1) +
+          " 处半租 " +
+          (s.total - s.parts[0][1])
+        : "") +
+      (s.card ? " · " + s.card + " 省 " + (s.total - s.amount) : "");
+    node.append(face, title, cost, detail);
+    map.parentNode.append(node);
+  }
+  const el = ticket.node;
+  const pos = actorPoints[id] || {
+    x: map.clientWidth / 2,
+    y: map.clientHeight / 2,
+  };
+  el.style.left =
+    Math.min(
+      map.clientWidth - el.offsetWidth - 10,
+      Math.max(10, pos.x - el.offsetWidth / 2),
+    ) + "px";
+  el.style.top = (pos.y > 185 ? pos.y - 172 : pos.y + 65) + "px";
+  el.style.opacity = Math.min(1, (at + 2400 - ts) / 320);
+  if (ts >= at + 2400) {
+    el.remove();
+    ticket = null;
+  }
+}
 function collectPayments(reset) {
+  const slip = g.players[id].rentSlip;
+  if (reset) {
+    ticket?.node?.remove();
+    ticket = null;
+    lastSlip = slip?.key;
+  }
+  if (slip && lastSlip !== slip.key) {
+    lastSlip = slip.key;
+    ticket?.node?.remove();
+    ticket =
+      !slip.large && !slip.atBank
+        ? { slip, at: performance.now() + arrivalDelay() }
+        : null;
+  }
   if (reset) {
     transfers = [];
     seenPayment = g.paymentId;
@@ -733,6 +824,52 @@ function collectPayments(reset) {
 function notifyPayment(e) {
   const income = e.owner === id;
   if (!income && e.payer !== id) return;
+  if (!income && e.label === "过路费") {
+    play("money");
+    return;
+  }
+  if (income && e.label === "过路费") {
+    const line =
+      g.players[e.payer].name +
+      " · " +
+      g.board[e.site].name +
+      " +" +
+      e.amount +
+      "　存款 " +
+      (e.bankAfter - e.amount) +
+      " → " +
+      e.bankAfter;
+    const prior = paymentQueue.at(-1);
+    if (prior?.receipts) {
+      prior.receipts.push(e);
+      prior.title += "\n" + line;
+      prior.querySelector("strong").textContent =
+        "存款 +" +
+        prior.receipts.reduce((sum, r) => sum + r.amount, 0).toLocaleString();
+      prior.querySelector("span").textContent =
+        prior.receipts.length + " 笔收租";
+      if (prior === paymentQueue[0]) {
+        clearTimeout(flashTimer);
+        nextPayment();
+      }
+      return;
+    }
+    const row = document.createElement("div");
+    row.className = "income";
+    row.receipts = [e];
+    row.title = line;
+    const face = document.createElement("canvas");
+    face.dataset.art = "hero" + g.players[e.payer].role;
+    drawArt(face);
+    const paid = document.createElement("strong");
+    paid.textContent = "存款 +" + e.amount.toLocaleString();
+    const note = document.createElement("span");
+    note.textContent = g.players[e.payer].name + " · " + g.board[e.site].name;
+    row.append(face, paid, note);
+    play("money");
+    if (paymentQueue.push(row) === 1) nextPayment();
+    return;
+  }
   const node = document.createElement("div");
   node.className = income ? "income" : "outgoing";
   const amount = document.createElement("strong");
@@ -815,6 +952,7 @@ function drawPayments(c, points, X, Y, ts) {
     c.shadowBlur = 0;
     for (const income of [false, true]) {
       const who = income ? e.owner : e.payer;
+      if (who === id && e.label === "过路费") continue;
       const point = income ? points[who] : tiles[e.pos];
       const row = rows.get(point) || 0;
       rows.set(point, row + 1);
@@ -927,6 +1065,7 @@ function draw(ambient = false) {
     c = context(map),
     ts = performance.now();
   if (!w || !h) return;
+  ghosts = ghosts.filter((e) => ts < e.at + 550 / motion.speed);
   const points = g.players.map((p) => position(p, ts));
   unit = overview
     ? Math.min(w / width, h / height)
@@ -1188,7 +1327,9 @@ function draw(ambient = false) {
       const marker =
         !!t.civic ||
         (!t.office &&
-          ["park", "charge", "plaza", "fate", "start"].includes(t.base));
+          ["park", "school", "charge", "plaza", "fate", "start"].includes(
+            t.base,
+          ));
       if (marker && !overview && !arrowHere) paintMark(c, t.civic || t.base);
       if (t.price) {
         // Short matching tabs tie both road cells to their one roadside plot.
@@ -1262,7 +1403,10 @@ function draw(ambient = false) {
     }
   }
   c.drawImage(front, 0, 0, w, h);
-  for (const i of g.boxes) {
+  const waitingDrops = ghosts.filter(
+    (e) => ts < e.at && !g.boxes.includes(e.pos),
+  );
+  for (const i of [...g.boxes, ...waitingDrops.map((e) => e.pos)]) {
     const t = tiles[i],
       x = X(t.x),
       y = Y(t.y);
@@ -1272,13 +1416,15 @@ function draw(ambient = false) {
     c.scale(unit / 100, unit / 100);
     paintDrop(
       c,
-      g,
+      waitingDrops.find((e) => e.pos === i) || g,
       i,
       dropPlace(
         g,
         i,
         t.civic ||
-          ["park", "charge", "plaza", "fate", "start"].includes(t.base),
+          ["park", "school", "charge", "plaza", "fate", "start"].includes(
+            t.base,
+          ),
         choices.includes(i),
       ),
       ts,
@@ -1416,8 +1562,15 @@ function draw(ambient = false) {
           );
           c.drawImage(art("hero" + p.role), x - 8, y - 8, 16, 16);
         } else {
-          const e = enabled("actors") && expressions.get(i);
-          const age = e ? (ts - e.at) * motion.speed : Infinity;
+          const pickup = ghosts.find((x) => x.who === i && x.at <= ts);
+          const e =
+            enabled("actors") &&
+            (pickup && (i === id || motion.others)
+              ? { at: pickup.at, kind: "happy", message: "" }
+              : expressions.get(i));
+          const age = e
+            ? (ts - e.at) * motion.speed * (pickup ? 730 / 550 : 1)
+            : Infinity;
           const live = age >= 0 && age < 1150;
           const mood = live
             ? e.kind
@@ -1485,6 +1638,7 @@ function draw(ambient = false) {
       h,
     );
   drawPayments(c, points, X, Y, ts);
+  showSlip(ts);
   const overviewButton = document.querySelector('[data-cmd="overview"]');
   if (overviewButton.getAttribute("aria-pressed") !== String(overview)) {
     overviewButton.setAttribute("aria-pressed", String(overview));
@@ -1672,6 +1826,8 @@ function draw(ambient = false) {
     landed ||
     doors.size ||
     transfers.length ||
+    ghosts.length ||
+    ticket ||
     changes.size ||
     expressions.size ||
     anim.some((a) => a?.route?.length)
@@ -1760,6 +1916,7 @@ export function updateMap(newGame, me, reset) {
   }
   captureLots(reset);
   collectPayments(reset);
+  collectPickups(reset);
   if (lastRound !== g.round && lastStay.get(id)) touring = false;
   if (lastRound !== g.round || inMotion() || reset) {
     hover = -1;
@@ -1853,7 +2010,9 @@ function hit(e, road = true) {
           g,
           i,
           t.civic ||
-            ["park", "charge", "plaza", "fate", "start"].includes(t.base),
+            ["park", "school", "charge", "plaza", "fate", "start"].includes(
+              t.base,
+            ),
           availableExits().includes(i),
         );
       if (

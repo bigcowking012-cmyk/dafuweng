@@ -1,6 +1,7 @@
+import {fixedFunds as game} from "../fixtures/funds.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { game, act, view, expire, autoFinish } from "../public/game.js";
+import { act, view, expire, autoFinish } from "../public/game.js";
 import { tiles, land } from "../public/city.js";
 import { cards, deck, give, shopPrices, anecdotes } from "../public/deck.js";
 import { chargeSteps, openDay, models } from "../public/gear.js";

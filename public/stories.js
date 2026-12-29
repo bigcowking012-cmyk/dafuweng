@@ -80,6 +80,7 @@ export function tell(g, p, event, info) {
           ? "理赔员赶在维修账单之前到了，保险已经处理好一切。"
           : fill(s.body, { ...fields, 街坊: friend?.name });
     const card = {
+      trigger: p.id,
       key: event.key + "/" + s.id,
       day,
       title,

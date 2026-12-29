@@ -55,8 +55,11 @@ export function beginFinance(type, tab = "", focus = null) {
   };
 }
 export const financePage = (type) => ["bank", "market", "stock"].includes(type);
-export const mandatory = (p) =>
-  p.visit === "bank" && needsCorrection(p) && !p.ready;
+export const mandatory = (p, g) =>
+  p.visit === "bank" &&
+  needsCorrection(p) &&
+  !p.ready &&
+  bankNeed(g, p, locked(g, p)).need > 0;
 function ledger(p) {
   const list = (p.ledger || []).filter(
     (x) =>
@@ -131,7 +134,7 @@ function banking(g, p, active) {
       locked(g, p),
     ),
     cash = Math.max(0, p.cash - locked(g, p));
-  const force = mandatory(p),
+  const force = mandatory(p, g),
     day = nextWeek(g);
   const tab = force ? "move" : ui.tab || (active ? "move" : "interest");
   const nav =
@@ -156,7 +159,14 @@ function banking(g, p, active) {
       })
       .join("") +
     "</div>";
-  const cards = `<div class="walletPair"><div><b>随身现金</b><strong>${M(p.cash)}</strong><small>可用 ${M(cash)}　竞价预留 ${fmt(locked(g, p))}</small>${purse(false)}</div>
+  const slip = p.rentSlip;
+  const receipt =
+    slip?.atBank && slip.day === g.round && active
+      ? `<div class="bankSlip">${g.board[slip.site].name} → ${esc(g.players[slip.owner].name)} · ${slip.amount ? "实付 " + M(slip.amount) : "免付"}　<small>本地 ${slip.parts[0][1]} + 同街半租 ${slip.total - slip.parts[0][1]} ${slip.card ? slip.card + " −" + (slip.total - slip.amount) : ""} · 付后现金 ${M(slip.after)}</small></div>`
+      : "";
+  const cards =
+    receipt +
+    `<div class="walletPair"><div><b>随身现金</b><strong>${M(p.cash)}</strong><small>可用 ${M(cash)}　竞价预留 ${fmt(locked(g, p))}</small>${purse(false)}</div>
  <div><b>银行存款</b><strong>${M(p.bank)}</strong><small>可取 ${M(available)}</small>${purse(true)}</div><span class="flow13">⇄</span></div>`;
 
   let body = "";
@@ -695,13 +705,13 @@ export function financePanel(g, p, off, footer, panel) {
     content +
       (active &&
       p.visit === type &&
-      !mandatory(p) &&
+      !mandatory(p, g) &&
       p.remaining &&
       p.cards[cards.sweeper] &&
       !p.moveId
         ? '<div class="finFoot">' + footer(p, type) + "</div>"
         : ""),
-    mandatory(p),
+    mandatory(p, g),
   );
   paint();
   if ($("#dialog .finScroll")) $("#dialog .finScroll").scrollTop = scroll;
@@ -792,7 +802,7 @@ export function financeClick(g, p, cmd, arg, action, refresh, leave) {
     !ui.draft &&
     !ui.invalid &&
     !ui.pending &&
-    !mandatory(p)
+    !mandatory(p, g)
   ) {
     leave();
     return true;

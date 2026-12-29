@@ -15,7 +15,8 @@ export function pose(
   seated = false,
 ) {
   const { color: gold, shadow } = roles[role];
-  const captain = role === 6,
+  const manager = role === 10,
+    captain = role === 6,
     chef = role === 7,
     diver = role === 8,
     photographer = role === 9;
@@ -34,8 +35,9 @@ export function pose(
     "#572937",
     "#134a5c",
     "#f9c068",
+    "#27213b",
   ][role];
-  const specs = [0, 2, 4].includes(role);
+  const specs = [0, 2, 4, 10].includes(role);
 
   const side = dir === "left" || dir === "right",
     back = dir === "up",
@@ -161,6 +163,11 @@ export function pose(
           1.2,
         );
         line([-6, 10], [-6, 14], ivory, 2);
+      } else if (manager) {
+        line([0, 2], [0, 17], ink, 4);
+        oval(0, 18, 11, 11, "#ffcc51");
+        oval(0, 18, 6, 6, ivory, ink, 1.6);
+        line([0, 15], [0, 21], ink, 2);
       } else if (role === 4) {
         line([1, -4], [3, 26], ink, 6);
         line([1, -4], [3, 26], "#904528", 3);
@@ -267,6 +274,13 @@ export function pose(
       box(-13, -39, 26, 14, 4, brass);
       box(-3, -42, 6, 8, 2, navy);
     }
+  } else if (manager) {
+    if (!back) {
+      path("M-11 -52H11L0 -29Z", ivory);
+      path("M-9 -48L0 -44L9 -48V-38L0 -42L-9 -38Z", "#e94f44", ink, 1.6);
+      box(6, -35, 9, 5, 1, brass, ink, 1.5);
+      for (const y of [-33, -26]) oval(0, y, 1.8, 1.8, brass, ink, 1);
+    }
   } else if (!back) {
     path("M-11 -53 L11 -53 L1 -32Z", "white", ink, 2);
     path(
@@ -330,12 +344,19 @@ export function pose(
         oval(k * (31 - i * 2), 17 + 8 * i, 6, 7, hair, ink, 2);
       oval(28 * k, 38, 6, 4, "#ffd04c");
     }
-  oval(-1, -5, 37, 31, hair);
+  if (manager)
+    path(
+      "M-37 12V-29Q-37 -38 -28 -38H28Q37 -38 37 -29V12Q37 31 22 31H-22Q-37 31 -37 12Z",
+      hair,
+    );
+  else oval(-1, -5, 37, 31, hair);
   if (!back) {
     oval(-33, 10, 7, 9, "#ffac80");
     oval(33, 10, 7, 9, "#ffac80");
     path(
-      "M-31 -8 Q-28 -30 0 -27 Q34 -31 34 -1 Q39 30 8 32 Q-31 35 -32 13Z",
+      manager
+        ? "M-34 -15H34V19Q34 32 22 32H-21Q-34 32 -34 19Z"
+        : "M-31 -8 Q-28 -30 0 -27 Q34 -31 34 -1 Q39 30 8 32 Q-31 35 -32 13Z",
       skin,
     );
     path(
@@ -380,7 +401,8 @@ export function pose(
       line([-31, 4], [side ? -12 : -25, 3], ink, 3);
     }
     c.save();
-    c.translate(face, 19);
+    c.translate(face, manager ? 22 : 19);
+    if (manager) path("M-12 -8H11V-4H-12Z", hair, ink, 1.6);
     if (chef) {
       oval(0, -10, 5, 4, "#ef8354", ink, 1.6);
       for (const k of [-1, 1]) {
@@ -412,7 +434,16 @@ export function pose(
   if (back)
     path("M-35 -9Q-38 24 -17 29L-18 25Q0 34 20 25L19 29Q37 23 35 -9Z", hair);
   if (side) path("M-33 -12Q-39 18 -23 22L-23 6L-15 4L-8 -23Z", hair);
-  if (role === 1) {
+  if (manager) {
+    path(
+      "M-36 0V-31Q-36 -39 -27 -39H27Q36 -39 36 -31V0L30 -6V-15H-30V-6Z",
+      hair,
+    );
+    path("M-29 -32H23L15 -27H-29Z", "#554e74", null);
+    if (!back) {
+      path("M-33 -7H-29V3H-33ZM29 -7H33V3H29Z", "#a6989c", null);
+    }
+  } else if (role === 1) {
     path(
       "M-34 10 Q-48 -21 -20 -37 Q11 -50 32 -26 L37 1 Q27 -3 17 -19 L18 -8 L-8 -14 L-19 -9 L-18 -20Z",
       hair,

@@ -8,7 +8,15 @@ import {
 import { resting } from "./stays.js";
 import { post } from "./ledger.js";
 import { enqueue, candidates } from "./auction.js";
-import { cards, deck, movement, choose, take, give } from "./deck.js";
+import {
+  plannable,
+  cards,
+  deck,
+  movement,
+  choose,
+  take,
+  give,
+} from "./deck.js";
 import {
   neighbors,
   tiles,
@@ -70,6 +78,25 @@ export function targets(g, p, id) {
     }
   }
 }
+export function reserve(g, p, op, n, k, now) {
+  if (p.ready || p.remaining || p.choice || p.rentDue || p.project != null)
+    return false;
+  if (op === "cancelPlan") {
+    if (!p.planned || p.planned.at !== n) return false;
+    delete p.planned;
+    return true;
+  }
+  if (
+    !p.roll ||
+    p.stay ||
+    !plannable.includes(k) ||
+    !available(g, p, deck[cards[k]]) ||
+    (k === "parity_dice" && ![0, 1].includes(n))
+  )
+    return false;
+  p.planned = { id: k, n: k === "parity_dice" ? n : null, at: now };
+  return true;
+}
 export function available(g, p, c) {
   if (p.choice || !c || !p.cards[c.index] || p.ready || p.rentDue || g.over)
     return false;
@@ -85,7 +112,14 @@ export function available(g, p, c) {
     return false;
   if (id === "auction_card" && !candidates(g, p.id).length) return false;
   if (movement.includes(id)) {
-    if (resting(g, p)) return false;
+    if (resting(g, p) || p.planned) return false;
+    if (p.roll && !p.remaining)
+      return (
+        !p.stay &&
+        plannable.includes(id) &&
+        !(p.nav && id === "navigation") &&
+        (id !== "turn" || p.from != null)
+      );
     if (id === "sweeper" && p.remaining && !p.moveId && !p.sweep) return true;
     if (
       p.roll ||
@@ -211,6 +245,14 @@ export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
 export function move(g, p, n, id, now) {
   if (p.choice || p.roll || resting(g, p)) return false;
 
+  if (p.planned && id == null && n == null && p.turtle !== g.round) {
+    const plan = p.planned;
+    delete p.planned;
+    if (available(g, p, deck[cards[plan.id]])) {
+      id = plan.id;
+      n = plan.n;
+    } else p.planned = plan;
+  }
   if (id == null && n != null) id = n === 7 ? "double_dice" : "remote_dice";
   if (
     id != null &&

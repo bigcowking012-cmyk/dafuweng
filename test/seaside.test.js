@@ -32,7 +32,7 @@ test("seaside sample: signed rent uses the same street and ownership, five is th
   const expected = fee(s.lots[3]) + Math.round(fee(s.lots[5]) / 2);
   assert.equal(s.arrive(6), expected);
   assert.equal(s.p.cash, before - expected);
-  assert.equal(s.g.players[1].bank, 12000 + expected);
+  assert.equal(s.g.players[1].bank, 30000 + expected);
   assert(!s.offer());
   s.arrive(7);
   assert(s.confirm("build"));

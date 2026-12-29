@@ -1,3 +1,4 @@
+import {fixedFunds as game} from "../fixtures/funds.js";
 import { factoryQuote, factoryTrade, enterMarket } from "../public/economy.js";
 const deal = (g, p, k, n) =>
   factoryTrade(g, p, {
@@ -11,7 +12,7 @@ const deal = (g, p, k, n) =>
   });
 import test from "node:test";
 import assert from "node:assert/strict";
-import { game, market, settle, extend, worth } from "../public/game.js";
+import { market, settle, extend, worth } from "../public/game.js";
 import { economy, stockQuote, stockTrade } from "../public/economy.js";
 import {
   quote,

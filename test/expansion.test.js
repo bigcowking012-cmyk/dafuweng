@@ -1,3 +1,4 @@
+import { fixedFunds as game } from "../fixtures/funds.js";
 import {
   stockQuote,
   factoryQuote,
@@ -7,7 +8,6 @@ import {
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  game,
   act,
   expire,
   settle,
@@ -189,6 +189,8 @@ test("bank on a residential square: transfers while passing, loan only when stop
   const h = make(),
     q = h.players[0];
   approach(h, "bank");
+  assert(!send(h, 0, "loan"));
+  assert(send(h, 0, "decline", 0, q.pos));
   assert(send(h, 0, "loan"));
   assert(!send(h, 0, "loan"));
   assert.equal(worth(h, q), 27000 + rules.loan - rules.repayment);
@@ -242,6 +244,15 @@ test("immediate stock fees at home, passing and landing; private quotes reject r
     assert.equal(p.bank, before - 1000 - fee * 1.5);
     assert(!act(g, p, { ...quote(), n: -2 }));
     const bank = p.bank;
+    // Isolate the already booked trade. A timeout roll to a fate square can
+    // independently debit 3% of the investment or trigger another award.
+    g.checked = g.round;
+    for (const a of g.players) {
+      if (!a.roll) {
+        a.direction = 4;
+        assert(send(g, a.id, "roll", 1));
+      }
+    }
     if (p.remaining) assert(send(g, 0, "resume", p.pos));
     settle(g);
     assert.equal(p.bank, bank);

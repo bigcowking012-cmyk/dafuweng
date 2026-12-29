@@ -1,8 +1,9 @@
+import { fixedFunds as game } from "../fixtures/funds.js";
+import { game as realGame } from "../public/game.js";
 import { discount } from "../public/deck.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  game,
   act,
   expire,
   settle,
@@ -106,7 +107,9 @@ test("20 continuous residential streets and 8 ring two-stop sites separated by p
           ? "charge"
           : pair.includes(mall)
             ? "shop"
-            : "plaza";
+            : stops.includes(52)
+              ? "school"
+              : "plaza";
         assert.deepEqual(
           stops.map((j) => tiles[j].base).sort(),
           ["park", other].sort(),
@@ -410,11 +413,11 @@ test("upgrade eligibility excludes full and managed properties, lack of cash cos
 });
 test("opening assets and first quiet-round delta", (t) => {
   t.mock.method(Math, "random", () => 0.5);
-  const g = setup();
+  const g = realGame(["a", "b", "c"]);
   for (const p of g.players) {
     assert.deepEqual(
       [p.cash, p.bank, p.opening, worth(g, p)],
-      [15000, 12000, 27000, 27000],
+      [27000, 24000, 51000, 51000],
     );
     send(g, p.id, "roll", 1);
   }

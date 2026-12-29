@@ -186,11 +186,11 @@ export const base = {
   },
   "vacant_land_auction": {
     "title": "闲置土地拍卖",
-    "body": "一宗空地公开挂牌。"
+    "body": "市政带着一叠旧地契来敲门。荒了几年的空地终于能开工了，今晚全城都能来竞价。"
   },
   "property_swap": {
     "title": "地产互换",
-    "body": "城市规划处寄来一份换地提案。"
+    "body": "规划处想帮两条街换换气，挑了两处等级相同、估值接近的住宅。双方都点头才换地。"
   },
   "bay_postcard": {
     "title": "海湾明信片",

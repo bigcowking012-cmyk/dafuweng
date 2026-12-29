@@ -1,6 +1,6 @@
-# 现行命运与随机事件（0.20.0）
+# 现行命运与随机事件（0.21.0）
 
-依据 [deck.js](../public/deck.js)、[encounters.js](../public/encounters.js)、[seasons.js](../public/seasons.js)、[stories.js](../public/stories.js)、[story-data.js](../public/story-data.js) 核对，规则与故事原文分开维护。当前51项命运（22/17/12），另有有车才出现的条件故事；每日10奇遇及每周6政策独立时钟。随机事件 UI 起因说明为[下一版待办](backlog.md)。
+依据 [deck.js](../public/deck.js)、[encounters.js](../public/encounters.js)、[seasons.js](../public/seasons.js)、[stories.js](../public/stories.js)、[story-data.js](../public/story-data.js) 核对，规则与故事原文分开维护。当前51项命运（22/17/12），另有有车才出现的条件故事；每日10奇遇及每周6政策独立时钟。事件卡区分本人落脚、他人触发、后续来信与全城快讯。换地提案直接写出发起者、双方房产和超时规则，提案期间不再用故事卡遮挡选择。公开拍卖的起因和成交见[拍卖](property-auction.md)，创作设定见[晴港市](world.md)。
 
 ## 命运触发与权重
 准确停在6处命运星馆才抽，每人每日至多一次；同格多人独立，先领道路物品再抽。先抽常见70%、稀有25%、罕见5%，档内先等概率抽固定槽位，无资格改抽同档合法非停走项。因此五个停走事件不会因候选少而变更频繁；常见摔伤/闯码头各≤3.18%，稀有车祸/假证各≤1.47%，罕见海关查获≤0.42%。当天从医院、酒店或警局恢复移动者排除停走事件。公共拍卖命运同日最多一批。

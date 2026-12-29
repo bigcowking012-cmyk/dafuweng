@@ -16,7 +16,7 @@ let lastIntro = "",
   lastPaper = 0,
   timers = [];
 const reasons = {
-  vacant_land_auction: "市政挂牌一块空地，成交仅取得地皮",
+  vacant_land_auction: "市政重启闲置地块，挂牌出让一块空地，最高出价者取得地皮",
   debt_purchase: "本周结算后流动资金不足，系统按估值的 75% 收购地产",
   auction_card: "拍卖卡选中其他玩家的一栋建筑",
   city_expropriation: "市政征收随机选中的一栋建筑",
@@ -98,6 +98,12 @@ for (const type of ["click", "cancel", "keydown"])
     },
     true,
   );
+export function cause(g, s) {
+  const name = g.players[s.trigger]?.name;
+  return name
+    ? esc(name) + (s.source === "auction_card" ? " 使用拍卖卡" : " 抽中命运")
+    : "周结算 · 市政收购";
+}
 export function opening(g, p) {
   const s = g.sale,
     a = g.auctions[parcel(p.pos)];
@@ -123,7 +129,10 @@ export function opening(g, p) {
       : "villa" + t.d + t.lv
     : "lot";
   const summary = pub
-    ? (s.ordinal === 1 ? reasons[s.source] + "。" : "") +
+    ? cause(g, s) +
+      " · " +
+      reasons[s.source] +
+      "。" +
       (s.total > 1 ? " 第 " + s.ordinal + " / " + s.total + " 栋" : "")
     : a.members.length +
       " 人同时购买 · " +
@@ -142,11 +151,13 @@ export function opening(g, p) {
   if (!intro.open) intro.showModal();
   protect(intro);
 }
+import { degrees } from "./visits.js";
 export function newspaper(g, p, archive = false) {
   const w = g.paper,
     r = p.weeklyIncome;
   if (!w || w.day !== r?.day) return "";
   return `<div class="paper">${panorama("weekly")}<div class="paperKicker">晴港市　/　第 ${w.week} 周　·　第 ${w.day - tuning.week + 1}～${w.day} 天</div>
+ <div class="aid"><b>学历补贴　+${money(r.education || 0)}</b><span>${degrees[r.degree || 0]} · 每级每周 100 元</span></div>
  ${r.subsidy ? `<div class="aid"><b>城市扶持补贴　+${money(r.subsidy)}</b><span>现金已到账 · 第 ${w.week}/${aid.weeks} 周${w.week === aid.weeks ? " · 扶持期结束" : ""}</span></div>` : ""}
  ${w.policy ? `<div class="aid">新周政策 · ${esc(w.policy)}</div>` : ""}<h3>本周关注</h3>${w.stories.map((s) => "<p>" + esc(s) + "</p>").join("")}
  <div class="figures"><div>工厂分红 · 存款<strong>+${money(r.dividend)}</strong></div><div>银行利息 · 存款<strong>+${money(r.interest)}</strong></div></div>

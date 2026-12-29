@@ -80,6 +80,7 @@ function facilities(g, t, p) {
       fork: "停在路口可选择下次出发方向，经过随机选路。",
       park: "停留领取休假补贴 ¥ 450。",
       blank: "自由通行，没有过路费。",
+      school: `免费进修 · 进度 ${p.study || 0} 点，掷骰累加，30% 基础通过率，每点 +10%。升学重置进度，每级周补贴 ¥100，上限 6 级。`,
       charge:
         "驾车或骑车停在本站掷骰，每点付 " +
         pricePerStep +
@@ -346,7 +347,7 @@ function commerce(t) {
 export function inspect(g, t, p) {
   const extra = facilities(g, t, p);
   if (!t.price)
-    return `<div class="fileBody">${t.base === "charge" ? '<canvas class="venuePic" data-art="charge"></canvas>' : t.office ? `<canvas class="venuePic" data-art="${landmarkId(t.office, 1)}"></canvas>` : ""}<h3>${icon(t.office === "bank" ? "bank" : "pin")} ${districts[t.d]} · ${t.name}</h3>${extra}</div>`;
+    return `<div class="fileBody">${t.base === "school" ? '<canvas class="venuePic" data-art="school"></canvas>' : t.base === "charge" ? '<canvas class="venuePic" data-art="charge"></canvas>' : t.office ? `<canvas class="venuePic" data-art="${landmarkId(t.office, 1)}"></canvas>` : ""}<h3>${icon(t.office === "bank" ? "bank" : "pin")} ${districts[t.d]} · ${t.name}</h3>${extra}</div>`;
   const data = profile(g, t, p);
   const {
     st,

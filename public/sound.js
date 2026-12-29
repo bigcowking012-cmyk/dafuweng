@@ -5,7 +5,7 @@ const tracks = Object.fromEntries(
     new Audio(window.bayAudio?.[key] || key + ".mp3"),
   ]),
 );
-const settings = { music: 22, effects: 65, mute: false };
+const settings = { cue: 1, music: 22, effects: 65, mute: false };
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem("bay-audio")));
 } catch {}
@@ -17,6 +17,7 @@ let unlocked = false,
   duckUntil = 0,
   duckFrame;
 function apply() {
+  controls.querySelector("select").value = settings.cue;
   cueVolume();
   for (const [id, clip] of Object.entries(tracks)) {
     clip.volume = Math.max(
@@ -65,10 +66,12 @@ controls.addEventListener("input", (e) => {
   save();
 });
 controls.addEventListener("change", (e) => {
+  if (e.target.name === "cue") turnSound("day");
   if (e.target.name === "effects") play("money");
 });
 controls.addEventListener("click", (e) => {
   e.stopPropagation();
+  if (e.target.id === "previewCue") turnSound("day");
   if (e.target.closest("button") === controls.querySelector("button")) {
     settings.mute = !settings.mute;
     save();
@@ -89,7 +92,36 @@ export function play(key) {
   clip.play().catch(() => {});
 }
 
-// Two local UI transients. Keep the short tap clear of the daybreak swell.
+const dayCues = [
+  [
+    [0, 0.225, 485, 0.099, 1.025, 0.017],
+    [0, 0.17, 970, 0.018, 1.025, 0.017],
+    [0.17, 0.28, 625, 0.094, 1.025, 0.017],
+    [0.17, 0.19, 1250, 0.016, 1.025, 0.017],
+  ],
+  [
+    [0, 0.25, 320, 0.1, 1, 0.027],
+    [0, 0.14, 640, 0.006, 1, 0.028],
+    [0.18, 0.34, 405, 0.095, 1, 0.032],
+    [0.18, 0.17, 810, 0.004, 1, 0.036],
+  ],
+  [
+    [0, 0.195, 367, 0.1, 0.9, 0.011],
+    [0, 0.085, 622, 0.022, 0.95, 0.009],
+    [0.145, 0.245, 324, 0.12, 0.94, 0.014],
+    [0.145, 0.12, 522, 0.024, 0.89, 0.013],
+  ],
+  [
+    [0, 0.46, 286, 0.097, 1.12, 0.042],
+    [0.03, 0.42, 428, 0.045, 1.064, 0.055],
+    [0.09, 0.305, 569, 0.012, 1, 0.075],
+  ],
+  [
+    [0, 0.29, 402, 0.115, 0.985, 0.039],
+    [0.013, 0.34, 503, 0.019, 0.99, 0.04],
+  ],
+];
+const balance = [1, 0.93137, 0.92464, 0.96165, 1.11225];
 let context,
   level,
   nextStart = 0;
@@ -122,35 +154,26 @@ function duckMusic() {
 }
 export function turnSound(type) {
   if (!context || !level?.gain.value || !unlocked) return;
-  const tap = type === "end";
+  if (type === "end") return;
+  const key = Object.hasOwn(dayCues, settings.cue) ? settings.cue : 1;
+  const notes = dayCues[key];
   const start = Math.max(context.currentTime, nextStart);
-  nextStart = start + (tap ? 0.2 : 0.45) + 0.06;
+  nextStart = start + Math.max(...notes.map(([at, d]) => at + d)) + 0.06;
   duckUntil = nextStart + 0.12;
   cancelAnimationFrame(duckFrame);
   duckMusic();
-  const notes = tap
-    ? [
-        [0, 0.2, 380, 0.121],
-        [0, 0.15, 819, 0.055],
-        [0, 0.12, 1254, 0.022],
-      ]
-    : [
-        [0, 0.225, 485, 0.099],
-        [0, 0.17, 970, 0.018],
-        [0.17, 0.28, 625, 0.094],
-        [0.17, 0.19, 1250, 0.016],
-      ];
-  for (const [offset, duration, frequency, strength] of notes) {
+  for (const [offset, duration, frequency, volume, bend, attack] of notes) {
+    const strength = volume * balance[key];
     const at = start + offset;
     const osc = context.createOscillator(),
       gain = context.createGain();
     osc.frequency.setValueAtTime(frequency, at);
     osc.frequency.exponentialRampToValueAtTime(
-      frequency * (tap ? 0.78 : 1.025),
+      frequency * bend,
       at + duration * 0.75,
     );
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(strength, at + (tap ? 0.006 : 0.017));
+    gain.gain.linearRampToValueAtTime(strength, at + attack);
     gain.gain.exponentialRampToValueAtTime(
       strength * 0.32,
       at + duration * 0.45,

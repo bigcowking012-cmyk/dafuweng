@@ -1,6 +1,13 @@
 export { announce } from "./bulletins.js";
 import { pictogram, rarityNames } from "./icons.js";
-import { cards, deck, movement, shopPrices, anecdotes } from "./deck.js";
+import {
+  plannable,
+  cards,
+  deck,
+  movement,
+  shopPrices,
+  anecdotes,
+} from "./deck.js";
 import { available, targets } from "./actions.js";
 import { tiles, businesses, districts } from "./city.js";
 import { models, adjusted, lots, relocation } from "./gear.js";
@@ -24,7 +31,7 @@ export function inventory(g, p, btn, index, filter = "全部") {
   const controls = ["全部", "移动", "主动", "付款", "自动"]
     .map((k) => btn(k, "filter:" + k, k === filter ? "gold" : ""))
     .join("");
-  return `<div class="goodsBar"><nav>${controls}</nav><span>移动 ${p.roll ? 0 : 1} / 1　主动 ${p.active ? 0 : 1} / 1</span></div>
+  return `<div class="goodsBar"><nav>${controls}</nav><span>${p.planned ? "已预用 " + deck[cards[p.planned.id]].name : p.roll ? "今日已移动" : "移动 1 / 1"}　主动 ${p.active ? 0 : 1} / 1</span></div>
  <div class="goodsLayout"><div class="itemGrid">${owned.map((c) => `<button data-card="${c.index}" data-cmd="detail:${c.index}" class="itemSlot rarity${c.tier} ${selected === c ? "chosenGoods" : ""}" title="${c.description}" aria-label="${c.name} × ${p.cards[c.index]}">${pictogram(c.id)}<b>${p.cards[c.index]}</b><span>${c.name}</span></button>`).join("") || "<p>这里暂时没有道具</p>"}</div>
  <section class="goodsInfo">${selected ? itemDetails(g, p, selected.index, btn) : "<p>在路上捡到道具，或停在商城补货。</p>"}</section></div>`;
 }
@@ -54,37 +61,45 @@ export function itemDetails(g, p, i, btn) {
     c.id === "free_pass" ||
     ["building_coupon", "buy_coupon"].includes(c.id);
   const can = !automatic && available(g, p, c);
-  const why = !count
-    ? "已用完"
-    : automatic
-      ? c.id === "free_pass"
-        ? "需付租时单独询问"
-        : c.id.endsWith("_coupon") && c.id !== "consumption_coupon"
-          ? "付款时可选用"
-          : "满足条件时自动生效"
-      : can
-        ? "现在可使用"
-        : p.ready || g.over
-          ? "本轮行动已结束"
-          : movement.includes(c.id)
-            ? p.stay
-              ? "室内停留期间无法移动"
-              : p.roll
-                ? "请在掷骰前使用"
-                : p.turtle === g.round
-                  ? "本日移动受限"
-                  : c.id === "turn"
-                    ? "还没有来路"
-                    : "导航已经生效"
-            : p.remaining
-              ? "请先走完剩余步数"
-              : p.active
-                ? "今天已使用主动道具"
-                : c.id === "emergency_withdrawal"
-                  ? "没有可用存款"
-                  : ["mine", "roadblock"].includes(c.id)
-                    ? "此处已有障碍或全图已满"
-                    : "目前没有可用目标";
+  const later = p.roll && !p.remaining && plannable.includes(c.id),
+    queued = p.planned?.id === c.id;
+  const why = queued
+    ? "已预用 · 下次合法掷骰生效"
+    : p.planned && movement.includes(c.id)
+      ? "先取消已预用的移动牌"
+      : later && can
+        ? "预用 · 下次合法掷骰生效"
+        : !count
+          ? "已用完"
+          : automatic
+            ? c.id === "free_pass"
+              ? "需付租时单独询问"
+              : c.id.endsWith("_coupon") && c.id !== "consumption_coupon"
+                ? "付款时可选用"
+                : "满足条件时自动生效"
+            : can
+              ? "现在可使用"
+              : p.ready || g.over
+                ? "本轮行动已结束"
+                : movement.includes(c.id)
+                  ? p.stay
+                    ? "室内停留期间无法移动"
+                    : p.roll
+                      ? "请在掷骰前使用"
+                      : p.turtle === g.round
+                        ? "本日移动受限"
+                        : c.id === "turn"
+                          ? "还没有来路"
+                          : "导航已经生效"
+                  : p.remaining
+                    ? "请先走完剩余步数"
+                    : p.active
+                      ? "今天已使用主动道具"
+                      : c.id === "emergency_withdrawal"
+                        ? "没有可用存款"
+                        : ["mine", "roadblock"].includes(c.id)
+                          ? "此处已有障碍或全图已满"
+                          : "目前没有可用目标";
   const reason =
     can ||
     automatic ||
@@ -93,10 +108,9 @@ export function itemDetails(g, p, i, btn) {
     (p.roll && movement.includes(c.id))
       ? why
       : {
-          ebike:
-            p.vehicle?.id === "ebike" ? "已骑上电瓶车" : "出门后、掷骰前装备",
-          car: p.vehicle?.id === "car" ? "已经在开车" : "出门后、掷骰前装备",
-          net: "请在掷骰前挂网",
+          ebike: p.vehicle?.id === "ebike" ? "已骑上电瓶车" : "室外静止时装备",
+          car: p.vehicle?.id === "car" ? "已经在开车" : "室外静止时装备",
+          net: "室外静止时挂网",
           bell: "请在道具商城有余货时使用",
           checkout: "仅限酒店休息日",
           crane: "需要一栋可搬住宅和一块可用自有住宅空地",
@@ -104,22 +118,25 @@ export function itemDetails(g, p, i, btn) {
           airdrop: "已有空投或空位不足",
           home: "需要一栋不在脚下的自有住宅",
         }[c.id] || why;
-  const action =
-    c.id === "remote_dice"
-      ? faces(btn, !can, g, p)
-      : c.id === "parity_dice"
-        ? '<div class="pair">' +
-          btn("奇 1 / 3 / 5", "odd:1", "", !can) +
-          btn("偶 2 / 4 / 6", "odd:0", "", !can) +
-          "</div>"
-        : automatic
-          ? ""
-          : btn(
-              models[c.id] ? "挑选款式" : "使用" + c.name,
-              "pick:" + i,
-              "gold full",
-              !can,
-            );
+  const action = queued
+    ? btn("取消预用", "cancelPlan:" + p.planned.at, "full", p.ready || g.over)
+    : later && c.id !== "parity_dice"
+      ? btn("预用" + c.name, "reserve:" + i, "gold full", !can)
+      : c.id === "remote_dice"
+        ? faces(btn, !can, g, p)
+        : c.id === "parity_dice"
+          ? '<div class="pair">' +
+            btn("奇 1 / 3 / 5", "odd:1", "", !can) +
+            btn("偶 2 / 4 / 6", "odd:0", "", !can) +
+            "</div>"
+          : automatic
+            ? ""
+            : btn(
+                models[c.id] ? "挑选款式" : "使用" + c.name,
+                "pick:" + i,
+                "gold full",
+                !can,
+              );
   return `<div class="cardDetail rarity${c.tier}">${pictogram(c.id)}<div><h3>${c.name}</h3><b>${rarityNames[c.tier]} · ${group(c)} · 持有 ${count}</b><p>${c.timing}</p></div></div><p>${c.description}</p>${story(c)}<footer><small>${reason}</small>${action}</footer>`;
 }
 export function storefront(g, p, cash, btn, slot = 0) {

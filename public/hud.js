@@ -100,12 +100,13 @@ export function portfolio(g, q) {
     ...g.stocks.map((f, i) => [f, "s" + i]),
   ].filter(([, k]) => q.hold[k]);
   return `<div class="profile" style="--color:${colors[q.role]}">${avatar(q.role)}<b>${esc(q.name)}</b>净资产 <strong>${money(worth(g, q))}</strong></div>
- ${breakdown(g, q)}
+ ${breakdown(g, q)}<p>夜校 · ${degrees[q.degree || 0]}　进度 ${q.study || 0} 点　周补贴 ${money(100 * (q.degree || 0))}</p>
  ${q.loan ? "<p>第 " + q.loan.due + " 天还款 " + money(q.loan.amount) + "</p>" : ""}
  <details open><summary>地产 · ${lots.length} 块</summary>${lots.map((t) => btn(t.name + " · " + (t.lv ? t.lv + " 级" : "地皮"), "tile:" + t.parcel, "asset")).join("") || "<p>暂无地产</p>"}</details>
  <details open><summary>投资 · ${shares.length} 家</summary>${shares.map(([f, k]) => `<p>${f.name} · ${q.hold[k] * 5}%　${money(q.hold[k] * f.price)}</p>`).join("") || "<p>暂无持股</p>"}</details>
  ${btn(icon("pin") + "定位棋子", "locate:" + q.id, "ok full")}`;
 }
+import { degrees } from "./visits.js";
 export function report(g, p, all) {
   const delta = p.delta;
   const row = (kind, label, x) =>

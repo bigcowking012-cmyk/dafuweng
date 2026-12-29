@@ -117,6 +117,7 @@ const types = {
   fate: "命运",
   park: "公园",
   plaza: "广场",
+  school: "晴港夜校",
   charge: "充电站",
   fork: "岔路",
   start: "起点",
@@ -306,6 +307,7 @@ for (const side of [0, 1]) {
 roads.push({ name: "海湾休闲路", path: [...promenade, 2], shortcut: true });
 for (const i of [18, 63])
   Object.assign(tiles[i], { base: "charge", name: "充电站" });
+Object.assign(tiles[52], { base: "school", name: "晴港夜校" });
 export const offices = {
   hospital: facilities.hospital.name,
   police: facilities.police.name,
@@ -571,6 +573,7 @@ function payOwner(g, p, t, amount, label, parts = [[t.parcel, amount]]) {
       s.flag = true;
   }
   g.payments.push({
+    bankAfter: owner.bank,
     id: ++g.paymentId,
     round: g.round,
     payer: p.id,
@@ -724,10 +727,29 @@ export function resolveRent(g, p, use) {
   if (!due) return false;
   const t = g.board[parcel(p.pos)];
   p.rentDue = null;
-  if (use && take(p, "free_pass")) record(g, p, "免租卡 · 免付 " + due.amount);
+  const free = use && take(p, "free_pass"),
+    reduced = !free && take(p, "half_rent");
+  const amount = free ? 0 : reduced ? discount(due.amount) : due.amount;
+  const bankAfter = g.players[t.owner].bank + amount,
+    after = p.cash - amount;
+  p.rentSlip = {
+    key: "rent/" + g.round + "/" + p.id,
+    day: g.round,
+    owner: t.owner,
+    site: t.parcel,
+    parts: due.parts,
+    total: due.amount,
+    amount,
+    before: p.cash,
+    after,
+    bankAfter,
+    bankBefore: bankAfter - amount,
+    card: free ? "免租卡" : reduced ? "减租券" : "",
+    large: amount >= 1500 || (p.cash >= 0 && after < 0),
+    atBank: t.office === "bank",
+  };
+  if (free) record(g, p, "免租卡 · 免付 " + due.amount);
   else {
-    const reduced = take(p, "half_rent");
-    const amount = reduced ? discount(due.amount) : due.amount;
     if (amount) payOwner(g, p, t, amount, "过路费", due.parts);
     record(
       g,

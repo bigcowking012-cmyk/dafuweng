@@ -41,6 +41,7 @@ export function refill(g) {
 const pools = [0, 1, 2].map((tier) => deck.filter((c) => c.tier === tier));
 export function enterOffice(p, office) {
   p.visit = office;
+  if (office === "bank") p.bankSerial = (p.bankSerial || 0) + 1;
   if (office === "market") enterMarket(p);
   if (office === "shop") {
     p.shopSerial = (p.shopSerial || 0) + 1;
@@ -68,6 +69,29 @@ export function buyItem(g, p, slot, serial, lockedCash) {
   give(p, item.index);
   p.notes.push("购入" + card.name + " · 现金 −" + price);
   return true;
+}
+export const degrees = ["新生", "小学", "初中", "高中", "大学", "硕士", "博士"];
+export function study(g, p) {
+  const level = p.degree || 0,
+    max = degrees.length - 1;
+  if (level === max) {
+    p.exam = { day: g.round, level };
+    record(g, p, "晴港夜校 · 博士返校分享");
+    return;
+  }
+  const die = random(6) + 1,
+    points = (p.study || 0) + die,
+    chance = Math.min(100, 30 + 10 * points);
+  const passed = random(100) < chance;
+  p.degree = level + Number(passed);
+  p.study = passed ? 0 : points;
+  p.exam = { day: g.round, level: p.degree, die, points, chance, passed };
+  record(
+    g,
+    p,
+    "晴港夜校 · " +
+      (passed ? "升至" + degrees[p.degree] : "保留 " + points + " 点进度"),
+  );
 }
 export function advance(g, p, now, skip = false) {
   p.visit = null;
@@ -100,7 +124,7 @@ export function advance(g, p, now, skip = false) {
     }
     const office = tiles[p.pos].office;
     if (skip && p.nav && p.remaining && exits(p).length > 1) p.nav = false;
-    if (skip && office === "bank") coverDebt(g, p);
+    if (skip && p.remaining && office === "bank") coverDebt(g, p);
     if (
       office &&
       !(skip && office === "shop") &&
@@ -117,13 +141,15 @@ export function advance(g, p, now, skip = false) {
   }
   if (p.remaining) return;
   if (p.net) {
-    p.net = p.active = false;
+    if (p.netDay === g.round) p.active = false;
+    p.net = false;
     record(g, p, "空网 · 已退回捞捞网");
   }
   p.landedAt = now;
   openBox(g, p, p.pos);
   const site = p.pos,
     t = g.board[tiles[site].parcel];
+  if (tiles[site].base === "school") study(g, p);
   if (tiles[site].base === "charge") charge(g, p);
   if (tiles[site].base === "fate") fate(g, p, now);
   else land(g, p);

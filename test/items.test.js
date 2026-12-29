@@ -1,8 +1,8 @@
+import {fixedFunds as game} from "../fixtures/funds.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
   act,
-  game,
   view,
   expire,
   purchaseOpen,
