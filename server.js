@@ -1,3 +1,10 @@
+import {
+  saveRoom,
+  restoreRoom,
+  hasRoom,
+  forgetRoom,
+  resumeClock,
+} from "./rooms-store.js";
 import { freeRole, roles } from "./public/roles.js";
 import { factoryError, stockError } from "./public/economy.js";
 import { parcel } from "./public/city.js";
@@ -31,6 +38,8 @@ const server = http.createServer(async (req, res) => {
     ![
       "index.html",
       "app.js",
+      "snapshot.js",
+      "saves.js",
       "bulletins.js",
       "exchange.js",
       "interiors.js",
@@ -115,6 +124,7 @@ function send(ws, obj) {
   if (ws?.readyState === 1) ws.send(JSON.stringify(obj));
 }
 function sync(r) {
+  saveRoom(r);
   const seats = r.people.map((p) => ({
     name: p.name,
     role: p.role,
@@ -135,7 +145,9 @@ function sync(r) {
       now: Date.now(),
       grace: !!r.grace,
       left: Math.max(0, (r.grace || r.until) - Date.now()),
-      g: r.g ? view(r.g, i) : null,
+      pausedDay: r.paused ? r.g.round : 0,
+      saveError: r.saveError,
+      g: r.g && !r.paused ? view(r.g, i) : null,
     }),
   );
   for (const p of r.people) delete p.accepted;
@@ -149,7 +161,7 @@ function startRound(r) {
 // A pending land sale owns its clock independently of the room deadline.
 function schedule(r) {
   clearTimeout(r.timer);
-  if (!r.g || r.g.over || r.host < 0) return;
+  if (!r.g || r.paused || r.g.over || r.host < 0) return;
   const times = Object.values(r.g.auctions).map((a) => a.end);
   for (const p of r.g.players)
     if (p.choice || p.rentDue || p.navEnd)
@@ -166,7 +178,7 @@ function schedule(r) {
 }
 function progress(r, force = false) {
   const g = r.g;
-  if (!g || g.over) return;
+  if (!g || g.over || r.paused) return;
   const now = Date.now();
   expire(g, now);
   if (g.sale) {
@@ -229,7 +241,12 @@ function detach(ws, explicit) {
   if (!r.people[r.host]?.ws) r.host = r.people.findIndex((x) => x.ws);
   if (r.host === -1) {
     clearTimeout(r.timer);
-    r.cleanup = setTimeout(() => rooms.delete(r.code), 10 * 60 * 1000);
+    if (r.g) {
+      r.paused ||= Date.now();
+      saveRoom(r);
+    }
+    if (!r.saveError)
+      r.cleanup = setTimeout(() => rooms.delete(r.code), 10 * 60 * 1000);
   } else sync(r);
 }
 wss.on("connection", (ws, req) => {
@@ -263,12 +280,20 @@ wss.on("connection", (ws, req) => {
       if (!name) return err("请输入昵称");
       if (a.code) {
         r = rooms.get(a.code);
-        if (!r) return err("找不到房间，请检查房间号");
+        if (!r) {
+          try {
+            r = restoreRoom(a.code, a.key);
+          } catch {
+            return err("房间存档无法读取，请让房主检查服务端文件");
+          }
+          if (!r) return err("找不到房间或座位，请用上次参赛的浏览器重连");
+          rooms.set(r.code, r);
+        }
       } else {
         let code;
         do {
           code = String(Math.floor(100000 + Math.random() * 900000));
-        } while (rooms.has(code));
+        } while (rooms.has(code) || hasRoom(code));
         r = {
           code,
           people: [],
@@ -301,12 +326,29 @@ wss.on("connection", (ws, req) => {
       clearTimeout(r.cleanup);
       if (r.host === -1) {
         r.host = r.people.indexOf(p);
-        startRound(r);
+        if (!r.paused) startRound(r);
       }
       return sync(r);
     }
     if (p.ws !== ws) return;
     const host = r.people[r.host] === p;
+    if (r.paused) {
+      if (!host || a.op !== "continueRoom") return err("请等待房主继续游戏");
+      resumeClock(r);
+      schedule(r);
+      return sync(r);
+    }
+    if (
+      host &&
+      r.g &&
+      !r.g.over &&
+      a.op === "pauseRoom" &&
+      a.round === r.g.round
+    ) {
+      clearTimeout(r.timer);
+      r.paused = Date.now();
+      return sync(r);
+    }
     if (!r.g) {
       if (a.op === "role") {
         if (
@@ -338,6 +380,12 @@ wss.on("connection", (ws, req) => {
       if (host && a.op === "finish" && a.round === r.g.round)
         finishStories(r.g);
       if (host && a.op === "again" && r.g.final) {
+        try {
+          forgetRoom(r.code);
+        } catch {
+          return err("无法清除上局存档，请检查存档目录权限");
+        }
+        r.saveError = false;
         r.people = r.people.filter((x) => x.ws);
         r.g = null;
         r.host = r.people.indexOf(p);

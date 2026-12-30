@@ -184,7 +184,8 @@ function flash(title, sub, duration, delay = 0, dawn = false) {
   }, delay);
 }
 let paperKey = "";
-export function dayChange(g, p, reset, delay, room) {
+export const readWeek = () => lastPaper;
+export function dayChange(g, p, reset, delay, room, read = 0) {
   const day = g.round;
   if (reset) {
     clearDay();
@@ -192,7 +193,7 @@ export function dayChange(g, p, reset, delay, room) {
     lastIntro = "";
     pendingPaper = 0;
     paperKey = room ? "report/" + room + "/" + p.id : "";
-    lastPaper = paperKey ? Number(sessionStorage.getItem(paperKey)) : 0;
+    lastPaper = paperKey ? Number(sessionStorage.getItem(paperKey)) : read;
     if (day === 1 && paperKey) {
       lastPaper = 0;
       sessionStorage.removeItem(paperKey);

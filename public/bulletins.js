@@ -16,7 +16,8 @@ let pending = [],
   active = null,
   task,
   storage = "";
-export function resetCards(g, p, room) {
+export const readCards = () => [...seen];
+export function resetCards(g, p, room, read = []) {
   const scope = room ? "bay-read/" + room + "/" + p.id + "/" + g.matchId : "";
   if (scope && scope === storage) return;
   clearTimeout(task);
@@ -25,7 +26,7 @@ export function resetCards(g, p, room) {
   pending = [];
   storage = scope;
   seen = new Set(
-    storage ? JSON.parse(sessionStorage.getItem(storage) || "[]") : [],
+    storage ? JSON.parse(sessionStorage.getItem(storage) || "[]") : read,
   );
 }
 function remember(key) {
@@ -41,6 +42,7 @@ function hideCard() {
 function closeCard() {
   if (!active) return;
   remember(active.key);
+  if (!storage) document.dispatchEvent(new Event("readStory"));
   active = null;
   hideCard();
   pump();

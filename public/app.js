@@ -1,3 +1,16 @@
+import {
+  pack,
+  unpack,
+  resume,
+  slots,
+  slot,
+  storeSave,
+  seat,
+  keepSeat,
+  recentRoom,
+} from "./saves.js";
+import { readWeek } from "./notices.js";
+import { readCards } from "./bulletins.js";
 import { insuranceStatus } from "./insurance.js";
 import { models, chargeSteps, powered, adjusted } from "./gear.js";
 import { driver } from "./vehicles.js";
@@ -175,7 +188,213 @@ function mapPicker(value) {
     .join("")}</fieldset>`;
 }
 const town = () => $("#dialog [name=town]:checked")?.value || soloMap;
-function solo(limit = defaultDays, mapId = soloMap) {
+let welcoming = false;
+let autoActive = false,
+  autoFailed = false,
+  lastWrite = "",
+  replaceOnPlay = true;
+let pausedDay = 0,
+  roomError = false,
+  askSave = null;
+function currentSave() {
+  return pack(g, {
+    diceGranted,
+    soloAck,
+    seen: readCards(),
+    paper: readWeek(),
+  });
+}
+function autoSave(first = false) {
+  if (code || !g || (!autoActive && !first)) return;
+  autoActive = true;
+  try {
+    const old = slot("auto");
+    if (!first && old !== lastWrite) return;
+    if (replaceOnPlay && old) storeSave("backup", old);
+    replaceOnPlay = false;
+    const raw = currentSave();
+    storeSave("auto", raw);
+    lastWrite = raw;
+    autoFailed = false;
+  } catch {
+    if (!autoFailed) toast("无法自动保存，请在「存档」中导出当前进度。");
+    autoFailed = true;
+  }
+}
+window.addEventListener("pagehide", () => autoSave());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) autoSave();
+});
+document.addEventListener("readStory", () => autoSave());
+function restoreSolo(raw) {
+  const saved = resume(raw);
+  const old = {
+    g,
+    ui: { diceGranted, soloAck, seen: readCards(), paper: readWeek() },
+  };
+  try {
+    if (autoActive) storeSave("backup", currentSave());
+    else if (slot("auto") && slot("auto") !== raw)
+      storeSave("backup", slot("auto"));
+  } catch {
+    if (autoActive)
+      return toast("备份当前进度失败，请先导出当前局并释放浏览器空间。");
+  }
+  askSave = null;
+  try {
+    solo(saved.g.limit, saved.g.mapId, saved);
+  } catch {
+    solo(old.g.limit, old.g.mapId, old);
+    throw Error("无法还原存档，已返回原来的游戏。");
+  }
+  replaceOnPlay = false;
+  autoSave(true);
+  if (!autoFailed)
+    toast("已回到" + cityFor(g).name + "市 · 第 " + g.round + " 天");
+}
+const slotNames = {
+  auto: "自动存档",
+  1: "存档一",
+  2: "存档二",
+  3: "存档三",
+  backup: "上次切换前",
+};
+function saveLine(id, raw) {
+  const manual = Number(id) > 0 && !welcoming,
+    label = slotNames[id] || "导入文件";
+  let body = "",
+    readable = false;
+  if (raw) {
+    try {
+      const { g: state, at } = unpack(raw),
+        hero = state.players[0];
+      readable = true;
+      body = `<canvas data-art="hero${hero.role}"></canvas><div><strong>${label} · ${cityFor(state).name}市 · 第 ${state.round} 天${state.over ? " · 已结算" : ""}</strong><small>${esc(hero.name)}　净资产 ${money(worth(state, hero))}　${new Date(at).toLocaleString("zh-CN", { hour12: false })}</small></div>`;
+    } catch (e) {
+      body = `<div><b>${label}</b><small>${esc(e.message)}</small></div>`;
+    }
+  } else body = `<div><b>${label}</b><small>空档位</small></div>`;
+  return `<div class="saveLine ${id === "auto" ? "auto" : ""}">${body}<section class="saveButtons">${readable ? btn(id === "auto" ? "继续" : "读取", "loadSlot:" + id, id === "auto" ? "gold" : "ok") : ""}${manual ? btn(raw ? "覆盖" : "保存", "writeSlot:" + id) : ""}${raw ? btn("删除", "eraseSlot:" + id, "erase") : ""}</section></div>`;
+}
+function showSaves() {
+  const welcome = welcoming && !autoActive;
+  if (askSave) {
+    const { title, hint } = askSave;
+    return panel(
+      title,
+      `<p>${hint}</p><div class="saveFoot">${btn("取消", "saves")}${btn("确认", "confirmSave", "gold")}</div>`,
+    );
+  }
+  let rows = "";
+  try {
+    for (const id of slots) {
+      const raw = slot(id);
+      if (raw || (!welcome && Number(id) > 0)) rows += saveLine(id, raw);
+    }
+  } catch {
+    rows = "<p>浏览器不允许本地存档。你仍可将当前进度导出到文件。</p>";
+  }
+  const recent = location.protocol !== "file:" && recentRoom();
+  panel(
+    "存档与继续",
+    `${recent ? btn("返回好友房 " + recent + " · 第 " + seat(recent).day + " 天", "returnRoom:" + recent, "ok full") : ""}${welcome ? "" : `<div class="saveHeading"><strong>当前 · ${cityFor(g).name}市　第 ${g.round} 天</strong><small>${autoFailed ? "自动保存失败，请导出文件" : "操作后自动保存。换电脑或更新离线版前，先导出文件。"}</small></div>`}${rows}<div class="saveFoot">${btn("导入文件", "importSave")}${welcome ? "" : btn("导出当前局", "exportSave")}${btn(welcome ? "开始新局" : "返回棋盘", "backBoard", "ok")}</div><small>手动存档只在此浏览器保存。读档或另开新局时，原进度会保留一份备份。</small>`,
+  );
+}
+function ask(title, hint, fn) {
+  askSave = { title, hint, fn };
+  refresh();
+}
+function saveClick(cmd, id) {
+  if (code || ws) return;
+  if (cmd === "saves") {
+    if (popup !== "saves") welcoming = false;
+    askSave = null;
+    return open("saves");
+  }
+  if (popup !== "saves") return;
+  if (cmd === "backBoard") {
+    close();
+    if (g.over) open("result");
+    return;
+  }
+  if (cmd === "importSave") return $("#saveFile").click();
+  if (cmd === "exportSave") {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(
+      new Blob([currentSave()], { type: "application/json" }),
+    );
+    link.download =
+      "海湾大亨-" + cityFor(g).name + "市-第" + g.round + "天.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    return;
+  }
+  try {
+    if (cmd === "confirmSave") return askSave?.fn();
+    const raw = slot(id),
+      label = slotNames[id];
+    if (cmd === "loadSlot") {
+      const { g: save } = unpack(raw);
+      if (!autoActive && id === "auto") return restoreSolo(raw);
+      return ask(
+        "读取" + label + "？",
+        `将回到${cityFor(save).name}市第 ${save.round} 天。当前进度将备份到「上次切换前」。`,
+        () => restoreSolo(raw),
+      );
+    }
+    const write = cmd === "writeSlot";
+    const commit = () => {
+      if (slot(id) !== raw) throw Error("存档已在其他窗口改变，请重新选择。");
+      storeSave(id, write ? currentSave() : null);
+      askSave = null;
+      refresh();
+      toast(write ? "已保存至" + label : "已删除" + label);
+    };
+    if (write && !raw) return commit();
+    ask(
+      (write ? "覆盖" : "删除") + label + "？",
+      write
+        ? "原档位将替换为当前进度。"
+        : "删除后无法恢复。正在进行的游戏不会改变。",
+      commit,
+    );
+  } catch (e) {
+    toast(
+      e instanceof DOMException
+        ? "保存失败，请检查浏览器空间或导出文件。"
+        : e.message,
+    );
+  }
+}
+$("#saveFile").onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f || code) return;
+  try {
+    if (f.size > 5 * 1024 * 1024)
+      throw Error("文件太大，请选择游戏导出的存档。");
+    const raw = await f.text(),
+      { g: save } = unpack(raw);
+    if (popup !== "saves" || code) return;
+    ask(
+      "导入单人存档？",
+      `${cityFor(save).name}市 · 第 ${save.round} 天 · ${esc(save.players[0].name)}。将备份当前进度，三个手动档位不变。`,
+      () => restoreSolo(raw),
+    );
+  } catch (e) {
+    toast(e.message);
+  }
+};
+
+function solo(limit = defaultDays, mapId = soloMap, saved = null) {
+  autoActive = false;
+  replaceOnPlay = true;
+  pausedDay = 0;
+  roomError = false;
+  activeAuction = offerSignature = lastPolicy = "";
+  $("#offer").hidden = true;
+  receipt.close();
+  if (saved) soloRole = saved.g.players[0].role;
   soloMap = mapId;
   interrupted = null;
   soloAck = "";
@@ -200,15 +419,29 @@ function solo(limit = defaultDays, mapId = soloMap) {
           (i) => (soloRole + Math.floor((i * roles.length) / 4)) % roles.length,
         )),
   ];
-  g = game(
-    lineup.map((i) => roles[i].name),
-    limit,
-    lineup,
-    soloMap,
-  );
+  g =
+    saved?.g ??
+    game(
+      lineup.map((i) => roles[i].name),
+      limit,
+      lineup,
+      soloMap,
+    );
   for (const p of g.players.slice(1)) p.auto = true;
   close();
-  render();
+  if (saved) {
+    diceGranted = !!saved.ui.diceGranted;
+    soloAck = saved.ui.soloAck || "";
+    seenResult = g.saleResult?.id || 0;
+    seenNotice = g.saleNotice?.id || 0;
+    lastPolicy = landingKey();
+  }
+  render(saved?.ui || {});
+  if (saved && !g.over) {
+    if (player().roll || player().ready || player().choice?.id === "mirror")
+      runBots();
+    finish();
+  }
 }
 let pendingTurn = "",
   lastTurn = 0;
@@ -276,24 +509,35 @@ function action(op, n, k, quote) {
   }
   expire(g);
   cue(op);
-  const current = g;
-  if (op === "roll" || (op === "ready" && resting(g, player())))
-    g.players.slice(1).forEach((p, i) =>
-      setTimeout(
-        () => {
-          if (g === current && !code && g.round === a.round && !p.ready) {
-            expire(g);
-            bot(g, p);
-            expire(g);
-            render();
-            finish();
-          }
-        },
-        400 + i * 530,
-      ),
-    );
+  if (op === "roll" || (op === "ready" && resting(g, player()))) runBots();
   render();
   finish();
+}
+function runBots() {
+  const current = g,
+    day = g.round;
+  g.players.slice(1).forEach((p, i) => {
+    if (p.ready || p.roll) return;
+    setTimeout(
+      () => {
+        if (
+          g !== current ||
+          code ||
+          g.round !== day ||
+          p.ready ||
+          g.over ||
+          g.sale
+        )
+          return;
+        expire(g);
+        bot(g, p);
+        expire(g);
+        render();
+        finish();
+      },
+      400 + i * 530,
+    );
+  });
 }
 function finish() {
   clearTimeout(timer);
@@ -358,10 +602,10 @@ function join(id, key) {
       if (!code || key) {
         ws = null;
         socket.close();
-        if (key) {
+        if (key && code) {
           leave();
           open("friends");
-        }
+        } else if (key && !dlg.open) open("friends");
       }
       toast(m.error);
       return;
@@ -382,7 +626,18 @@ function join(id, key) {
     until = Date.now() + m.left;
     offset = m.now - Date.now();
     me = m.id;
-    sessionStorage.setItem("bay" + code, JSON.stringify({ name, key: m.key }));
+    pausedDay = m.pausedDay || 0;
+    roomError = !!m.saveError;
+    const kept = keepSeat(code, name, m.key, m.g?.round || pausedDay, m.mapId);
+    if (!m.g && pausedDay) {
+      $("#offer").hidden =
+        $("#publicSale").hidden =
+        $("#proposal").hidden =
+          true;
+      document.body.classList.remove("selling");
+      receipt.close();
+      $("#intro").close();
+    }
     history.replaceState(null, "", "?room=" + code);
     if (!m.g) {
       clearTimeout(timer);
@@ -391,6 +646,7 @@ function join(id, key) {
       return;
     }
     if (first || popup === "lobby") {
+      lastVisit = activeAuction = offerSignature = "";
       seenNotice = seenResult = 0;
       seenCall = "";
     }
@@ -400,6 +656,8 @@ function join(id, key) {
     }
     g = m.g;
     render();
+    if (kept === false) toast("浏览器无法保存座位，请保留此标签页。");
+    else if (roomError) toast("服务器保存失败，请先保持在线。");
   };
   socket.onclose = (ev) => {
     if (ev.code === 4001 && ws === socket) {
@@ -411,11 +669,11 @@ function join(id, key) {
     if (code) {
       financeAck();
       toast("网络中断，正在恢复座位");
-      reconnect = setTimeout(
-        () => join(code, JSON.parse(sessionStorage.getItem("bay" + code)).key),
-        1600,
-      );
-    } else toast("连接失败，请检查网络");
+      reconnect = setTimeout(() => join(code, seat(code)?.key), 1600);
+    } else {
+      ws = null;
+      toast("连接失败，请检查网络");
+    }
   };
 }
 function leave() {
@@ -578,6 +836,7 @@ function offer() {
   clock();
 }
 $("#city").addEventListener("arrived", () => {
+  if (popup === "lobby") return;
   controls(player(), g.board[parcel(player().pos, player())]);
   offer();
   visitPrompt();
@@ -1010,7 +1269,10 @@ function showReceipts() {
 }
 function acknowledge() {
   if (code) sessionStorage.setItem("seenBid" + code, receipt.dataset.key);
-  else soloAck = receipt.dataset.key;
+  else {
+    soloAck = receipt.dataset.key;
+    autoSave();
+  }
   receipt.close();
   showReceipts();
 }
@@ -1019,7 +1281,9 @@ receipt.oncancel = (e) => {
   acknowledge();
 };
 
-function render() {
+function render(initial) {
+  if (!code && !initial) autoSave(true);
+  $("#saves").hidden = !!code;
   let p = player(),
     t = g.board[parcel(p.pos, p)];
 
@@ -1035,12 +1299,12 @@ function render() {
   );
   html("#friends", icon("friends") + (code ? "房间信息" : "好友联机"));
   const fresh = resetMap;
-  if (fresh) resetCards(g, p, code);
+  if (fresh) resetCards(g, p, code, initial?.seen);
   eventBar(g, p, esc);
   updateMap(g, me, resetMap);
   resetMap = false;
   calendar(g, p);
-  dayChange(g, p, fresh, arrivalDelay(), code);
+  dayChange(g, p, fresh, arrivalDelay(), code, initial?.paper);
   controls(p, t);
   offer();
   const a = g.auctions[parcel(p.pos, p)];
@@ -1252,11 +1516,13 @@ function reading() {
 function acknowledgePaper() {
   if (!reading() || !dlg.querySelector(".paper")) return;
   paperRead(g, player());
+  autoSave();
   controls(player(), g.board[parcel(player().pos, player())]);
   foldPaper(!automaticPaper);
   rustle();
 }
 function close() {
+  welcoming = false;
   popup = "";
   dlg.close();
 }
@@ -1423,6 +1689,8 @@ dlg.addEventListener("change", (e) => {
   }
 });
 function refresh() {
+  if (popup === "saves" && !code) return showSaves();
+  welcoming = false;
   let p = player(),
     off = p?.ready || g.over || (code && grace);
   if (["construct", "project"].includes(popup))
@@ -1681,7 +1949,7 @@ function refresh() {
   if (popup === "restart")
     panel(
       "重新开始？",
-      "<p>当前单人进度将清空。</p>" +
+      "<p>新局首次操作后，上一份自动存档会移到「上次切换前」。手动存档不受影响。</p>" +
         mapPicker(soloMap) +
         btn(defaultDays + " 天 · 可续战", "solo", "gold full") +
         btn("无限回合", "endless", "full"),
@@ -1724,6 +1992,7 @@ function refresh() {
         "</div>" +
         '<div class="resultChoices">' +
         btn("海湾周报与故事回顾", "news", "full") +
+        (!code ? btn("单人存档", "saves", "full") : "") +
         actions +
         (code ? btn("退出房间", "leave", "full") : "") +
         "</div>",
@@ -1746,10 +2015,25 @@ function refresh() {
           "gold full",
         ),
     );
-  if (popup === "friends")
+  if (popup === "friends") {
+    const last = recentRoom(),
+      saved = last && seat(last);
     panel(
       "好友联机",
-      '<p>2–6 人 · 进入房间将离开当前单人局。</p><label>昵称<input id="nick" maxlength="8" placeholder="取个名字"></label><label>加入房间<input id="room" maxlength="6" placeholder="输入六位房间号" value="' +
+      (saved
+        ? btn(
+            "回到房间 " +
+              last +
+              " · " +
+              esc(saved.name) +
+              " · 第 " +
+              saved.day +
+              " 天",
+            "returnRoom:" + last,
+            "gold full",
+          )
+        : "") +
+        '<p>2–6 人 · 开局后服务器自动保存。下次请用同一浏览器和网址回房。</p><label>昵称<input id="nick" maxlength="8" placeholder="取个名字"></label><label>加入房间<input id="room" maxlength="6" placeholder="输入六位房间号" value="' +
         esc(new URLSearchParams(location.search).get("room") || "") +
         '"></label>' +
         btn("加入房间", "join", "ok full") +
@@ -1772,6 +2056,7 @@ function refresh() {
         "</select></label>" +
         btn("创建房间", "create", "gold full"),
     );
+  }
   if (popup === "lobby" || popup === "info")
     panel(
       "房间 " + code,
@@ -1784,7 +2069,11 @@ function refresh() {
         "　" +
         seats.length +
         " / 6 人</p>" +
-        (popup === "lobby" ? picker(seats[me].role, true) : "") +
+        (pausedDay
+          ? `<div class="saveHeading"><strong>第 ${pausedDay} 天 · 游戏已暂停</strong><small>${roomError ? "保存失败，请先不要退出。" : "计时已冻结。请通知朋友用原浏览器返回本房间，等人到齐后再继续。"}</small></div>`
+          : popup === "lobby"
+            ? picker(seats[me].role, true)
+            : `<p>${roomError ? "服务器保存失败，请先不要退出。" : "服务器自动保存。所有人离线后暂停，回来时用原浏览器恢复座位。"}</p>`) +
         '<div class="crew">' +
         seats
           .map(
@@ -1797,16 +2086,23 @@ function refresh() {
         (popup === "info" && host === me && !g.limit
           ? btn("本轮结束后结算", "finish", "full", g.endRequested)
           : "") +
-        (popup === "lobby"
+        (pausedDay
           ? host === me
-            ? btn(
-                "开始游戏",
-                "start",
-                "ok full",
-                seats.length < 2 ||
-                  seats.some((s, i) => !s.online || (i !== me && !s.ready)),
-              )
-            : btn(seats[me].ready ? "取消准备" : "准备", "prepare", "ok full")
+            ? btn("继续游戏", "continueRoom", "gold full")
+            : "<p>等待房主继续游戏</p>"
+          : popup === "lobby"
+            ? host === me
+              ? btn(
+                  "开始游戏",
+                  "start",
+                  "ok full",
+                  seats.length < 2 ||
+                    seats.some((s, i) => !s.online || (i !== me && !s.ready)),
+                )
+              : btn(seats[me].ready ? "取消准备" : "准备", "prepare", "ok full")
+            : "") +
+        (popup === "info" && me === host && !g.over
+          ? btn("保存并暂停全房", "pauseRoom", "gold full")
           : "") +
         btn("退出房间", "leave", "full"),
       popup === "lobby",
@@ -1873,6 +2169,28 @@ function click(e) {
   hidePeek();
   if (cmd === "busy" || el.disabled) return;
   if (
+    [
+      "saves",
+      "confirmSave",
+      "backBoard",
+      "loadSlot",
+      "writeSlot",
+      "eraseSlot",
+      "importSave",
+      "exportSave",
+    ].includes(cmd)
+  )
+    return saveClick(cmd, arg);
+  if (cmd === "returnRoom") {
+    const saved = seat(arg);
+    if (saved) {
+      name = saved.name;
+      join(arg, saved.key);
+    }
+    return;
+  }
+  if (cmd === "pauseRoom" || cmd === "continueRoom") return action(cmd);
+  if (
     cmd === "tryGear" &&
     !code &&
     !ws &&
@@ -1881,6 +2199,7 @@ function click(e) {
     popup === "motion"
   ) {
     for (const c of deck) if (c.no >= 36) give(player(), c.index, 2);
+    autoSave(true);
     close();
     open("items");
     return;
@@ -1968,8 +2287,10 @@ function click(e) {
     return;
   }
   if (cmd === "enterTown") {
-    if (selectedTown !== soloMap) solo(g.limit, selectedTown);
-    else close();
+    if (selectedTown !== soloMap) {
+      solo(g.limit, selectedTown);
+      autoSave(true);
+    } else close();
     return;
   }
   if (cmd === "role") {
@@ -2101,7 +2422,7 @@ function click(e) {
     }
     if (popup === "bank")
       return mandatory(player(), g) ? undefined : leaveOffice();
-    if (g.over && ["paper", "news"].includes(popup)) open("result");
+    if (g.over && ["paper", "news", "saves"].includes(popup)) open("result");
     else close();
   } else if (cmd === "friends")
     open(location.protocol === "file:" ? "offline" : code ? "info" : "friends");
@@ -2113,16 +2434,18 @@ function click(e) {
     const id = cmd === "join" ? $("#room").value.trim() : "";
     if (!name || (cmd === "join" && !/^\d{6}$/.test(id)))
       return toast("请填写昵称和正确的房间号");
-    join(id);
+    const prior = id && seat(id);
+    join(id, prior && prior.name === name ? prior.key : undefined);
   } else if (cmd === "leave") leave();
   else if (cmd === "copy")
     navigator.clipboard
       .writeText(location.href)
       .then(() => toast("已复制邀请链接"))
       .catch(() => toast("房间号 " + code));
-  else if (cmd === "endless") solo(0, town());
-  else if (cmd === "solo") solo(defaultDays, town());
-  else open(cmd, arg == null ? null : n);
+  else if (cmd === "endless" || cmd === "solo") {
+    solo(cmd === "solo" ? defaultDays : 0, town());
+    autoSave(true);
+  } else open(cmd, arg == null ? null : n);
 }
 document.addEventListener("click", click);
 dlg.addEventListener("click", (e) => {
@@ -2164,7 +2487,7 @@ dlg.addEventListener("cancel", (e) => {
     return leaveOffice();
   }
   acknowledgePaper();
-  if (g.over && ["paper", "news"].includes(popup)) {
+  if (g.over && ["paper", "news", "saves"].includes(popup)) {
     e.preventDefault();
     open("result");
     return;
@@ -2236,9 +2559,19 @@ solo();
 paint();
 const room = new URLSearchParams(location.search).get("room");
 if (room) {
-  let saved = JSON.parse(sessionStorage.getItem("bay" + room));
+  let saved = seat(room);
   if (saved) {
     name = saved.name;
     join(room, saved.key);
   } else open("friends");
+} else {
+  try {
+    if (
+      slots.some((id) => slot(id)) ||
+      (recentRoom() && location.protocol !== "file:")
+    ) {
+      welcoming = true;
+      open("saves");
+    }
+  } catch {}
 }
