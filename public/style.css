@@ -5980,30 +5980,18 @@ html:not(.calm) body > header:has(.newDay)::before {
   width: 122px;
   height: 54px;
 }
-.driveSlot > button {
-  width: 93px;
-  font-size: 15px;
+#controls .driveSlot > button {
+  width: 100%;
+  font-size: 16px;
   padding: 2px;
-  border-radius: 12px 0 0 12px;
+  touch-action: manipulation;
 }
-.driveSlot summary {
-  list-style: none;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  border: 2px solid #14374e;
-  border-left: none;
-  background: #ffe7aa;
-  color: #164760;
-  width: 29px;
-  height: 100%;
-  font-weight: bold;
-  border-radius: 0 12px 12px 0;
-}
+#controls .driveSlot > button:disabled{pointer-events:none}
 #controls .driveSlot [role="tooltip"] {
   display: none;
 }
-#controls .driveSlot details[open] + [role="tooltip"],
+#controls .driveSlot.peek [role="tooltip"],
+#controls .driveSlot:focus-visible [role="tooltip"],
 #controls .driveSlot:hover [role="tooltip"],
 #controls .driveSlot:has(:focus-visible) [role="tooltip"] {
   display: block;
@@ -6080,4 +6068,177 @@ html:not(.calm) body > header:has(.newDay)::before {
 }
 .kindDetails b {
   color: #006960;
+}
+
+/* Sunset is local decoration, independent of the new-day banner. */
+#today.night .skyFill {
+  fill: #222559;
+}
+#today.night .moonset {
+  opacity: 1;
+}
+#today.night .sunrise {
+  opacity: 0;
+}
+html:not(.calm) #bar.newDay #today.night .sunrise {
+  opacity: 1;
+}
+#today.night .harborSky > path:nth-of-type(3) {
+  fill: #30669a;
+}
+#today.night .harborSky > path:first-of-type {
+  opacity: 0.42;
+}
+html:not(.calm) #bar:not(.newDay) .sunset .skyFill {
+  animation: dusk 0.52s both;
+}
+html:not(.calm) #bar:not(.newDay) .sunset .moonset {
+  animation: moonUp 0.52s both;
+}
+html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
+  animation: sunDown 0.52s both;
+}
+@keyframes dusk {
+  0% {
+    fill: #69d5f7;
+  }
+  40% {
+    fill: #ffa362;
+  }
+  72% {
+    fill: #945583;
+  }
+  100% {
+    fill: #222559;
+  }
+}
+@keyframes moonUp {
+  0%,
+  40% {
+    opacity: 0;
+    transform: translate(9px, 24px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sunDown {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  56%,
+  100% {
+    opacity: 0;
+    transform: translate(-8px, 23px);
+  }
+}
+
+/* The result is always visible. Only the underlined value pins the details. */
+.resultNote {
+  display: block;
+  position: relative;
+  margin: 10px 14px 4px;
+  padding: 8px 10px;
+  background: #123e57;
+  color: #ffe69a;
+  border-radius: 12px;
+  font-weight: 750;
+  text-align: center;
+}
+.resultValue {
+  display: inline-flex;
+  gap: 6px;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  cursor: help;
+  text-decoration: underline dashed #f9dc91ad;
+  text-underline-offset: 4px;
+  line-height: 1.55;
+  outline-offset: 3px;
+}
+.resultValue .pict {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.resultInfo {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  bottom: calc(100% + 5px);
+  width: 100%;
+  border-radius: 12px;
+  border: 2px solid #194960;
+  box-shadow: 0 4px 14px #06273742;
+  background: #fff9e8;
+  padding: 10px 14px;
+  color: #173c54;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.55;
+  font-weight: 500;
+}
+.resultInfo span + span {
+  border-top: 1px solid #eed695;
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.resultNote:not(.folded) .resultValue:hover + .resultInfo,
+.resultValue[aria-expanded="true"] + .resultInfo {
+  display: grid;
+}
+.resultValue[aria-expanded="true"] {
+  color: #fff;
+  cursor: pointer;
+}
+.resultNote:has([aria-expanded="true"]) {
+  background: #126c6b;
+}
+.journal .resultNote {
+  margin: 6px 0;
+}
+#dialog .choiceNotes {
+  margin-top: 14px;
+  min-height: 100px;
+  padding: 12px 14px;
+  background: #e6f4ef;
+  color: #234458;
+  font-size: 15px;
+  line-height: 1.5;
+  border-radius: 12px;
+}
+.choiceNotes > div {
+  display: none;
+}
+#dialog:has(.chooseTwo button:first-child:is(:hover, :focus-visible))
+  .choiceNotes
+  > div:first-child,
+#dialog:has(.chooseTwo button:nth-child(2):is(:hover, :focus-visible))
+  .choiceNotes
+  > div:nth-child(2) {
+  display: block;
+}
+.choiceNotes::before {
+  content: "悬停查看道具用法，点击直接选取。";
+}
+#dialog:has(.chooseTwo button:is(:hover, :focus-visible)) .choiceNotes::before {
+  display: none;
+}
+.payHelp {
+  font-size: 15px;
+  line-height: 1.55;
+  padding: 10px;
+  color: #235671;
+}
+.payHelp summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+/* A hover preview must not trap a pointer heading back to the story. */
+.resultValue[aria-expanded="false"] + .resultInfo {
+  pointer-events: none;
 }

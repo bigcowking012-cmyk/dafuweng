@@ -36,7 +36,12 @@ export function syncGuard(el) {
   ))
     b.disabled = locked;
   const hint = el.querySelector(".continueHint");
-  if (hint) hint.textContent = locked ? "请稍候" : "点击任意位置继续";
+  if (hint)
+    hint.textContent = locked
+      ? "请稍候"
+      : el.querySelector(".resultValue")
+        ? "点下划线查看详情，点其他位置继续"
+        : "点击任意位置继续";
 }
 export function release(el) {
   clearTimeout(locks.get(el)?.timer);

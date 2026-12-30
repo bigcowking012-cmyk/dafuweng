@@ -27,7 +27,7 @@ function accountResult(cash, bank) {
       ? `从银行取出了 ${cash} 元现金。`
       : `把 ${-cash} 元现金存进了银行。`;
   const amount = cash || bank;
-  return `${cash ? "现金" : "银行存款"}${amount > 0 ? "增加了" : "减少了"} ${Math.abs(amount)} 元。`;
+  return `${cash ? "现金" : "存款"} ${amount > 0 ? "+" : "−"}${Math.abs(amount)} 元`;
 }
 
 const accidents = {
@@ -125,6 +125,16 @@ function nearby(g, start) {
 }
 const ratio = (n, percent, cap) =>
   Math.min(cap, Math.floor((Math.max(0, n) * percent) / 100));
+// Keep the calculation inputs with the receipt. A later balance must
+// never change the explanation of a past transaction.
+function basis(label, value, pct, cap) {
+  return { label, value, pct, cap, amount: ratio(value, pct, cap) };
+}
+function received(p, since) {
+  return (p.cardFX || [])
+    .filter((x) => x.seq > since && x.count > 0)
+    .map((x) => deck[x.index].id);
+}
 const stops = new Set([
   "port_trespass",
   "forged_permit",
@@ -173,9 +183,12 @@ function effects(g, p, key, info, now) {
     (s, [i, f]) => s + (p.hold[i] || 0) * f.price,
     0,
   );
-  const tax = ratio(p.cash, 3, 900),
-    charge = ratio(p.bank, 2, 600),
-    award = ratio(investment, 3, 900);
+  const cashRule = basis("当时的现金", p.cash, 3, 900),
+    bankRule = basis("当时的存款", p.bank, 2, 600),
+    investmentRule = basis("当时的投资市值", investment, 3, 900);
+  const tax = cashRule.amount,
+    charge = bankRule.amount,
+    award = investmentRule.amount;
   const loss = Math.min(p.bank, award);
   const save = Math.min(ratio(p.cash, 20, 2000), p.cash - 500);
   const withdraw =
@@ -221,8 +234,9 @@ function effects(g, p, key, info, now) {
     return result;
   };
   const transfer =
-    (cash, bank = 0) =>
+    (cash, bank = 0, rule) =>
     () => {
+      if (rule) info.basis = rule;
       post(
         g,
         p,
@@ -233,21 +247,21 @@ function effects(g, p, key, info, now) {
       );
       return accountResult(cash, bank);
     };
-  const grant = (id) => () =>
-    `你获得了「${give(p, cards[id])}」，已放进道具栏。`;
+  const grant = (id) => () => `${give(p, cards[id])} ×1`;
   const pool = {
     found_cash: transfer(500),
     bonus: transfer(800),
     tax_refund: transfer(1200),
     inheritance: transfer(1800),
     jackpot: transfer(3000),
-    deposit_bonus: charge && transfer(0, charge),
-    bank_fee: charge && transfer(0, -charge),
-    investment_subsidy: award && transfer(0, award),
-    investment_loss: loss > 0 && transfer(0, -loss),
+    deposit_bonus: charge && transfer(0, charge, bankRule),
+    bank_fee: charge && transfer(0, -charge, bankRule),
+    investment_subsidy: award && transfer(0, award, investmentRule),
+    investment_loss:
+      loss > 0 && transfer(0, -loss, { ...investmentRule, limit: p.bank }),
     renovation: selected(homes.filter(can), upgrade),
     business_renovation: selected(shops.filter(can), upgrade),
-    rare_card: () => `你获得了稀有道具「${drawCard(p, 1).name}」。`,
+    rare_card: () => `${drawCard(p, 1).name} ×1`,
     insurance_gift: () => insureFree(g, p),
     travel_bonus:
       !p.ride &&
@@ -259,7 +273,7 @@ function effects(g, p, key, info, now) {
     fine: transfer(-500),
     repair: transfer(-600),
     dinner: transfer(-Math.min(800, 300 + other.length * 100)),
-    cash_tax: tax && transfer(-tax),
+    cash_tax: tax && transfer(-tax, 0, cashRule),
     property_damage: selected(
       homes.filter((t) => t.lv),
       (t) => damage(g, t, info),
@@ -288,7 +302,7 @@ function effects(g, p, key, info, now) {
       const name = fresh.length
         ? give(p, weightedCard(fresh).index)
         : drawCard(p, 0).name;
-      return `你捡到了「${name}」，已放进道具栏。`;
+      return `${name} ×1`;
     },
     shopping_discount:
       g.board.some((t) => t.owner >= 0 && t.owner !== p.id && t.big && t.lv) &&
@@ -307,6 +321,7 @@ function effects(g, p, key, info, now) {
       info.partner = q;
       const a = drawCard(p, 0),
         b = drawCard(q, 0);
+      info.partnerItem = b.id;
       info.partnerResult = "邻里联欢送给你一件道具「" + b.name + "」。";
 
       info.public = p.name + " 和 " + q.name + " 各得一件普通道具";
@@ -453,6 +468,7 @@ export function fate(g, p, now = Date.now()) {
     }
     const f = (p.fate = {
       key,
+      items: !lost && bike ? ["consumption_coupon"] : [],
       vehicle: bike ? "ebike" : "car",
       id: lost ? "vehicle_loss" : "vehicle_gift",
       name: title,
@@ -476,16 +492,12 @@ export function fate(g, p, now = Date.now()) {
     ? direct
     : choose(list.filter((e) => pool[e.id] && !stops.has(e.id)));
   info.name = event.name;
-  const cashBefore = p.cash;
-  let result = pool[event.id]();
-  if (event.id === "cash_tax")
-    result += "按原有现金 " + cashBefore + " 元的 3% 收取，最多收 900 元。";
-  if (event.id === "shopping_discount")
-    result += "下次去别人的商业建筑，服务费减半。道具商城不能用。";
-  if (event.id === "rare_card")
-    result += deck[p.cardFX.at(-1).index].description;
+  const before = p.cardFX?.at(-1)?.seq ?? 0;
+  const result = pool[event.id]();
   const f = (p.fate = {
     ...event,
+    basis: info.basis,
+    items: received(p, before),
     key,
     day: g.round,
     result,
@@ -503,7 +515,7 @@ export function fate(g, p, now = Date.now()) {
   f.story = story.story;
   f.part = story.part;
   p.notes.push("命运 · " + f.name + " · " + result);
-  p.effect = f.name + " · " + result;
+  p.effect = result.length > 18 ? "命运 · " + f.name : f.name + " · " + result;
   if (
     [
       "neighbor_gift",
@@ -569,6 +581,7 @@ export function cityEncounter(g) {
   ][tone];
   const id = choose(ids);
   if (!id) return;
+  const before = p.cardFX?.at(-1)?.seq ?? 0;
   const n = news[id],
     key = "city/" + g.round + "/" + p.id;
   let blocked = false,
@@ -638,6 +651,7 @@ export function cityEncounter(g) {
     role: p.role,
     player: p.name,
     audience: [p.id],
+    items: received(p, before),
     result,
   };
   (g.headlines ??= []).unshift(card);

@@ -39,8 +39,8 @@ import { inspect, upgradeQuote } from "./inspection.js";
 import { preferences, enabled } from "./motion.js";
 import { feedback, readBag, getBag } from "./feedback.js";
 import { roles } from "./roles.js";
-import { stockError, stockFeeText } from "./economy.js";
-import { post } from "./ledger.js";
+import { stockError, stockFeeText, factoryLimit } from "./economy.js";
+import { post, factorySellRate } from "./ledger.js";
 import { play, rustle } from "./sound.js";
 import { eligible, minimum, sources } from "./auction.js";
 import { give, cards, deck, movement, discount } from "./deck.js";
@@ -90,6 +90,7 @@ import {
   pickupTiming,
   arrivalDelay,
   updateMap,
+  anyoneMoving,
   camera,
   inMotion,
 } from "./map.js";
@@ -97,6 +98,8 @@ let extra = 0,
   activeAuction = "",
   offset = 0;
 import {
+  buyRebate,
+  nightReached,
   bankPending,
   purchaseOpen,
   upgradeOpen,
@@ -816,7 +819,7 @@ function offer() {
       "</div>" +
       (short
         ? '<div class="short">现金不足，还差 ' +
-          money(amount - p.cash) +
+          money((building ? buildCost(p, t) : amount) - p.cash) +
           "</div>"
         : "") +
       '<div class="pair">' +
@@ -833,6 +836,22 @@ function offer() {
   el.hidden = false;
   clock();
 }
+let nightRound = null;
+function showSky(reset = false) {
+  const sky = $("#today");
+  const already = !reset && nightRound === g.round;
+  const night = already || (nightReached(g) && !anyoneMoving());
+  nightRound = night ? g.round : null;
+  if (!night || reset) sky.classList.remove("sunset");
+  sky.classList.toggle("night", night);
+  if (night && !already && !reset) sky.classList.add("sunset");
+  sky.title = g.over
+    ? "本局已结束"
+    : night
+      ? "已入夜，办完事后记得结束回合"
+      : "白天 · 大家可以同时行动";
+}
+$("#city").addEventListener("allArrived", () => showSky());
 $("#city").addEventListener("arrived", () => {
   if (popup === "lobby") return;
   controls(player(), g.board[parcel(player().pos, player())]);
@@ -1063,7 +1082,7 @@ function controls(p, t) {
     const on = p.drive !== false;
     const info =
       p.vehicle.id === "car" ? "汽车 · 多掷 1 颗骰子" : "电瓶车 · 多走 3 步";
-    driveToggle = `<div class="driveSlot">${btn("车辆 · " + (on ? "开" : "关"), "drive:" + (on ? 0 : 1), on ? "ok" : "", !!reason)}<details><summary aria-label="车辆加成详情">?</summary></details><div role="tooltip"><b>${info}</b><br>加成已${on ? "开启" : "关闭"}${reason ? " · " + reason : ""}<br>只对普通掷骰生效，使用移动道具时不叠加。</div></div>`;
+    driveToggle = `<div class="driveSlot" ${reason ? 'tabindex="0" aria-describedby="driveHint"' : ""}><button aria-pressed="${on}" aria-describedby="driveHint" class="${on ? "ok" : ""}" data-cmd="drive:${on ? 0 : 1}" ${reason ? "disabled" : ""}>车辆 · ${on ? "开" : "关"}</button><div id="driveHint" role="tooltip"><b>${reason || info}</b><br>${reason ? info + "<br>" : ""}只对普通掷骰生效，使用移动道具时不叠加。</div></div>`;
   }
   const reportBtn = `<button class="paperButton ${duePaper() ? "newIssue" : ""}" data-cmd="paper" ${!g.paper ? "disabled" : ""} title="${g.paper ? "第 " + g.paper.week + " 周周报 · 第 " + (g.paper.day - 6) + "～" + g.paper.day + " 天" : "第一周结束后发行"}"><svg viewBox="0 0 24 24"><path d="M5 5h16v15H4q-2 0-2-3V8h3v10M8 9h10M8 12h4v4H8zM15 12h3m-3 4h3"/></svg>周报</button>`;
   const row =
@@ -1162,7 +1181,7 @@ function auctionPanel() {
     close();
     return;
   }
-  const price = salePrice(g, t) + extra;
+  const price = a.price + extra;
   panel(
     "暗标竞价 · " + t.name,
     "<p>参与者 " +
@@ -1170,10 +1189,10 @@ function auctionPanel() {
       ' · 剩余 <b data-time="' +
       a.end +
       '"></b></p><div class="detail">你已预付底价 ' +
-      money(salePrice(g, t)) +
+      money(a.price) +
       "，最多还能加 " +
       money(p.cash) +
-      '<p>出价最高的人买下这块地。同价抽签，超时算出底价。没买到就退回预付款。</p></div><div class="trade">' +
+      `<p>买到后再付 <b>${money(extra)}</b>${a.subsidies.includes(me) ? "，补贴返还 " + money(buyRebate(price)) : ""}。没买到退回预付款。</p>同价抽签，超时按底价出价。</div><div class="trade">` +
       btn("−100", "raise:-100", "", extra < 100) +
       "<strong>" +
       money(price) +
@@ -1274,9 +1293,12 @@ function showReceipts() {
           money(next.base) +
           "，这次再付 " +
           money(next.price - next.base) +
-          "。合计扣款 " +
-          money(next.price)
-        : money(next.base) + " 预付款已全额退回你的现金账户。") +
+          (next.rebate ? "。购地补贴返还 " + money(next.rebate) : "") +
+          "。实际支付 " +
+          money(next.price - (next.rebate || 0))
+        : money(next.base) +
+          " 预付款已全额退回。" +
+          (next.coupon ? "购地补贴券已退回道具栏。" : "")) +
       "</div>" +
       btn("知道了", "ack", "ok full"),
   );
@@ -1321,6 +1343,7 @@ function render(initial) {
   resetMap = false;
   calendar(g, p);
   dayChange(g, p, fresh, arrivalDelay(), code, initial?.paper);
+  showSky(fresh);
   controls(p, t);
   offer();
   const a = g.auctions[parcel(p.pos, p)];
@@ -1748,7 +1771,7 @@ function refresh() {
     );
   if (popup === "answer" && p.choice)
     panel(
-      p.choice.id === "mirror" ? "镜面骰 · 选择一面" : "交换成功 · 挑一件带走",
+      p.choice.id === "mirror" ? "镜面骰 · 选择一面" : "旧物交换 · 挑一件带走",
       pickOne(g, p, btn),
       true,
     );
@@ -1867,7 +1890,9 @@ function refresh() {
           : "") +
         (hasCoupon
           ? "<p>" +
-            deck[coupon].description +
+            (build
+              ? `用建设券省 ${money(amount - discount(amount))}，付款后剩 ${money(p.cash - discount(amount))} 现金。`
+              : `先付全款。按现在的价格买到可返 ${money(buyRebate(amount))}，竞价以成交价为准。没买到，钱和券都退回。`) +
             "</p>" +
             btn(
               build
@@ -1879,12 +1904,19 @@ function refresh() {
             )
           : "") +
         btn(
-          (hasCoupon ? "不用券 · 支付 " : "确认建设 · 支付 ") + money(amount),
+          (hasCoupon
+            ? build
+              ? "不用券 · 支付 "
+              : "不用券 · 先付 "
+            : "确认建设 · 支付 ") + money(amount),
           "confirmPay:0",
           hasCoupon ? "full" : "gold full",
           p.cash < amount,
         ) +
-        (initial ? btn("重新选择", "construct", "full") : ""),
+        (initial ? btn("重新选择", "construct", "full") : "") +
+        (hasCoupon
+          ? `<details class="payHelp"><summary>${deck[coupon].name}怎么算？</summary>${deck[coupon].description}</details>`
+          : ""),
     );
   }
   if (popup === "portfolio")
@@ -1935,7 +1967,7 @@ function refresh() {
 <p>拍卖开始前有 5 秒准备时间。每次加价至少 100 元，有人出价就重新叫价。连喊三次没人加价，最高价成交。</p>
 <p>闲置空地人人能拍，地款交市里。强制拍卖时原业主不能出价，卖房的钱全归原业主。市里征收房产时，先按估价的一半补偿原业主，拍卖款归市里。</p>
 <h3>投资和周报</h3>
-<p>投资用存款，每份占 5%。路过工厂交易所最多交易 2 份，停下最多 4 份，所有工厂的买入和卖出加在一起算。每 7 天重估一次，按分红当天开始时持有的份数分钱。工厂连续亏损也可能倒闭。</p>
+<p>投资用存款，每份占 5%。工厂买入免手续费，卖出收 ${factorySellRate / 100}%。路过工厂交易所最多交易 ${factoryLimit(true)} 份，停下最多 ${factoryLimit(false)} 份，所有工厂的买入和卖出加在一起算。每 7 天重估一次，按分红当天开始时持有的份数分钱。工厂连续亏损也可能倒闭。</p>
 <p>当天行动结束前，随时可以买卖股票，买卖都收手续费，${stockFeeText}。股票和工厂份额确认后立即成交，不能撤单。每天结束时更新股价。</p>
 <p>每周按日均存款发利息，周利率 ${tuning.bankRate * 100}%。前 12 周每人每周另领 1,000 元现金。停在南岸夜校能免费考试，每升一级，每周多领 100 元，最高博士。</p>
 <p>开局每人有 15,000 元现金和 12,000 元存款，另有 36,000 元现金和 36,000 元存款由所有人平分。最后按净资产排名，未还贷款要扣掉。</p>
@@ -2456,6 +2488,32 @@ function click(e) {
     autoSave(true);
   } else open(cmd, arg == null ? null : n);
 }
+// Long pressing inspects the same control without toggling it on release.
+let drivePress, driveHold;
+document.addEventListener("pointerdown", (e) => {
+  clearTimeout(drivePress);
+  driveHold?.classList.remove("peek");
+  driveHold = null;
+  const slot = e.target.closest(".driveSlot");
+  if (slot && e.pointerType === "touch")
+    drivePress = setTimeout(() => {
+      driveHold = slot;
+      slot.classList.add("peek");
+    }, 430);
+});
+for (const event of ["pointerup", "pointercancel"])
+  document.addEventListener(event, () => clearTimeout(drivePress));
+document.addEventListener(
+  "click",
+  (e) => {
+    if (driveHold && e.target.closest(".driveSlot") === driveHold && e.detail) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  },
+  true,
+);
+
 function previewKind(e) {
   const tile = e.target.closest(".kindTile");
   if (!tile) return;

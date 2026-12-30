@@ -2,6 +2,7 @@ import {
   post,
   receipt,
   proceeds,
+  factorySellRate,
   account,
   stocksOnly,
   spendable,
@@ -206,7 +207,7 @@ function fill(g, p, k, f, n, rate) {
   receipt(g, p, f, n, value, fee, rate);
   if (n < 0 && p.serial?.stock === k && p.serial.day < g.round)
     p.serial.flag = true;
-  const pct = (rate ?? (n < 0 ? 500 : 0)) / 100;
+  const pct = (rate ?? (n < 0 ? factorySellRate : 0)) / 100;
   p.notes.push(
     `你${n < 0 ? "卖出" : "买入"}了 ${Math.abs(n)} 份${f.name}，${n < 0 ? "存款到账" : "从存款扣除"} ${Math.abs(value)} 元。${pct ? `手续费按 ${pct}% 计算，共 ${fee} 元。` : "这次免手续费。"}`,
   );

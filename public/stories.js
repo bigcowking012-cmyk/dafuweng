@@ -106,6 +106,8 @@ export function tell(g, p, event, info) {
       story: s.id,
       part: s.next ? 1 : 0,
       result: q === p ? event.result : info.partnerResult,
+      items: q === p ? event.items : info.partnerItem ? [info.partnerItem] : [],
+      basis: q === p ? event.basis : undefined,
     };
     if (s.next)
       q.serial = {

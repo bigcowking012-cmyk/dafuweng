@@ -13,7 +13,10 @@ export function entry(g, p, cash, bank, label, group) {
 export function account(p, k) {
   return ((p.investments ??= {})[k] ??= { paid: 0, returned: 0, dividends: 0 });
 }
-export const proceeds = (n, price) => Math.floor(n * price * 0.95);
+// Basis points, like stockRates. Keep the existing rounding on net proceeds.
+export const factorySellRate = 500;
+export const proceeds = (n, price) =>
+  Math.floor(n * price * (1 - factorySellRate / 10000));
 export function receipt(g, p, f, filled, amount, fee, rate) {
   const rows = (p.fills ??= []);
   rows.unshift({
@@ -23,7 +26,7 @@ export function receipt(g, p, f, filled, amount, fee, rate) {
     filled,
     amount,
     fee,
-    rate: rate ?? (filled < 0 ? 500 : 0),
+    rate: rate ?? (filled < 0 ? factorySellRate : 0),
   });
   if (rows.length > 40) rows.pop();
 }

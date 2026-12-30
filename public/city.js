@@ -5,6 +5,7 @@ import { post, operatingDebit } from "./ledger.js";
 import { discount, take, cards, drawCard, rarity, choose } from "./deck.js";
 export { powers } from "./deck.js";
 // Order matches the original artwork and product IDs.
+const labFailure = 40;
 export const businesses = [
   [
     "大酒店",
@@ -20,7 +21,7 @@ export const businesses = [
   [
     "研究所",
     [500, 750, 1050, 1450, 1950],
-    "研发失败率 40%，成功获得稀有或珍贵道具。",
+    `研发失败率 ${labFailure}%，成功获得稀有或珍贵道具。`,
   ],
   [
     "游乐园",
@@ -53,6 +54,8 @@ export function service(k, lv) {
     common,
     rare,
     labRare,
+    odds:
+      k === 1 ? info : k === 3 ? `失败 ${labFailure}% · ${info}` : undefined,
     info: info + (cost ? " · 业主成本 " + cost : ""),
   };
 }
@@ -737,15 +740,19 @@ function visit(g, p, t) {
   const k = t.kind,
     owner = g.players[t.owner],
     self = p === owner;
-  const { cost, bonus, unit, wait, common, rare, labRare } = service(k, t.lv);
+  const { cost, bonus, unit, wait, common, rare, labRare, odds } = service(
+    k,
+    t.lv,
+  );
+  let prizeCard;
   function outcome(headline, result, payment, extra = "", paid = 0) {
-    const text = [result, payment, k === 1 || k === 3 ? "" : extra]
-      .filter(Boolean)
-      .join("");
+    const text = [result, payment].filter(Boolean).join("　");
     p.serviceNotice = {
       day: g.round,
       level: t.lv,
       title: businesses[k][0],
+      items: prizeCard ? [prizeCard.id] : [],
+      odds,
       name: t.name,
       kind: k,
       headline,
@@ -764,7 +771,11 @@ function visit(g, p, t) {
         : `${p.name}停在了${name}，不用付费。`,
     );
     // Keep the controls short. The full receipt stays in the personal log.
-    p.effect = k === 1 || k === 3 ? result : headline;
+    p.effect = prizeCard
+      ? ["普通", "稀有", "珍贵"][prizeCard.tier] + " · " + result
+      : k === 3
+        ? result
+        : headline;
   }
   if (k === 2 && !buildSites(g, p).length)
     return outcome(
@@ -794,16 +805,16 @@ function visit(g, p, t) {
     result = `第 ${p.hotelDay} 天你要留在酒店住宿，不能移动。第 ${p.stay.until} 天从酒店门口出发。`;
     extra = "住店期间仍能收租、交易股票和使用非移动道具。";
   } else if (k === 1 || k === 3) {
-    const tier = k === 1 ? rarity(common, rare) : rarity(40, labRare);
+    const tier = k === 1 ? rarity(common, rare) : rarity(labFailure, labRare);
     if (k === 3 && !tier) {
       headline = "研究所公布了实验结果";
-      result = "研发失败，你没有拿到道具。这次的研发费不会退还。";
+      result = "研发失败，未获得道具。";
       if (self) result = "研发失败了，这次没有获得道具。";
     } else {
       const card = drawCard(p, tier);
       headline = k === 1 ? "你领到了一件道具" : "研发成功了";
-      result = `你获得了 1 件${["普通", "稀有", "珍贵"][tier]}道具「${card.name}」，已放进道具栏。`;
-      extra = card.description;
+      result = `${card.name} ×1`;
+      prizeCard = card;
     }
   } else if (k === 2) {
     (p.jobs ??= []).push(g.round + wait);
@@ -828,13 +839,14 @@ function visit(g, p, t) {
   } else if (k === 5) {
     p.bonus += bonus;
     headline = "吃饱了，走得更远了";
-    result = `下次掷普通骰子时，你能多走 ${bonus} 步。如果先用遥控骰，奖励会留到下次掷普通骰子时再用。`;
+    result = `下次掷普通骰子，多走 ${bonus} 步。`;
+    extra = "先用遥控骰不会消耗这次奖励。";
   }
   const payment = self
     ? cost
       ? `你是业主，免付服务费。经营成本 ${cost} 元已从你的存款中扣除。`
       : "你是这里的业主，不用付费。"
-    : `${coupon ? `消费券帮你省了 ${fee(t) - price} 元。` : ""}你用现金付了 ${price} 元${feeNames[k]}。这笔钱已存入业主「${owner.name}」的银行账户。`;
+    : `${coupon ? `消费券省了 ${fee(t) - price} 元。` : ""}已付 ${price} 元${feeNames[k]}，现金转入「${owner.name}」的存款账户。`;
   if (cost || k === 4) {
     const net = price - prize - cost;
     const ledger = `${cost ? `经营成本为 ${cost} 元` : `发放奖金 ${prize} 元`}，你的存款${net === 0 ? "没有变化" : (net > 0 ? "增加了 " : "减少了 ") + Math.abs(net) + " 元"}。`;

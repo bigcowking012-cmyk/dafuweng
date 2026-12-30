@@ -1,6 +1,6 @@
 # 海湾大亨 · 现行设计入口
 
-当前版本为 **0.28.0**。[本次交付及验证范围](release-0.28.md) · [上一版](release-0.27.md)。
+当前版本为 **0.29.0**。[本次交付及验证范围](release-0.29.md) · [上一版](release-0.28.md)。
 
 ## 开发时读什么
 
@@ -15,7 +15,7 @@
 | [命运与随机事件](fate-events.md) | 51项命运、10项每日奇遇、6项周政策 |
 | [故事集](bay-stories.md) | 晴港原文及 ID，枫桥替换故事见 [maple.js](../public/maple.js) |
 | [医院、警察局与酒店](hospital-and-police.md) | 室内停留、限制与恢复 |
-| [反馈与交互](feedback.md) · [金融界面](finance-ui.md) · [地图信息](map-inspection.md) | 当前交互约定、提示与界面 |
+| [反馈与交互](feedback.md) · [金融界面](finance-ui.md) · [地图信息](map-inspection.md) | 日夜切换、文案分层、交互与界面 |
 | [美术、素材与动画](visual-design.md) · [素材来源与导出](assets.md) | 视觉、程序角色、载具和地图渲染 |
 | **[待办清单](backlog.md)** | 已交付条目、备用路网和后续评审 |
 | [晴港、枫桥与街坊](world.md) | 城市来历、角色小传、NPC、节庆和叙事边界 |

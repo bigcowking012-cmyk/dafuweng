@@ -211,6 +211,8 @@ export function locked(g, p) {
     ? a.offers[p.id] - salePrice(g, g.board[parcel(p.pos, p)])
     : 0;
 }
+export const buyRebate = (price) =>
+  Math.min(price, Math.max(1000, Math.floor(price / 2)));
 function commitSale(g, i, a) {
   const t = g.board[i],
     best = Math.max(...a.members.map((id) => a.offers[id] ?? a.price));
@@ -224,7 +226,7 @@ function commitSale(g, i, a) {
   for (const id of a.subsidies) {
     const q = g.players[id];
     if (q === winner) {
-      const back = Math.min(best, Math.max(1000, Math.floor(best / 2)));
+      const back = buyRebate(best);
       post(g, q, back, 0, t.name + " · 购地补贴", "地产");
       record(g, q, "购地补贴已到账，你拿回了 " + back + " 元现金。");
     } else {
@@ -261,6 +263,9 @@ function commitSale(g, i, a) {
         name: t.name,
         winner: winner.name,
         won: winner.id === id,
+        coupon: a.subsidies.includes(id),
+        rebate:
+          winner.id === id && a.subsidies.includes(id) ? buyRebate(best) : 0,
         price: best,
         base: a.price,
       });
@@ -347,6 +352,18 @@ export function bankPending(g, p, now = Date.now()) {
       (!p.declined && (purchaseOpen(g, p, now) || upgradeOpen(g, p))))
   );
 }
+// A hotel guest can regain their move after sunset. The calendar must not
+// rewind on early checkout, even when restoring the game on another client.
+export function nightReached(g) {
+  return (
+    g.nightDay === g.round ||
+    g.over ||
+    g.players.every(
+      (p) => !p.remaining && (p.roll > 0 || resting(g, p) || p.ready),
+    )
+  );
+}
+
 export function act(g, p, a, now = Date.now()) {
   if (!p || g.over || a.round !== g.round) return false;
   const { op, n, k } = a;
@@ -460,7 +477,12 @@ export function act(g, p, a, now = Date.now()) {
   if (op === "reserve" && purchaseOpen(g, p, now) && !p.declined) return false;
   if (op === "reserve" || op === "cancelPlan")
     return reserve(g, p, op, n, k, now);
-  if (op === "card") return useCard(g, p, n, k, now, locked(g, p));
+  if (op === "card") {
+    const lateExit = n === cards.checkout && nightReached(g);
+    const used = useCard(g, p, n, k, now, locked(g, p));
+    if (used && lateExit) g.nightDay = g.round;
+    return used;
+  }
   if (p.visit === "navigate") {
     if (
       op !== "navigate" ||

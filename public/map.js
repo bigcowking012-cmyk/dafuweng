@@ -326,6 +326,9 @@ function doorway(p, ts) {
     indoors: !a || ts < a.outside,
   };
 }
+export function anyoneMoving() {
+  return doors.size > 0 || anim.some((a) => a?.route?.length);
+}
 export function inMotion() {
   return !!anim[id]?.route?.length || doors.has(id);
 }
@@ -1954,6 +1957,7 @@ function draw(ambient = false) {
     );
   }
   map.parentNode.classList.toggle("indoors", !!inside);
+  const movingBefore = anyoneMoving();
   const landed = inMotion() && ts >= (a?.end ?? anim[id].end);
   for (const [who, step] of doors) if (ts >= step.end) doors.delete(who);
   if (ts >= insuranceUntil && (!anim[id]?.route?.length || ts >= anim[id].at))
@@ -1992,6 +1996,8 @@ function draw(ambient = false) {
       choices.length && enabled("guides") ? 60 : 130,
     );
 
+  if (movingBefore && !anyoneMoving())
+    map.dispatchEvent(new Event("allArrived"));
   if (landed) map.dispatchEvent(new Event("arrived"));
 }
 let savedCamera = null;

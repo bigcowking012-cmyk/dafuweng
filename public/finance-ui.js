@@ -1,3 +1,4 @@
+import { factorySellRate } from "./ledger.js";
 import { insuranceStatus } from "./insurance.js";
 import { cards } from "./deck.js";
 import { $, btn, esc, fmt, money, icon } from "./hud.js";
@@ -167,7 +168,7 @@ function banking(g, p, active) {
       : "";
   const cards =
     receipt +
-    `<div class="walletPair"><div><b>随身现金</b><strong>${M(p.cash)}</strong><small>可用 ${M(cash)}　竞价预留 ${fmt(locked(g, p))}</small>${purse(false)}</div>
+    `<div class="walletPair"><div><b>随身现金</b><strong>${M(p.cash)}</strong><small>可用 ${M(cash)}${locked(g, p) ? "　竞价预留 " + fmt(locked(g, p)) : ""}</small>${purse(false)}</div>
  <div><b>银行存款</b><strong>${M(p.bank)}</strong><small>可取 ${M(available)}</small>${purse(true)}</div><span class="flow13">⇄</span></div>`;
 
   let body = "";
@@ -247,7 +248,9 @@ function banking(g, p, active) {
           ? "原有 " + fmt(before) + "　" + sign(delta)
           : i
             ? "可取 " + M(available)
-            : "可用 " + M(cash) + "　竞价预留 " + fmt(locked(g, p));
+            : "可用 " +
+              M(cash) +
+              (locked(g, p) ? "　竞价预留 " + fmt(locked(g, p)) : "");
       });
       const ok = $(".commit13");
       const leaving = !n && !ui.invalid && !force;
@@ -571,7 +574,7 @@ function ticket(g, p, k, f, stock, m) {
     impact.classList.toggle("sale15", sell);
     impact.innerHTML = invalid
       ? "当前最多买 " + ui.hi + " 份、卖 " + -ui.lo + " 份，请调整"
-      : `<span>${sell ? "净到账" : "本次花费"}<b>${M(net)}</b>${!leaving ? "<small>" + feeLabel(rate ?? (sell ? 500 : 0), fee) + "</small>" : ""}</span><span>${leaving ? "当前可用" : "剩余可用存款"}<b>${M(availableAfter)}</b></span>`;
+      : `<span>${sell ? "净到账" : "本次花费"}<b>${M(net)}</b>${!leaving ? "<small>" + feeLabel(rate ?? (sell ? factorySellRate : 0), fee) + "</small>" : ""}</span><span>${leaving ? "当前可用" : "剩余可用存款"}<b>${M(availableAfter)}</b></span>`;
     const ok = $(".commit13");
     ok.disabled = invalid || !!ui.pending;
     ok.classList.toggle("buy", n > 0);
@@ -654,7 +657,7 @@ function exchange(g, p, stock, active) {
             rate === stockRates.exchange ? "场内手续费" : "场外手续费",
             rate / 100 + "%",
           )
-        : metric("卖出手续费", "5%"),
+        : metric("卖出手续费", factorySellRate / 100 + "%"),
       metric("持仓市值", M(total)),
       stock
         ? metric("浮动盈亏", signed(total - basis), tone(total - basis))
@@ -668,7 +671,7 @@ function exchange(g, p, stock, active) {
       ],
       Number(ui.heldOnly),
     )}<div class="railScroll">${menu || empty("暂无持仓")}</div></div>
- <div class="exMain">${active && f && !ui.detail ? '<div class="finScroll">' + ticket(g, p, k, f, stock, m) + "</div>" : (active && ui.detail ? btn("‹ 返回交易 · 保留草稿", "less13", "ok back13") : "") + nav + '<div class="finScroll">' + details + "</div>" + (active ? "" : hint(stock ? "当前仅供查看 · 行动时可随时交易" : "仅供查看 · 到访工厂交易所即时交易。每份 5%，卖出扣 5%。"))}</div></div>`
+ <div class="exMain">${active && f && !ui.detail ? '<div class="finScroll">' + ticket(g, p, k, f, stock, m) + "</div>" : (active && ui.detail ? btn("‹ 返回交易 · 保留草稿", "less13", "ok back13") : "") + nav + '<div class="finScroll">' + details + "</div>" + (active ? "" : hint(stock ? "当前仅供查看 · 行动时可随时交易" : `到工厂交易所才能买卖。每份占 5%，卖出收 ${factorySellRate / 100}% 手续费。`))}</div></div>`
   );
 }
 export function dismissDetails() {

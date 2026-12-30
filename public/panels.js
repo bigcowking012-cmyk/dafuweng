@@ -178,6 +178,57 @@ export function garage(id, btn, change = false) {
     "</div>"
   );
 }
+// One-glance effects for timed decisions. The detailed rules live in deck.
+export const choiceHint = {
+  remote_dice: "自选骰子点数",
+  double_dice: "掷两颗骰子",
+  half_rent: "下次住宅租金至少减半",
+  turn: "沿来路掉头走",
+  navigation: "途中岔路自己选",
+  parity_dice: "只掷奇数或偶数",
+  building_coupon: "建设费至少减半",
+  acceleration: "普通骰多走两步",
+  pickup: "拿走附近一件物品",
+  insurance: "免费投人身保险",
+  consumption_coupon: "商业服务费减半",
+  worker: "自家住宅免费升一级",
+  buy_coupon: "买到地后返还地款",
+  free_pass: "免交整笔住宅租金",
+  shield: "挡一次人身伤害",
+  roadblock: "拦停先经过的人",
+  mine: "埋在脚下，炸伤来人",
+  sweeper: "清走前方陷阱和物品",
+  turtle: "明天别人只走一步",
+  remodel: "免费更换大楼生意",
+  stay: "原地再触发一次",
+  emergency_withdrawal: "随时从存款中取钱",
+  property_insurance: "挡一次建筑降级",
+  boom: "提高自家一条街的租金",
+  rent_control: "暂停一条街收租",
+  demolition: "随机降低别人的住宅等级",
+  shuffle: "日末随机与人换位",
+  red_stock: "推高一只股票的涨跌幅",
+  black_stock: "压低一只股票的涨跌幅",
+  price_drop: "一条街的地价减半",
+  teleport: "随机传送，不触发落脚",
+  equal_wealth: "钱多的人补贴钱少的人",
+  auction_card: "公开拍卖别人的一栋楼",
+  ebike: "可选多走三步",
+  car: "可选多掷一颗骰子",
+  tiny_dice: "只掷出一到三点",
+  net: "捞起沿途第一件物品",
+  bell: "换一批商城商品",
+  mail: "随时把现金存进银行",
+  brake: "在前方第一个路口停下",
+  checkout: "住店休息日也能出发",
+  crane: "把住宅搬到自家空地",
+  barter: "交出重复道具，二选一",
+  home: "回自家住宅，不触发落脚",
+  mirror: "骰子正反面选一个",
+  reverse: "明天直路上的人都掉头",
+  airdrop: "明天空投稀有道具",
+};
+
 export function pickOne(g, p, btn) {
   const q = p.choice;
   return (
@@ -190,13 +241,20 @@ export function pickOne(g, p, btn) {
         return btn(
           q.id === "mirror"
             ? "<strong>" + n + " 点</strong>走 " + adjusted(g, p, n) + " 步"
-            : pictogram(c.id) + c.name + "<small>" + c.description + "</small>",
+            : pictogram(c.id) +
+                c.name +
+                "<small>" +
+                choiceHint[c.id] +
+                "</small>",
           "takeOption:" + i,
           i ? "" : "gold",
         );
       })
       .join("") +
-    "</div>"
+    "</div>" +
+    (q.id === "mirror"
+      ? ""
+      : `<div class="choiceNotes">${q.options.map((n) => `<div><b>${deck[n].name}</b>　${deck[n].description}</div>`).join("")}</div>`)
   );
 }
 export function selectCard(g, p, i, btn, site, cash) {

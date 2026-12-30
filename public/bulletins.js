@@ -1,3 +1,4 @@
+import { pictogram, rarityNames } from "./icons.js";
 import { landmark } from "./landmarks.js";
 import { deck, cards } from "./deck.js";
 import { cityFor, tiles } from "./city.js";
@@ -10,7 +11,50 @@ import {
 } from "./event-art.js";
 import { valueOfLot } from "./auction.js";
 
+// Keep the small inspection target separate from the dismissible card.
+function summary(c, esc) {
+  if (!c.result) return "";
+  const items = (c.items ?? []).map((id) => deck[cards[id]]).filter(Boolean);
+  const lines = [];
+  const b = c.basis;
+  if (b) {
+    lines.push(
+      `${b.label}为 ${b.value} 元。按 ${b.pct}% 计算，不足 1 元的部分舍去，最多 ${b.cap} 元。`,
+    );
+    if (b.limit < b.amount)
+      lines.push(`当时只有 ${b.limit} 元存款，实际扣款不超过这笔存款。`);
+  }
+  for (const item of items)
+    lines.push(
+      `${item.name} · ${rarityNames[item.tier]} · ${item.timing}。${item.description}`,
+    );
+  if (c.odds) lines.push(c.odds);
+  if (c.extra) lines.push(c.extra);
+  const result = items.map((i) => pictogram(i.id)).join("") + esc(c.result);
+  if (!lines.length) return "<strong>" + result + "</strong>";
+  return `<span class="resultNote"><span class="resultValue" tabindex="0" role="button" aria-expanded="false">${result}</span><span class="resultInfo">${lines.map((x) => "<span>" + esc(x) + "</span>").join("")}</span></span>`;
+}
+function inspect(e) {
+  const row = e.target.closest(".resultNote");
+  if (!row) return;
+  if (e.type === "keydown" && !["Enter", " "].includes(e.key)) return;
+  e.stopPropagation();
+  e.preventDefault();
+  if (!e.target.closest(".resultValue") || e.repeat) return;
+  const value = row.querySelector(".resultValue");
+  const open = value.getAttribute("aria-expanded") !== "true";
+  value.setAttribute("aria-expanded", String(open));
+  row.classList.toggle("folded", !open);
+  if (!open)
+    row.addEventListener("pointerleave", () => row.classList.remove("folded"), {
+      once: true,
+    });
+}
 const box = document.querySelector("#bulletin");
+for (const el of [box, document.querySelector("#dialog")]) {
+  el.addEventListener("click", inspect);
+  el.addEventListener("keydown", inspect);
+}
 let pending = [],
   seen = new Set(),
   active = null,
@@ -49,6 +93,7 @@ function closeCard() {
   pump();
 }
 box.onclick = (e) => {
+  if (e.defaultPrevented) return;
   e.stopPropagation();
   closeCard();
 };
@@ -204,7 +249,7 @@ export function announce(g, p, esc, blocked = false) {
       html: `<canvas class="venuePic" width="264" height="174"></canvas>
         <small>${esc(s.name)} · ${s.level} 级${esc(s.title)}</small>
         <h2>${esc(s.headline)}</h2>
-        <section class="visitReceipt"><p>${esc(s.result)}</p><p class="paid">${esc(s.payment)}</p>${s.extra ? `<p class="explain">${esc(s.extra)}</p>` : ""}</section>${continueHint}`,
+        <section class="visitReceipt">${summary(s, esc)}<p class="paid">${esc(s.payment)}</p></section>${continueHint}`,
     });
   }
   if (p.exam?.day === g.round) {
@@ -252,7 +297,7 @@ export function announce(g, p, esc, blocked = false) {
       "<p>" +
       esc(c.body) +
       "</p>" +
-      (c.result ? "<strong>" + esc(c.result) + "</strong>" : "") +
+      summary(c, esc) +
       continueHint;
     push({
       key: c.key,
@@ -299,9 +344,9 @@ export function archive(g, p, esc) {
               (c.part ? " · " + c.part + "/3" : "") +
               "</b><br>" +
               esc(c.body) +
-              "<br><strong>" +
-              esc(c.result || "") +
-              "</strong></p>",
+              "<br>" +
+              summary(c, esc) +
+              "</p>",
           )
           .join("") +
         "</details>"

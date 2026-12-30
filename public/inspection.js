@@ -1,3 +1,4 @@
+import { factorySellRate } from "./ledger.js";
 import { insuranceStatus } from "./insurance.js";
 import { landmarkId } from "./landmarks.js";
 import {
@@ -58,7 +59,7 @@ export const asFacility = (t) => ({
   price: 0,
   venue: true,
 });
-function facilities(g, t, p) {
+function facilities(g, t, p, brief = false) {
   const left = tuning.week - ((g.round - 1) % tuning.week) - 1;
   const entries = [];
   if (t.office) {
@@ -70,18 +71,33 @@ function facilities(g, t, p) {
       shop: "停在这里才能购物。货架上有 3～5 件道具，只收现金。每个人看到的货架不同，下次来会重新进货。",
       bank: `现金或存款有欠款时，先从另一边自动补足，钱不够就尽量补。路过可存取，停下还能贷款。周息 ${tuning.bankRate * 100}%。贷款 ${money(rules.loan)}，${rules.term} 天后还 ${money(rules.repayment)}。`,
       insurance: `只路过不用投保。停在这里必须掷骰，每点保 ${rules.insuranceDays} 天，扣 ${rules.insuranceDays * rules.premium} 元现金。赔款存入银行。${insuranceStatus(g.round, p.cover)}。`,
-      market: `用存款买卖，确认后立即成交。路过最多买卖 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份，每份 5%。买入免手续费，卖出扣 5%。${left ? left + " 天后" : "今天"}结算分红。`,
+      market: `用存款买卖，确认后立即成交。路过最多买卖 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份，每份 5%。买入免手续费，卖出扣 ${factorySellRate / 100}%。${left ? left + " 天后" : "今天"}结算分红。`,
       stock: `随时可用存款买卖，每份 5%，即时成交。双向手续费${stockFeeText}。${g.stocks.map((s) => s.name + " " + money(s.price)).join(" · ")}`,
     }[t.office];
-    entries.push([offices[t.office], info]);
+    const short = {
+      hospital: "伤后免费住院，到期从门口出发。",
+      police: "拘留期满从门口出发，平常经过无事。",
+      shop: "停下才能买道具，只收现金。",
+      bank: "路过可存取，停下还能贷款。",
+      stock: `买卖立即成交。手续费按地点收取，${stockFeeText}。`,
+      market: `路过最多交易 ${factoryLimit(true)} 份，停下 ${factoryLimit(false)} 份。买入免手续费，卖出收 ${factorySellRate / 100}%。`,
+      insurance: `停下必须投保。每点保 ${rules.insuranceDays} 天，收 ${rules.insuranceDays * rules.premium} 元现金。`,
+    };
+    entries.push([
+      brief && !t.price ? "" : offices[t.office],
+      brief ? (short[t.office] ?? info) : info,
+    ]);
   }
   if (!t.price && (!t.office || t.base === "fork")) {
     const text = {
       start: "出发前可选择方向，经过时随机选路。",
       fork: "停在路口可选择下次出发方向，经过随机选路。",
       park: "停在这里，领 450 元休假补贴。",
+      dock: "过河只走 1 步。自动上船，免费带车。",
       blank: "自由通行，没有过路费。",
-      school: `免费上学。你已积累 ${p.study || 0} 点进度。掷出几点就加几点，升学概率从 30% 起，每点提高 10 个百分点。升学后进度清零，每周补贴多 100 元，最高 600 元。`,
+      school: brief
+        ? `免费进修，当前进度 ${p.study || 0} 点。升学能增加每周补贴。`
+        : `免费上学。你已积累 ${p.study || 0} 点进度。掷出几点就加几点，升学概率从 30% 起，每点提高 10 个百分点。升学后进度清零，每周补贴多 100 元，最高 600 元。`,
       charge:
         "驾车或骑车停在本站掷骰，每点付 " +
         pricePerStep +
@@ -137,7 +153,9 @@ function facilities(g, t, p) {
   if (t.promo)
     entries.push(["街区推广", t.boom ? "涨价卡优先" : "基础租金 +30%"]);
   return entries
-    .map(([k, v]) => `<div class="facility"><b>${k}</b> ${v}</div>`)
+    .map(
+      ([k, v]) => `<div class="facility">${k ? `<b>${k}</b> ` : ""}${v}</div>`,
+    )
     .join("");
 }
 function profile(g, t, p) {
@@ -217,7 +235,7 @@ function profile(g, t, p) {
   };
 }
 export function quickCard(g, t, p) {
-  const extra = facilities(g, t, p);
+  const extra = facilities(g, t, p, true);
   if (!t.price)
     return (
       `<header><b>${t.office ? offices[t.office] : t.name}</b><span>${districts[t.d]}</span></header>` +
@@ -277,7 +295,7 @@ export function quickCard(g, t, p) {
       (owned ? "业主" : "本人") + "同街持有",
       mine + " / " + held.length + " · " + st.trait,
     );
-  return `<header><b>${t.name}</b><span>${name(t)}${t.lv ? " · Lv." + t.lv : ""}</span></header>
+  return `<header><b>${t.name}</b><span>${name(t)}${t.lv ? " · " + t.lv + " 级" : ""}</span></header>
  <div class="fact">${title}<span>${districts[t.d]}</span></div><div class="facts">${rows}</div>
  ${status ? "<em>" + status + "</em>" : ""}${extra}`;
 }
