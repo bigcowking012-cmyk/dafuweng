@@ -1,10 +1,20 @@
 import { riverLayout, riverPlots } from "./river.js";
 import { autumnLayout } from "./maple.js";
-import { facilities } from "./stays.js";
+// Public buildings face existing promenade spaces; no extra step in the graph.
+export const facilities = {
+  hospital: { gate: 116, name: "海湾医院", state: "住院" },
+  police: { gate: 125, name: "警察局", state: "拘留" },
+};
+
 import { post, operatingDebit } from "./ledger.js";
 import { discount, take, cards, drawCard, rarity, choose } from "./deck.js";
 export { powers } from "./deck.js";
 // Order matches the original artwork and product IDs.
+export const degrees = ["新生", "小学", "初中", "高中", "大学", "硕士", "博士"];
+export const graduated = (p) => p.degree === degrees.length - 1;
+export const trainingPoints = (level, die) => (die * (5 + level)) / 5;
+export const addStudy = (p, points) =>
+  Math.round(((p.study || 0) + points) * 5) / 5;
 export const businesses = [
   [
     "大酒店",
@@ -32,6 +42,11 @@ export const businesses = [
     "访客抽奖，奖金由业主支付，也可能没中奖。",
   ],
   ["美食城", [500, 750, 1000, 1300, 1600], "下次掷普通骰子时多走几步。"],
+  [
+    "培训机构",
+    null,
+    "只上课，不考试。学到的点数留到夜校考试时用。博士不用再上课。",
+  ],
 ];
 export function service(k, lv, die = 0) {
   const index = die - 1,
@@ -39,7 +54,7 @@ export function service(k, lv, die = 0) {
   const wait = 6 - lv,
     unit = 100 + 20 * lv,
     bonus = [2, 2, 3, 3, 4][lv - 1];
-  const unitCost = lv * [0, 40, 30, 40, 0, 0][k],
+  const unitCost = lv * [0, 40, 30, 40, 0, 0, 0][k],
     cost = roll * unitCost;
   const rare = 17 + lv + ([-6, -4, -2, 2, 4, 6][index] ?? 0);
   const common = 100 - rare - (lv + 1 + ([-2, -1, -1, 1, 1, 2][index] ?? 0));
@@ -58,13 +73,22 @@ export function service(k, lv, die = 0) {
     odds,
     "奖金 0～" + unit * 6,
     "普通骰 +" + bonus + " 步",
+    "学习效率 +" +
+      lv * 20 +
+      "% · 每次增加 " +
+      trainingPoints(lv, 1) +
+      "～" +
+      trainingPoints(lv, 6) +
+      " 点",
   ][k];
   const base =
     k === 0
       ? 100 + roll * 50 * lv
       : k === 2
         ? 200 + roll * 100 * lv
-        : businesses[k][1][lv - 1];
+        : k === 6
+          ? 200 + roll * 80 * lv
+          : businesses[k][1][lv - 1];
   const price = Math.round(
     (base * (k === 1 || k === 3 ? 30 + 20 * roll : 100)) / 100,
   );
@@ -536,6 +560,12 @@ export function signpost(from, to) {
 }
 export function exits(p) {
   const { neighbors } = cityFor(p);
+  if (
+    p.hotelExit != null &&
+    p.direction != null &&
+    neighbors[p.pos].includes(p.direction)
+  )
+    return [p.direction];
   const roads = neighbors[p.pos].filter((i) => i !== p.from);
   return roads.length ? roads : neighbors[p.pos];
 }
@@ -559,6 +589,7 @@ export function walk(p, count) {
       !step && choices.includes(p.direction)
         ? p.direction
         : choices[random(choices.length)];
+    delete p.hotelExit;
     p.from = p.pos;
     p.pos = to;
     route.push(to);
@@ -669,7 +700,15 @@ export function record(g, p, text, summary) {
   p.notes.push(text);
   g.live.unshift(summary ?? `${p.name}的记录 · ${text}`);
 }
-const feeNames = ["住宿费", "购物款", "施工费", "研发费", "游乐园门票", "餐费"];
+const feeNames = [
+  "住宿费",
+  "购物款",
+  "施工费",
+  "研发费",
+  "游乐园门票",
+  "餐费",
+  "培训费",
+];
 function payOwner(g, p, t, amount, label, parts = [[t.parcel, amount]]) {
   const total = parts.reduce((v, [, share]) => v + share, 0);
   let running = 0;
@@ -712,9 +751,10 @@ function payOwner(g, p, t, amount, label, parts = [[t.parcel, amount]]) {
 }
 const buildSites = (g, p) =>
   g.board.filter((a) => !a.big && a.owner === p.id && canImprove(g, a));
-function reportJob(g, p, text) {
+function reportJob(g, p, text, site = null) {
   if (p.workReport?.day !== g.round) p.workReport = { day: g.round, lines: [] };
   p.workReport.lines.push(text);
+  (p.workReport.targets ??= []).push(site);
   record(g, p, text);
 }
 const homes = (g, p) =>
@@ -753,6 +793,7 @@ export function deliver(g, p) {
       t.lv === 1
         ? `建筑公司在${t.name}盖好了 1 级住宅，你不用再付建设费。`
         : `建筑公司把${t.name}的住宅从 ${t.lv - 1} 级升到了 ${t.lv} 级，你不用再付升级费。`,
+      t.parcel,
     );
   }
 }
@@ -761,7 +802,11 @@ function visit(g, p, t) {
     owner = g.players[t.owner],
     self = p === owner;
   if (k === 0 && self) return;
-  const die = k < 4 && (k !== 2 || hasContract(g, p)) ? 1 + random(6) : 0;
+  const graduate = k === 6 && graduated(p);
+  const die =
+    (k < 4 || (k === 6 && !graduate)) && (k !== 2 || hasContract(g, p))
+      ? 1 + random(6)
+      : 0;
   const { cost, bonus, unit, wait, common, rare, labRare, fail, odds } =
     service(k, t.lv, die);
   const home = k === 2 && die > 0 && die <= 4 ? choose(homes(g, p)) : null;
@@ -778,6 +823,7 @@ function visit(g, p, t) {
       paid,
       cost: noOrder ? 0 : cost,
       title: businesses[k][0],
+      target: home?.parcel,
       rewardSeq: prizeCard ? p.cardFX.at(-1).seq : undefined,
       items: prizeCard ? [prizeCard.id] : [],
       odds,
@@ -805,6 +851,12 @@ function visit(g, p, t) {
         ? result
         : headline;
   }
+  if (graduate)
+    return outcome(
+      "博士毕业了",
+      "你已经取得最高学历，不用再上课。",
+      "未收培训费。",
+    );
   if (noOrder)
     return outcome(
       "建筑公司没有接单",
@@ -833,6 +885,8 @@ function visit(g, p, t) {
       p.stay = {
         type: "hotel",
         gate: p.pos,
+        from: p.from,
+        direction: p.direction,
         entered: g.round,
         until: g.round + nights + 1,
       };
@@ -883,6 +937,11 @@ function visit(g, p, t) {
       : prize
         ? `你领到了 ${prize} 元奖金。扣掉门票后，你的现金${price === prize ? "没有变化" : (price > prize ? "少了 " : "多了 ") + Math.abs(price - prize) + " 元"}。`
         : "门票已经用过了，这次没有奖金。";
+  } else if (k === 6) {
+    const points = trainingPoints(t.lv, die);
+    p.study = addStudy(p, points);
+    headline = "培训结束 · 学习进度 +" + points + " 点";
+    result = "已累计 " + p.study + " 点。去夜校就能参加升学考试。";
   } else if (k === 5) {
     p.bonus += bonus;
     headline = "吃饱了，走得更远了";

@@ -3,6 +3,8 @@ import { insuranceStatus } from "./insurance.js";
 import { landmarkId } from "./landmarks.js";
 import {
   districts,
+  graduated,
+  trainingPoints,
   signpost,
   neighbors,
   exits,
@@ -24,7 +26,7 @@ import {
   parcel,
 } from "./city.js";
 import { factoryLimit, stockFeeText } from "./economy.js";
-import { rules } from "./visits.js";
+import { rules, examChance } from "./visits.js";
 import { valueOfLot } from "./auction.js";
 import { tuning } from "./industry.js";
 import { cards, deck, discount } from "./deck.js";
@@ -98,9 +100,11 @@ function facilities(g, t, p, brief = false) {
       park: "停在这里，领 450 元休假补贴。",
       dock: "过河只走 1 步。自动上船，免费带车。",
       blank: "自由通行，没有过路费。",
-      school: brief
-        ? `免费进修，当前进度 ${p.study || 0} 点。升学能增加每周补贴。`
-        : `免费上学。你已积累 ${p.study || 0} 点进度。掷出几点就加几点，升学概率从 30% 起，每点提高 10 个百分点。升学后进度清零，每周补贴多 100 元，最高 600 元。`,
+      school: graduated(p)
+        ? "你已取得博士学位，返校分享经验，无需再考试。"
+        : brief
+          ? `免费进修，当前进度 ${p.study || 0} 点。升学能增加每周补贴。`
+          : `免费上学。你已积累 ${p.study || 0} 点。先掷学习骰，点数加到进度中。你这次的基础通过率为 ${examChance(p.degree || 0, 0)}%，每点再加 ${examChance(p.degree || 0, 0)} 个百分点。升学后进度清零，每周补贴多 100 元，最高 600 元。`,
       charge:
         "驾车或骑车停在本站掷骰，每点付 " +
         pricePerStep +
@@ -209,7 +213,10 @@ function profile(g, t, p) {
   let due = total,
     note = "";
   if (owned && !own && total) {
-    if (t.big && t.kind === 2 && !hasContract(g, p)) {
+    if (t.big && t.kind === 6 && graduated(p)) {
+      due = 0;
+      note = "已取得博士学位，无需培训和付费";
+    } else if (t.big && t.kind === 2 && !hasContract(g, p)) {
       due = 0;
       note = "没有可接的住宅工程，免收施工费";
     } else if (t.big && p.cards[cards.consumption_coupon]) {
@@ -317,7 +324,7 @@ export function quickCard(g, t, p) {
       (owned ? "业主" : "本人") + "同街持有",
       mine + " / " + held.length + " · " + st.trait,
     );
-  return `<header><b>${t.name}</b><span>${name(t)}${t.lv ? " · " + t.lv + " 级" : ""}</span></header>
+  return `<header><b>${t.big ? businessTitle(t) : t.name}</b><span>${t.big ? t.name : name(t) + (t.lv ? " · " + t.lv + " 级" : "")}</span></header>
  <div class="fact">${title}<span>${districts[t.d]}</span></div><div class="facts">${rows}</div>
  ${status ? "<em>" + status + "</em>" : ""}${extra}`;
 }
@@ -355,22 +362,27 @@ function streetInfo({ st, held }, g, t) {
       ),
   );
 }
+function businessTitle(t) {
+  return t.lv ? businesses[t.kind][0] + " · " + t.lv + " 级" : "大型地皮";
+}
 function commerce(t) {
   if (!t.lv)
     return `<h3>第一次建设时，你可以选一种建筑</h3><div class="uses">${businesses.map(([k, , desc], i) => `<div>${image(landmarkId(i, 1))}<b>${k} · ¥${feeRange({ ...t, kind: i, lv: 1 })}</b><small>${desc}</small></div>`).join("")}</div>`;
   const s = service(t.kind, t.lv);
   const rows =
-    t.kind < 4
+    t.kind < 4 || t.kind === 6
       ? Array.from({ length: 6 }, (_, j) => {
           const d = j + 1,
             q = service(t.kind, t.lv, d);
           const effect =
             q.odds ||
-            (t.kind === 0
-              ? ["钟点房", "住 1 天", "住 2 天"][Math.floor(j / 2)]
-              : d <= 4
-                ? "精装 60 天"
-                : q.wait + " 天后升级");
+            (t.kind === 6
+              ? "学习进度 +" + trainingPoints(t.lv, d) + " 点"
+              : t.kind === 0
+                ? ["钟点房", "住 1 天", "住 2 天"][Math.floor(j / 2)]
+                : d <= 4
+                  ? "精装 60 天"
+                  : q.wait + " 天后升级");
           return line(
             d + " 点 · " + serviceFee(t, d) + " 元",
             effect + (q.cost ? " · 成本 " + q.cost : ""),
@@ -454,7 +466,7 @@ export function inspect(g, t, p) {
  ${art(t)}<b>→</b>${next != null ? art(t, t.lv + 1) : ""}<div>${line(next != null ? name(t, t.lv + 1) + " · 建设费" : "首次建设费", money(cost(t)))}${own && !p.active && p.cards[cards.building_coupon] ? line("可选建设券", money(discount(cost(t))), "gain") : ""}
  ${next != null ? line("升级后" + bill, t.big ? "¥" + feeRange({ ...t, lv: t.lv + 1 }) : money(next) + "  (+" + fmt(next - (owned ? total : projected)) + ")", "gain") : line("再次停留时选择建筑", "两格共用产权")}</div></div>`
       : "<h3>已达最高等级</h3>";
-  return `<div class="fileBody"><div class="deed"><div class="lotPicture">${art(t)}</div><div><small>${districts[t.d]}　/　${t.big ? "独立大型地产" : st.name + " · " + st.trait}</small><h2>${t.name}</h2><b>${name(t)} · Lv.${t.lv}</b> <span class="stars">${"★".repeat(t.lv)}<i>${"★".repeat(5 - t.lv)}</i></span><div>${title}</div></div></div>
+  return `<div class="fileBody"><div class="deed"><div class="lotPicture">${art(t)}</div><div><small>${districts[t.d]}　/　${t.big ? t.name : st.name + " · " + st.trait}</small><h2>${t.big ? businessTitle(t) : t.name}</h2>${t.big ? "" : `<b>${name(t)} · Lv.${t.lv}</b>`} <span class="stars">${"★".repeat(t.lv)}<i>${"★".repeat(5 - t.lv)}</i></span><div>${title}</div></div></div>
  <div class="figures">${stat(priceLabel, money(price))}${stat(rentTitle, t.big && (!owned || due) ? "¥" + feeRange(t, owned && !own && p.cards[cards.consumption_coupon]) : money(owned ? due : projected))}${stat("地产估值", money(valueOfLot(t)))}</div>
  ${status || note ? `<p class="conditions">${[status, note].filter(Boolean).join(" · ")}</p>` : ""}
  ${extra}${rows}${owned ? line("标准" + bill, t.big ? "¥" + feeRange(t) : money(total)) : ""}${construction}

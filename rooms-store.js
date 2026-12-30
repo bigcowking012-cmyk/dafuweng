@@ -23,6 +23,7 @@ export function saveRoom(r) {
   const data = {
     version: 1,
     code,
+    capacity: r.capacity,
     mapId,
     seconds,
     limit,
@@ -50,7 +51,7 @@ export function restoreRoom(code, key) {
   if (!key || !hasRoom(code)) return;
   const data = JSON.parse(readFileSync(file(code), "utf8"));
   if (data.version !== 1 || data.code !== code || !data.g || !data.paused)
-    throw Error("存档版本不符");
+    throw Error("存档版本不兼容，请用原版继续或开始新局");
   if (!data.people.some((p) => p.key === key)) return;
   return { ...data, host: -1 };
 }

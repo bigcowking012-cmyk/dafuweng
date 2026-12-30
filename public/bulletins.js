@@ -31,41 +31,13 @@ function summary(c, esc) {
   if (c.odds) lines.push(c.odds);
   if (c.extra) lines.push(c.extra);
   const result = items.map((i) => pictogram(i.id)).join("") + esc(c.result);
-  if (c.title && c.level)
-    return (
-      `<div class="serviceResult">${result}</div>` +
-      (lines.length
-        ? `<details><summary>查看详情</summary>${lines.map((x) => "<p>" + esc(x) + "</p>").join("")}</details>`
-        : "")
-    );
-  if (!lines.length) return "<strong>" + result + "</strong>";
-  return `<span class="resultNote"><span class="resultValue" tabindex="0" role="button" aria-expanded="false">${result}</span><span class="resultInfo">${lines.map((x) => "<span>" + esc(x) + "</span>").join("")}</span></span>`;
-}
-function inspect(e) {
-  if (e.target.closest(".visitReceipt details")) {
-    e.stopPropagation();
-    return;
-  }
-  const row = e.target.closest(".resultNote");
-  if (!row) return;
-  if (e.type === "keydown" && !["Enter", " "].includes(e.key)) return;
-  e.stopPropagation();
-  e.preventDefault();
-  if (!e.target.closest(".resultValue") || e.repeat) return;
-  const value = row.querySelector(".resultValue");
-  const open = value.getAttribute("aria-expanded") !== "true";
-  value.setAttribute("aria-expanded", String(open));
-  row.classList.toggle("folded", !open);
-  if (!open)
-    row.addEventListener("pointerleave", () => row.classList.remove("folded"), {
-      once: true,
-    });
+  if (!lines.length)
+    return c.title && c.level
+      ? `<div class="serviceResult">${result}</div>`
+      : "<strong>" + result + "</strong>";
+  return `<span class="resultNote"><span class="resultValue" tabindex="0">${result}</span><span class="resultInfo" role="tooltip">${lines.map((x) => "<span>" + esc(x) + "</span>").join("")}</span></span>`;
 }
 const box = document.querySelector("#bulletin");
-for (const el of [box, document.querySelector("#dialog")]) {
-  el.addEventListener("click", inspect);
-  el.addEventListener("keydown", inspect);
-}
 let pending = [],
   seen = new Set(),
   active = null,
@@ -81,6 +53,7 @@ export function resetCards(g, p, room, read = []) {
   pending = [];
   restoredPolicy = p.policy?.day;
   restoredService = p.serviceNotice?.day;
+  restoredExam = p.exam?.day;
   storage = scope;
   seen = new Set(
     storage ? JSON.parse(sessionStorage.getItem(storage) || "[]") : read,
@@ -102,6 +75,7 @@ function closeCard() {
   if (active.building?.rewardSeq)
     document.dispatchEvent(new Event("serviceRead"));
   if (!storage) document.dispatchEvent(new Event("readStory"));
+  if (active.target != null && pending[0]?.target == null) showWork(null);
   active = null;
   hideCard();
   pump();
@@ -110,6 +84,8 @@ function closeCard() {
 box.onclick = (e) => {
   if (e.defaultPrevented) return;
   e.stopPropagation();
+  if (e.target.closest(".resultInfo")) return;
+  if (active?.explicit && !e.target.closest(".receiptContinue")) return;
   closeCard();
 };
 box.oncancel = (e) => {
@@ -154,11 +130,27 @@ function pump() {
         return;
       }
     }
+    if (next.target != null) {
+      next.showAt ??=
+        performance.now() + showWork(next.target, !!next.building);
+      const wait = next.showAt - performance.now();
+      if (wait > 0) {
+        task = setTimeout(pump, Math.ceil(wait));
+        return;
+      }
+    }
     active = pending.shift();
 
     box.removeAttribute("popover");
     box.className = "tone" + active.tone;
-    box.innerHTML = active.html;
+    box.classList.toggle("workReceipt", active.target != null);
+    box.innerHTML = active.explicit
+      ? active.html.replace(
+          continueHint,
+          '<button class="receiptContinue ok" disabled>请稍候</button>',
+        )
+      : active.html;
+
     const c = box.querySelector("canvas");
     if (active.building) {
       const { kind, level } = active.building;
@@ -171,6 +163,7 @@ function pump() {
       );
     } else if (c) drawReaction(c, active.role, active.tone);
     box.showModal();
+    box.focus({ preventScroll: true });
     box.scrollTop = 0;
     protect(box);
   }
@@ -217,9 +210,9 @@ function label(c) {
         ["幸运", "厄运", "普通"][c.tone];
 }
 import { fx, quiet } from "./motion.js";
-import { serviceDice } from "./map.js";
+import { serviceDice, showWork } from "./map.js";
 import { insuranceStatus } from "./insurance.js";
-let restoredPolicy, restoredService;
+let restoredPolicy, restoredService, restoredExam;
 export const receiptPending = () =>
   !!active?.receipt || pending.some((x) => x.receipt);
 const receiptChange = () => document.dispatchEvent(new Event("receiptChange"));
@@ -231,6 +224,7 @@ export function announce(g, p, esc, blocked = false) {
   (p.eventNotices || []).forEach((msg, i) =>
     push({
       key: `event/${g.round}/${i}`,
+      explicit: true,
       tone: 0,
       html: `<b>街坊来信</b><p>${esc(msg)}</p>${continueHint}`,
     }),
@@ -272,6 +266,8 @@ export function announce(g, p, esc, blocked = false) {
     p.workReport.lines.forEach((line, i) =>
       push({
         key: `work/${g.round}/${i}`,
+        target: p.workReport.targets?.[i],
+        receipt: true,
         tone: 2,
         html: `<small>建筑公司 · 第 ${g.round} 天</small><h2>你的施工订单</h2><p>${esc(line)}</p>${continueHint}`,
       }),
@@ -281,8 +277,12 @@ export function announce(g, p, esc, blocked = false) {
     const s = p.serviceNotice;
     push({
       key: "visit/" + s.day,
+      target: s.target,
+      explicit: s.target == null,
       receipt: true,
-      label: ["住宿骰", "购物骰", "施工骰", "研发骰"][s.kind],
+      label: ["住宿骰", "购物骰", "施工骰", "研发骰", null, null, "学习骰"][
+        s.kind
+      ],
       die: s.day === restoredService ? null : s.die,
       delay:
         !quiet() && s.day !== restoredService && p.deal?.day === s.day
@@ -296,10 +296,14 @@ export function announce(g, p, esc, blocked = false) {
         <section class="visitReceipt">${summary(s, esc)}<p class="paid">${esc(s.payment)}</p></section>${continueHint}`,
     });
   }
-  if (p.exam?.day === g.round) {
+  if (p.exam?.day >= g.round - 1) {
     const { level, die, points, chance, passed } = p.exam;
     push({
-      key: "exam/" + g.round,
+      key: "exam/" + p.exam.day,
+      receipt: true,
+      explicit: true,
+      label: "学习骰",
+      die: p.exam.day === restoredExam ? null : die,
       tone: 0,
       html: `<div class="charged"><small>${cityFor(g).name}夜校 · 林老师的成绩单</small><h2>${die ? (passed ? "恭喜你升学了！" : "这次没通过，进度已保留") : "你已读完博士，今天回校分享经验"}</h2>${die ? `<p>你掷出了 ${die} 点，学习进度达到 ${points} 点。这次有 ${chance}% 的机会升学。</p><p>${passed ? "升学后，学习进度从 0 点重新算。" : "下次来夜校，从这次的进度接着学。"}</p>` : ""}<strong>${degrees[level]} · 每周补贴 ¥${level * 100}</strong></div>${continueHint}`,
     });
@@ -345,6 +349,7 @@ export function announce(g, p, esc, blocked = false) {
       continueHint;
     push({
       key: c.key,
+      explicit: true,
       html,
       tone: c.blocked || c.protectedLot || (c.covered && c.player) ? 2 : c.tone,
       role: c.role ?? p.role,
@@ -357,6 +362,7 @@ export function announce(g, p, esc, blocked = false) {
     if (rows.length)
       push({
         key: group + "/" + g.round + "/" + rows.join("|"),
+        explicit: true,
         html:
           `<b>${group === "city" ? "全城公告" : "与你有关的消息"}</b>` +
           rows.map((s) => `<p>${esc(s)}</p>`).join("") +

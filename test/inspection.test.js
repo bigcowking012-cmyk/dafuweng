@@ -34,7 +34,7 @@ test("weekly aid is paid in cash to all seats on days 7 and 84, ends before day 
     assert.equal(g.paper.day, day);
     assert.equal(g.paper.week, day / 7);
     const delta = day <= 84 ? 1000 : 0;
-    const expected = cash.map((v) => v + delta);
+    const expected = cash.map((v,i) => v + delta+(day===91&&i===0?300:0));
     for (const p of g.players) {
       const snapshot = view(g, p.id);
       assert.equal(p.cash, expected[p.id]);

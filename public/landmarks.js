@@ -1,3 +1,4 @@
+import { signText } from "./street-art.js";
 // All silhouettes use a shared ground line at y=102, in a 176 × 116 frame.
 const cache = new Map();
 export const landmarkId = (kind, level) => "tower-" + kind + "-" + level;
@@ -49,11 +50,16 @@ export function landmark(kind, level = 1) {
     paint(fill, color, width);
   }
   function label(x, y, msg, size, color = cream) {
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.font = "1000 " + size + "px sans-serif";
-    c.fillStyle = color;
-    c.fillText(msg, x, y);
+    signText(
+      c,
+      msg,
+      x,
+      y,
+      size,
+      color,
+      msg === "HOTEL" ? 43 : msg === "MALL" ? 60 : 65,
+      size,
+    );
   }
   function wing(x, y, w, h, wall, roof, rows = 0) {
     line(
@@ -233,6 +239,49 @@ export function landmark(kind, level = 1) {
       for (const x of [56, 107]) rect(x, 82, 11, 19, blue);
       rect(51, 77, 72, 15, red, 6);
       label(87, 85, "欢乐园", 12);
+    } else if (kind === 6) {
+      // A terraced academy with reading rooms, an open book and mortarboard.
+      const roof = 54 - l * 5;
+      if (l >= 2) wing(22, 64 - 4 * l, 32, 36 + 4 * l, cream, teal, l - 1);
+      if (l >= 3) wing(119, 64 - 4 * l, 30, 36 + 4 * l, cream, teal, l - 1);
+      if (l >= 4) flag(133, 26, red);
+      wing(48, roof + 7, 77, 93 - roof, cream, navy);
+      glass(54, roof + 16, 65, 67 - roof);
+      rect(47, 66, 80, 18, teal, 5);
+      label(87, 75, "培训机构", 13);
+      door(87);
+      for (const side of [-1, 1])
+        line(
+          [
+            87,
+            roof + 1,
+            87 + side * 11,
+            roof - 4,
+            87 + side * 23,
+            roof - 4,
+            87 + side * 23,
+            roof + 10,
+            87 + side * 11,
+            roof + 10,
+            87,
+            roof + 14,
+          ],
+          ink,
+          2,
+          cream,
+        );
+      rect(75, roof - 14, 24, 11, blue, 3);
+      line(
+        [61, roof - 15, 87, roof - 25, 113, roof - 15, 87, roof - 6],
+        ink,
+        2.4,
+        navy,
+      );
+      line([87, roof - 15, 109, roof - 12, 109, roof - 2], gold, 2.5);
+      circle(109, roof - 2, 3, gold);
+      tree(34, 98);
+      tree(139, 98);
+      if (l === 5) for (const x of [58, 116]) circle(x, 75, 3, gold, null);
     } else {
       if (l >= 3) wing(65, 73 - 9 * l, 55, 30 + 9 * l, cream, red, l - 1);
       if (l === 5) {

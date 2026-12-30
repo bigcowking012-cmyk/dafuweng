@@ -313,13 +313,33 @@ export function venue(kind, city = "晴港") {
     ball(60, 22, 13, gold);
     path("M60 13l3 6 6 1-5 5 1 6-5-3-6 3 1-6-5-5 7-1Z", ivory, "#ba6518", 1.2);
   }
-  rect(30, 74, 60, 24, 7, trim, ink, 2);
-  rect(32, 75, 56, 21, 6, null, ivory, 1.4);
-  c.font = '900 16px "Noto Sans CJK SC",sans-serif';
-  c.fillStyle = ivory;
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.fillText(title, 60, 85);
+  const width = Math.max(60, title.length * 16 + 16);
+  rect(60 - width / 2, 74, width, 24, 7, trim, ink, 2);
+  rect(62 - width / 2, 75.5, width - 4, 21, 6, null, ivory, 1.4);
+  signText(c, title, 60, 86, 16, ivory, width - 12, 16);
   grounds.set(key, site);
   return site;
+}
+
+// Fit the painted glyphs, including CJK descenders, inside the actual sign.
+export function signText(c, title, x, y, size, color, w, h) {
+  c.save();
+  c.textAlign = "center";
+  c.textBaseline = "alphabetic";
+  c.font = `900 ${size}px "Noto Sans CJK SC",sans-serif`;
+  const m = c.measureText(title);
+  const scale = Math.min(
+    1,
+    w / Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight),
+    h / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent),
+  );
+  c.translate(x, y);
+  c.scale(scale, scale);
+  c.fillStyle = color;
+  c.fillText(
+    title,
+    (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2,
+    (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2,
+  );
+  c.restore();
 }

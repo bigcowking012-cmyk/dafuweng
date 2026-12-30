@@ -35,15 +35,13 @@ export function syncGuard(el) {
     'button:is([data-cmd="close"],[data-cmd="introAck"],[data-cmd="ack"],[aria-label="关闭事件"])',
   ))
     b.disabled = locked;
+  const proceed = el.querySelector(".receiptContinue");
+  if (proceed) {
+    proceed.disabled = locked;
+    proceed.textContent = locked ? "请稍候" : "继续";
+  }
   const hint = el.querySelector(".continueHint");
-  if (hint)
-    hint.textContent = locked
-      ? "请稍候"
-      : el.querySelector(".visitReceipt details")
-        ? "可展开详情，点击其他位置继续"
-        : el.querySelector(".resultValue")
-          ? "点下划线查看详情，点其他位置继续"
-          : "点击任意位置继续";
+  if (hint) hint.textContent = locked ? "请稍候" : "点击任意位置继续";
 }
 export function release(el) {
   clearTimeout(locks.get(el)?.timer);
@@ -166,9 +164,15 @@ export function newspaper(g, p, archive = false) {
   if (!w || w.day !== r?.day) return "";
   return `<div class="paper">${panorama("weekly")}<div class="paperKicker">${cityFor(g).name}市　/　第 ${w.week} 周　·　第 ${w.day - tuning.week + 1}～${w.day} 天</div>
  <div class="aid"><b>学历补贴　+${money(r.education || 0)}</b><span>${degrees[r.degree || 0]} · 每级每周 100 元</span></div>
- ${r.subsidy ? `<div class="aid"><b>城市扶持补贴　+${money(r.subsidy)}</b><span>已发到你的现金账户 · 第 ${w.week}/${aid.weeks} 周${w.week === aid.weeks ? " · 扶持期结束" : ""}</span></div>` : ""}
+ ${r.subsidy ? `<div class="aid"><b>城市扶持补贴　+${money(r.subsidy)}</b><span>已发到你的现金账户 · 第 ${w.week}/${aid.weeks} 周${w.week === aid.weeks ? " · 普惠最后一周" : ""}</span></div>` : ""}
+ ${
+   w.support
+     ? `<div class="aid"><b>现金扶持　${esc(g.players[w.support.receiver].name)} +${money(w.support.cash)}</b><span>${r.grant ? "已发到你的现金账户" : "已到账"}</span></div>
+ <div class="aid"><b>减租扶持　${w.support.count ? esc(g.players[w.support.tenant].name) + " · 减租券 ×" + w.support.count : "本周未发券"}</b><span>${r.vouchers ? "已放入你的道具栏" : ""}</span></div>`
+     : ""
+ }
  ${w.policy ? `<div class="aid">新周政策 · ${esc(w.policy)}</div>` : ""}<h3>本周关注</h3>${w.stories.map((s) => "<p>" + esc(s) + "</p>").join("")}
- <div class="figures"><div>工厂分红已存入银行<strong>+${money(r.dividend)}</strong></div><div>利息已存入银行<strong>+${money(r.interest)}</strong></div></div>
+ <div class="figures"><div>工厂分红已存入银行<strong>+${money(r.dividend || 0)}</strong></div><div>利息已存入银行<strong>+${money(r.interest || 0)}</strong></div></div>
  ${archive && w.featured != null && !g.over ? btn("查看这家工厂", "firm:" + w.featured, "full") : ""}${r.detail.map((s) => "<p>" + esc(s) + "</p>").join("")}</div>`;
 }
 function schedule(fn, delay) {

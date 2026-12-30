@@ -308,6 +308,7 @@ function launch(g, p, n, id, now) {
   const vehicle = !id && powered(g, p);
   p.rolledAt = now;
   p.moveId = id || "";
+  if (["turn", "teleport", "home"].includes(id)) delete p.hotelExit;
   if (id === "teleport" || id === "stay" || id === "home") {
     p.roll = 1;
     if (id !== "stay") {
@@ -332,6 +333,7 @@ function launch(g, p, n, id, now) {
     }
     return true;
   }
+
   if (id === "turn") {
     p.direction = p.from;
     p.from = null;

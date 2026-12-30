@@ -5247,19 +5247,6 @@ html.guides .bidFloat {
   vertical-align: middle;
   margin-right: 7px;
 }
-#bulletin .visitReceipt details {
-  color: #195565;
-  margin: 8px 14px;
-  font-size: 14px;
-}
-#bulletin .visitReceipt summary {
-  cursor: pointer;
-  font-weight: 700;
-}
-#bulletin .visitReceipt .explain {
-  font-size: 14px;
-  color: #33556a;
-}
 @media (max-height: 760px) {
   #bulletin:has(.visitReceipt) .venuePic {
     width: 137px;
@@ -6159,7 +6146,7 @@ html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
   }
 }
 
-/* The result is always visible. Only the underlined value pins the details. */
+/* Keep the result readable while its explanation is visible. */
 .resultNote {
   display: block;
   position: relative;
@@ -6211,17 +6198,6 @@ html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
   margin-top: 6px;
   padding-top: 6px;
 }
-.resultNote:not(.folded) .resultValue:hover + .resultInfo,
-.resultValue[aria-expanded="true"] + .resultInfo {
-  display: grid;
-}
-.resultValue[aria-expanded="true"] {
-  color: #fff;
-  cursor: pointer;
-}
-.resultNote:has([aria-expanded="true"]) {
-  background: #126c6b;
-}
 .journal .resultNote {
   margin: 6px 0;
 }
@@ -6262,7 +6238,27 @@ html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
   cursor: pointer;
   font-weight: 700;
 }
-/* A hover preview must not trap a pointer heading back to the story. */
-.resultValue[aria-expanded="false"] + .resultInfo {
-  pointer-events: none;
+#bulletin:has(.receiptContinue) { cursor: default; }
+@media (min-width: 990px) {
+  #bulletin.workReceipt[open] {
+    width: min(430px, 39vw);
+    margin-right: 4vw;
+  }
 }
+
+#bulletin .receiptContinue { min-width: 148px; margin: 12px auto 0; display: block; font-size: 17px; }
+#bulletin .receiptContinue:disabled { color:#e9f2f4; background:#738e97; box-shadow:none; border-color:#627c84; }
+.resultNote:hover .resultInfo, .resultValue:focus-visible + .resultInfo { display:grid; }
+.resultNote::before { content:""; position:absolute; inset:-6px 0 100%; }
+#tvTuner:not([hidden]) {
+ position:absolute; z-index:6; left:calc(50% + var(--offset));top:calc(50% + var(--top));transform:translate(-50%,5px);
+ display:flex;align-items:center;gap:6px; padding:4px 7px; border-radius:9px; background:#14324c;color:#ffdd84;
+ font-size:13px; font-weight:bold;box-shadow:0 2px 0 #071f31;
+}
+#tvTuner select {width:112px;padding:3px 4px;min-height:24px;font:inherit;background:#fffae9;color:#183957;border-radius:6px;}
+#roomTV[aria-expanded="true"] + #tvTuner { top:12px;left:50cqw;font-size:16px; }
+#roomTV[aria-expanded="true"] + #tvTuner select {width:166px;}
+#ranks:has(.rank:nth-child(7)) .rank {min-height:32px; padding:2px 6px;gap:4px;}
+#ranks:has(.rank:nth-child(7)) .rank canvas {width:30px;height:30px;}
+#ranks:has(.rank:nth-child(7)) {max-height:49svh;overflow:auto;}
+#dialog .kinds:has(.kindTile:nth-child(7)) {grid-template-columns:repeat(4,minmax(0,1fr));}

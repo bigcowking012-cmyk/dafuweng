@@ -106,6 +106,7 @@ import {
   purchaseOpen,
   upgradeOpen,
   defaultDays,
+  maxPlayers,
   extensionDays,
   joinSeconds,
   bidSeconds,
@@ -173,7 +174,22 @@ function toast(text) {
 let lastVisit = "",
   roomLimit = defaultDays;
 let diceGranted = false;
-let soloRole = 0;
+let soloRole = 0,
+  soloCount = 4,
+  roomCapacity = maxPlayers,
+  chosenCount = 4;
+function seatPicker(online = false, count = soloCount) {
+  return `<label class="seatPicker">${online ? "房间上限" : "参战人数"}<select id="${online ? "roomCapacity" : "soloCount"}">${Array.from(
+    { length: maxPlayers },
+    (_, i) => i + 1,
+  )
+    .slice(online ? 1 : 0)
+    .map(
+      (n) =>
+        `<option value="${n}" ${n === count ? "selected" : ""}>${online ? n + " 人" : n === 1 ? "仅自己 · 测试" : n + " 人 · 我与 " + (n - 1) + " 位电脑对手"}</option>`,
+    )
+    .join("")}</select></label>`;
+}
 try {
   const saved = Number(localStorage.getItem("seaside-role"));
   if (Number.isInteger(saved) && roles[saved]) soloRole = saved;
@@ -214,6 +230,7 @@ function autoSave(first = false) {
   try {
     const old = slot("auto");
     if (!first && old !== lastWrite) return;
+    if (old && old !== lastWrite) unpack(old);
     if (replaceOnPlay && old) storeSave("backup", old);
     replaceOnPlay = false;
     const raw = currentSave();
@@ -221,7 +238,7 @@ function autoSave(first = false) {
     lastWrite = raw;
     autoFailed = false;
   } catch {
-    if (!autoFailed) toast("无法自动保存，请在「存档」中导出当前进度。");
+    if (!autoFailed) toast("无法自动保存，请检查旧档或导出当前进度。");
     autoFailed = true;
   }
 }
@@ -238,8 +255,10 @@ function restoreSolo(raw) {
   };
   try {
     if (autoActive) storeSave("backup", currentSave());
-    else if (slot("auto") && slot("auto") !== raw)
+    else if (slot("auto") && slot("auto") !== raw) {
+      unpack(slot("auto"));
       storeSave("backup", slot("auto"));
+    }
   } catch {
     if (autoActive)
       return toast("备份当前进度失败，请先导出当前局并释放浏览器空间。");
@@ -414,15 +433,20 @@ function solo(limit = defaultDays, mapId = soloMap, saved = null) {
   resetMap = true;
   seenNotice = seenResult = 0;
   seenCall = "";
-  // Rotate the three local opponents through the full cast without changing seat count.
-  const lineup = [
-    soloRole,
-    ...(mapId === "maple"
-      ? [11, 12, 7, 3].filter((i) => i !== soloRole).slice(0, 3)
-      : [1, 2, 3].map(
-          (i) => (soloRole + Math.floor((i * roles.length) / 4)) % roles.length,
-        )),
-  ];
+  if (saved) soloCount = saved.g.players.length;
+  const preferred =
+    mapId === "maple"
+      ? [11, 12, 7, 3]
+      : Array.from(
+          { length: soloCount - 1 },
+          (_, i) =>
+            (soloRole + Math.floor(((i + 1) * roles.length) / soloCount)) %
+            roles.length,
+        );
+  const lineup = [...new Set([soloRole, ...preferred, ...roles.keys()])].slice(
+    0,
+    soloCount,
+  );
   g =
     saved?.g ??
     game(
@@ -581,6 +605,7 @@ function join(id, key) {
         key,
         seconds,
         limit: roomLimit,
+        capacity: roomCapacity,
         mapId: roomMap,
       }),
     );
@@ -621,6 +646,7 @@ function join(id, key) {
     seats = m.seats;
     seconds = m.seconds;
     roomLimit = m.limit;
+    roomCapacity = m.capacity ?? maxPlayers;
     roomMap = m.mapId;
     until = Date.now() + m.left;
     offset = m.now - Date.now();
@@ -1667,10 +1693,18 @@ function picker(current, inRoom) {
 }
 let selectedTown = "bay";
 dlg.addEventListener("change", (e) => {
-  if (e.target.name === "town" && popup === "characters") {
+  if (
+    (e.target.name === "town" || e.target.id === "soloCount") &&
+    popup === "characters"
+  ) {
+    chosenCount = +$("#soloCount").value;
     selectedTown = town();
     dlg.querySelector('[data-cmd="enterTown"]').textContent =
-      selectedTown === soloMap ? "进入棋盘" : "在新城市重新开局";
+      selectedTown === soloMap
+        ? chosenCount === soloCount
+          ? "进入棋盘"
+          : "按新人数重新开局"
+        : "在新城市重新开局";
   }
 });
 function refresh() {
@@ -1874,7 +1908,7 @@ function refresh() {
           ? btn("选择城市和角色", "mode", "full")
           : "") +
         `<h3>先走一圈</h3>
-<p>所有人一起行动。一回合就是一天。选好方向，掷骰出发，办完事情点「结束回合」。单人局有三位电脑对手，好友房可以设倒计时，超时系统会替你掷骰。</p>
+<p>所有人一起行动。一回合就是一天。选好方向，掷骰出发，办完事情点「结束回合」。单人局可以选择 0～7 位电脑对手，好友房可以设倒计时，超时系统会替你掷骰。</p>
 <p>停在岔路口，下次出发前点箭头选路。途中经过岔路，系统随机选路。拖动地图看四周，用右下角的＋和−缩放，点「回位」看自己。也可以用滚轮和空格键。点小地图或玩家头像也能定位。</p>
 <p>${g.roadVersion === 2 ? "从月洞桥起点往右走 3 步到纸伞巷，往左走 3 步到木排巷。南边的乌篷渡免费，两个码头之间只走 1 步，正好停在码头就等下次再过河。" : g.mapId === "maple" ? "从灯市区出发，向上走 2 步就到纸伞巷的银行。向下沿鱼灯巡游路走 5 步，就能在米仓巷路口选择下一次往哪走。" : "想试试买道具？从起点选北岸环路，用遥控骰走 4 步。在银行办完事继续走，就能到道具商城。想试试投资？选北湾近道走 5 步，路上经过工厂交易所，最后停在命运格。"}</p>
 <h3>路过和停下，有什么区别？</h3>
@@ -1899,7 +1933,8 @@ function refresh() {
 <h3>投资和周报</h3>
 <p>投资用存款，每份占 5%。工厂买入免手续费，卖出收 ${factorySellRate / 100}%。路过工厂交易所最多交易 ${factoryLimit(true)} 份，停下最多 ${factoryLimit(false)} 份，所有工厂的买入和卖出加在一起算。每 7 天重估一次，按分红当天开始时持有的份数分钱。工厂连续亏损也可能倒闭。</p>
 <p>当天行动结束前，随时可以买卖股票，买卖都收手续费，${stockFeeText}。股票和工厂份额确认后立即成交，不能撤单。每天结束时更新股价。</p>
-<p>每周按日均存款发利息，周利率 ${tuning.bankRate * 100}%。前 12 周每人每周另领 1,000 元现金。停在南岸夜校能免费考试，每升一级，每周多领 100 元，最高博士。</p>
+<p>每周按日均存款发利息，周利率 ${tuning.bankRate * 100}%。前 12 周每人每周另领 1,000 元现金。从第 13 周起，现金靠后的玩家有机会领现金，净资产靠后的玩家有机会领减租券。</p>
+<p>培训机构能加快学习进度，升学要去夜校免费考试。每升一级，每周多领 100 元，最高博士。</p>
 <p>开局每人有 15,000 元现金和 12,000 元存款，另有 36,000 元现金和 36,000 元存款由所有人平分。最后按净资产排名，未还贷款要扣掉。</p>
 <p>周末结算后，现金加存款仍为负数，市里会随机收购一处符合条件的地产，按估价的 75% 付钱，再公开拍卖。新一周第一天收到周报，点底栏「周报」可以重看。</p>` +
         btn(
@@ -1922,6 +1957,7 @@ function refresh() {
       "重新开始？",
       "<p>新局首次操作后，上一份自动存档会移到「上次切换前」。手动存档不受影响。</p>" +
         mapPicker(soloMap) +
+        seatPicker() +
         btn(defaultDays + " 天 · 可续战", "solo", "gold full") +
         btn("无限回合", "endless", "full"),
     );
@@ -1973,15 +2009,20 @@ function refresh() {
   if (popup === "offline")
     panel(
       "单人离线版",
-      "<p>好友联机需要运行 Node.js 房间服务。当前离线文件可以直接和三位电脑对手完成一局。</p>",
+      "<p>好友联机需要运行 Node.js 房间服务。当前离线文件可以选择最多七位电脑对手完成一局。</p>",
     );
   if (popup === "characters")
     panel(
       "城市与角色",
       mapPicker(selectedTown) +
+        seatPicker(false, chosenCount) +
         picker(soloRole, false) +
         btn(
-          selectedTown === soloMap ? "进入棋盘" : "在新城市重新开局",
+          selectedTown === soloMap
+            ? chosenCount === soloCount
+              ? "进入棋盘"
+              : "按新人数重新开局"
+            : "在新城市重新开局",
           "enterTown",
           "gold full",
         ),
@@ -2004,11 +2045,12 @@ function refresh() {
             "gold full",
           )
         : "") +
-        '<p>2–6 人 · 开局后服务器自动保存。下次请用同一浏览器和网址回房。</p><label>昵称<input id="nick" maxlength="8" placeholder="取个名字"></label><label>加入房间<input id="room" maxlength="6" placeholder="输入六位房间号" value="' +
+        '<p>2–8 人 · 开局后服务器自动保存。下次请用同一浏览器和网址回房。</p><label>昵称<input id="nick" maxlength="8" placeholder="取个名字"></label><label>加入房间<input id="room" maxlength="6" placeholder="输入六位房间号" value="' +
         esc(new URLSearchParams(location.search).get("room") || "") +
         '"></label>' +
         btn("加入房间", "join", "ok full") +
         mapPicker(soloMap) +
+        seatPicker(true, maxPlayers) +
         '<hr><label>总天数<select id="limit"><option value="' +
         defaultDays +
         '">' +
@@ -2039,7 +2081,9 @@ function refresh() {
         (seconds ? seconds + " 秒" : "不限时") +
         "　" +
         seats.length +
-        " / 6 人</p>" +
+        " / " +
+        roomCapacity +
+        " 人</p>" +
         (pausedDay
           ? `<div class="saveHeading"><strong>第 ${pausedDay} 天 · 游戏已暂停</strong><small>${roomError ? "保存失败，请先不要退出。" : "计时已冻结。请通知朋友用原浏览器返回本房间，等人到齐后再继续。"}</small></div>`
           : popup === "lobby"
@@ -2254,11 +2298,13 @@ function click(e) {
   }
   if (cmd === "mode") {
     selectedTown = soloMap;
+    chosenCount = soloCount;
     open("characters");
     return;
   }
   if (cmd === "enterTown") {
-    if (selectedTown !== soloMap) {
+    if (selectedTown !== soloMap || chosenCount !== soloCount) {
+      soloCount = chosenCount;
       solo(g.limit, selectedTown);
       autoSave(true);
     } else close();
@@ -2395,6 +2441,7 @@ function click(e) {
     open(location.protocol === "file:" ? "offline" : code ? "info" : "friends");
   else if (cmd === "create" || cmd === "join") {
     name = $("#nick").value.trim();
+    roomCapacity = +$("#roomCapacity").value;
     seconds = +$("#seconds").value;
     roomLimit = +$("#limit").value;
     roomMap = town();
@@ -2410,6 +2457,7 @@ function click(e) {
       .then(() => toast("已复制邀请链接"))
       .catch(() => toast("房间号 " + code));
   else if (cmd === "endless" || cmd === "solo") {
+    soloCount = +$("#soloCount")?.value || soloCount;
     solo(cmd === "solo" ? defaultDays : 0, town());
     autoSave(true);
   } else open(cmd, arg == null ? null : n);

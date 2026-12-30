@@ -248,7 +248,7 @@ test("each large business triggers only on landing, no periodic payments or prod
     send(g, 1, "roll", 3);
     assert.equal(a.bank, start);
     send(g, 2, "roll", 5);
-    assert.equal(a.bank, start + [300, 302, 0, 390, 290, 500][k]);
+    assert.equal(a.bank, start + [300, 302, 0, 390, 290, 500, 520][k]);
     if (k === 3)
       assert.equal(
         c.cards.reduce((n, v) => n + v, 0),
@@ -376,7 +376,7 @@ test("both frontages share one sale, receipt, inactive vacant site, upgrade and 
   assert(upgradeOpen(g, a));
   assert.equal(a.cash, before);
   assert(!send(g, 0, "build"));
-  assert(!send(g, 0, "build", 0, 6));
+  assert(!send(g, 0, "build", 0, 7));
   assert(send(g, 0, "build", 0, 3));
   assert.equal(a.cash, before - 2100);
   assert.equal(t.lv, 1);

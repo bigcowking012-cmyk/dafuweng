@@ -1,3 +1,4 @@
+import { maxPlayers } from "./game.js";
 import { cityFor } from "./city.js";
 import { roles } from "./roles.js";
 import { shiftTimers } from "./snapshot.js";
@@ -32,7 +33,7 @@ export function unpack(raw) {
   if (file?.game !== "海湾大亨")
     throw Error("请选择《海湾大亨》导出的单人存档。");
   if (file.version !== 1)
-    throw Error("此存档版本不兼容，请用保存时的游戏版本打开。");
+    throw Error("此存档版本不兼容，请用原版继续或开始新局。");
   try {
     if (typeof file.data !== "string" || checksum(file.data) !== file.check)
       throw Error();
@@ -59,7 +60,8 @@ export function unpack(raw) {
       !Number.isSafeInteger(g.limit) ||
       g.limit < 0 ||
       !Array.isArray(g.players) ||
-      g.players.length !== 4 ||
+      g.players.length < 1 ||
+      g.players.length > maxPlayers ||
       !g.players.every(
         (p, i) =>
           p.id === i &&
@@ -107,6 +109,8 @@ export function slot(id) {
 }
 export function storeSave(id, raw) {
   if (!slots.includes(id)) throw Error("请选择存档位");
+  // Automatic rotation may only replace a backup we can still read.
+  if (id === "backup" && raw && slot(id)) unpack(slot(id));
   if (raw === null) localStorage.removeItem(prefix + id);
   else localStorage.setItem(prefix + id, raw);
 }

@@ -68,6 +68,7 @@ import {
   businesses,
   cost,
 } from "./city.js";
+export const maxPlayers = 8;
 export const defaultDays = 300,
   extensionDays = 50;
 export const joinSeconds = 10,
@@ -114,7 +115,12 @@ export function setupGame(
     mapId: map,
     roadVersion,
   });
-  const extra = 36000 / names.length;
+  const base = Math.floor(36000 / names.length),
+    remainder = 36000 % names.length;
+  const first = remainder ? random(names.length) : 0;
+  // Rotate the second pool so the same seat never loses both remainder yuan.
+  const extra = (id) =>
+    base + Number((id + names.length - first) % names.length < remainder);
   const players = names.map((name, id) => ({
     id,
     name,
@@ -124,8 +130,8 @@ export function setupGame(
     roadVersion,
     from: null,
     direction: null,
-    cash: openingCash + extra,
-    bank: openingBank + extra,
+    cash: openingCash + extra(id),
+    bank: openingBank + extra(id + 1),
     hold: {},
     basis: {},
     visit: null,
@@ -145,7 +151,7 @@ export function setupGame(
     notes: [],
     effect: "",
     managed: false,
-    opening: openingCash + openingBank + 2 * extra,
+    opening: openingCash + openingBank + extra(id) + extra(id + 1),
     receipts: [],
   }));
   const g = {
@@ -822,8 +828,39 @@ export function view(g, id) {
   };
 }
 export const aid = { weeks: 12, cash: 1000 };
-function publishWeek(g, log) {
-  if (g.paper?.day === g.round) return;
+// Shuffle before the stable sort so tied seats have equal access to the cutoff.
+export function supportWinner(players, score) {
+  const order = players.map((p) => ({ p, value: score(p) }));
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = random(i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const k = Math.floor(order.length / 2);
+  const pool = order.sort((a, b) => b.value - a.value).slice(order.length - k);
+  let ticket = random((k * (k + 1)) / 2);
+  return pool.find((_, i) => (ticket -= i + 1) < 0)?.p;
+}
+function targetedAid(g, log) {
+  const n = g.players.length;
+  if (n < 2) return;
+  const count = Math.floor(n / 4) + Number(random(4) < n % 4);
+  const tenant = count ? supportWinner(g.players, (p) => worth(g, p)) : null;
+  const receiver = supportWinner(g.players, (p) => p.cash);
+  const cash = 100 * n;
+  if (tenant) {
+    give(tenant, cards.half_rent, count);
+    tenant.notes.push("城市扶持 · 获得减租券 ×" + count);
+    tenant.weeklyIncome.vouchers = count;
+    log.unshift(tenant.name + "领取了 " + count + " 张减租券。");
+  }
+  post(g, receiver, cash, 0, "城市现金扶持");
+  receiver.notes.push("城市扶持 · 现金 +" + cash);
+  receiver.weeklyIncome.grant = cash;
+  log.unshift(receiver.name + "领到现金扶持 " + cash + " 元。");
+  return { count, tenant: tenant?.id, receiver: receiver.id, cash };
+}
+export function publishWeek(g, log) {
+  if (g.paper?.day === g.round || g.closing?.day === g.round) return;
   const day = g.round,
     week = day / tuning.week,
     subsidy = week <= aid.weeks ? aid.cash : 0;
@@ -906,7 +943,8 @@ function publishWeek(g, log) {
   for (const n of g.headlines || [])
     if (n.day > day - 7)
       stories.push(n.title + " · " + n.player + " · " + n.result);
-  g.closing = { day, week, stories, average, featured: featured?.id };
+  const support = week > aid.weeks ? targetedAid(g, log) : undefined;
+  g.closing = { day, week, stories, average, featured: featured?.id, support };
 }
 export function settle(g, now = Date.now()) {
   if (g.sale || g.over || Object.keys(g.auctions).length) return;

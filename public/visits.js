@@ -5,11 +5,20 @@ import { post } from "./ledger.js";
 import { hurt, openBox, fate, progress } from "./encounters.js";
 export { hurt };
 import { coverDebt, enterMarket } from "./economy.js";
-import { cityFor, random, walk, land, record, exits } from "./city.js";
+import {
+  degrees,
+  addStudy,
+  cityFor,
+  random,
+  walk,
+  land,
+  record,
+  exits,
+} from "./city.js";
 export const rules = {
   boxes: 4,
   refill: 2,
-  premium: 20,
+  premium: 30,
   insuranceDays: 5,
   loan: 3000,
   repayment: 3150,
@@ -75,7 +84,9 @@ export function buyItem(g, p, slot, serial, lockedCash) {
   p.notes.push("你花了 " + price + " 元现金买下「" + card.name + "」。");
   return true;
 }
-export const degrees = ["新生", "小学", "初中", "高中", "大学", "硕士", "博士"];
+export { degrees };
+export const examChance = (level, points) =>
+  Math.min(100, Math.round((10 - level) * (1 + points) * 10) / 10);
 export function study(g, p) {
   const level = p.degree || 0,
     max = degrees.length - 1;
@@ -85,9 +96,9 @@ export function study(g, p) {
     return;
   }
   const die = random(6) + 1,
-    points = (p.study || 0) + die,
-    chance = Math.min(100, 30 + 10 * points);
-  const passed = random(100) < chance;
+    points = addStudy(p, die),
+    chance = examChance(level, points);
+  const passed = Math.random() * 100 < chance;
   p.degree = level + Number(passed);
   p.study = passed ? 0 : points;
   p.exam = { day: g.round, level: p.degree, die, points, chance, passed };

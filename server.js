@@ -14,6 +14,7 @@ import { WebSocketServer } from "ws";
 import {
   game,
   defaultDays,
+  maxPlayers,
   act,
   settle,
   view,
@@ -69,6 +70,7 @@ const server = http.createServer(async (req, res) => {
       "notices.js",
       "motion.js",
       "roles.js",
+      "staging.js",
       "atlas.js",
       "neighborhood.js",
       "coast.png",
@@ -143,6 +145,7 @@ function sync(r) {
       host: r.host,
       seconds: r.seconds,
       limit: r.limit,
+      capacity: r.capacity ?? maxPlayers,
       now: Date.now(),
       grace: !!r.grace,
       left: Math.max(0, (r.grace || r.until) - Date.now()),
@@ -285,7 +288,9 @@ wss.on("connection", (ws, req) => {
           try {
             r = restoreRoom(a.code, a.key);
           } catch {
-            return err("房间存档无法读取，请让房主检查服务端文件");
+            return err(
+              "房间存档无法读取或版本不兼容，请用原版继续或另开新局。",
+            );
           }
           if (!r) return err("找不到房间或座位，请用上次参赛的浏览器重连");
           rooms.set(r.code, r);
@@ -300,6 +305,12 @@ wss.on("connection", (ws, req) => {
           people: [],
           mapId: a.mapId === "maple" ? "maple" : "bay",
           host: 0,
+          capacity:
+            Number.isInteger(a.capacity) &&
+            a.capacity >= 2 &&
+            a.capacity <= maxPlayers
+              ? a.capacity
+              : maxPlayers,
           limit: a.limit === 0 ? 0 : defaultDays,
           seconds: [15, 20, 30, 45, 60, 0].includes(a.seconds) ? a.seconds : 30,
           until: 0,
@@ -309,7 +320,8 @@ wss.on("connection", (ws, req) => {
       p = r.people.find((x) => x.key === a.key);
       if (!p) {
         if (r.g) return err("游戏已经开始");
-        if (r.people.length >= 6) return err("房间已满");
+        if (r.people.length >= (r.capacity ?? maxPlayers))
+          return err("房间已满");
         if (r.people.some((x) => x.name === name)) return err("昵称已使用");
         p = {
           name,

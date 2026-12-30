@@ -41,7 +41,7 @@ test("insurance receipt and log agree on the roll, cash paid and new end date", 
   assert.equal(insure(g, p), true);
   assert.equal(
     p.policy.message,
-    "掷出 3 点，已付 300 元现金。人身保险续保 15 天，保到第 35 天",
+    "掷出 3 点，已付 450 元现金。人身保险续保 15 天，保到第 35 天",
   );
   assert.equal(p.notes.at(-1), p.policy.message);
   assert.equal(
@@ -49,7 +49,7 @@ test("insurance receipt and log agree on the roll, cash paid and new end date", 
     "还剩 25 天（含今天），第 35 天结束时到期",
   );
   assert.equal(insure(g, p), false);
-  assert.equal(p.cash, cash - 300);
+  assert.equal(p.cash, cash - 450);
 });
 test("the item reference matches the timing and description on every card", () => {
   const rows = readFileSync(

@@ -2,7 +2,7 @@ import { ferryEdge } from "./river.js";
 import { canal, ferryBoat, pier, riverWater } from "./canal.js";
 import { cityFor, displayCity } from "./city.js";
 import { createScenery } from "./scenery.js";
-import { venue } from "./street-art.js";
+import { venue, signText } from "./street-art.js";
 import {
   image as itemImage,
   trapPlace,
@@ -11,6 +11,7 @@ import {
   paintMark,
   dropHint,
 } from "./road-items.js";
+import { landingGroups, stationOffset } from "./staging.js";
 import { television } from "./television.js";
 import { interior } from "./interiors.js";
 import { resting } from "./stays.js";
@@ -1200,6 +1201,7 @@ function draw(ambient = false) {
     stay = lastStay.get(id),
     duringExit = a?.out && ts < a.outside;
   const showRoom =
+    !workShot &&
     !g.sale &&
     !g.over &&
     (duringExit || (stay && !a && !anim[id]?.route?.length));
@@ -1208,12 +1210,27 @@ function draw(ambient = false) {
   if (watching) {
     overview = false;
     center = points[tv.follow(g.players, id, points)];
-  } else tv.hide();
+  } else tv.hide(!stay);
   unit = overview
     ? Math.min(w / width, h / height)
     : Math.min(w / (w < 540 ? 5.2 : 8.7), h / 6.4) * (watching ? 1.22 : zoom);
   if (!watching && focusId != null) center = { ...points[focusId] };
   if (overview) center = { x: world.width / 2, y: world.height / 2 };
+  let returned = false;
+  if (workShot) {
+    const { site, from, at, duration } = workShot;
+    const to = g.board[site]?.plot ?? points[id];
+    const progress = duration ? Math.min(1, (ts - at) / duration) : 1;
+    const k = progress * progress * (3 - 2 * progress);
+    center = {
+      x: from.x + (to.x - from.x) * k,
+      y: from.y + (to.y - from.y) * k,
+    };
+    if (site == null && progress === 1) {
+      workShot = null;
+      returned = true;
+    }
+  }
   const X = (x) => (x - center.x) * unit + w / 2,
     Y = (y) => (y - center.y) * unit + h / 2;
   c.fillStyle =
@@ -1367,6 +1384,7 @@ function draw(ambient = false) {
       if (x < -unit * 1.2 || x > w + unit * 1.2 || y < -unit || y > h + unit)
         continue;
       const lit =
+        workShot?.site === i ||
         g.sale?.site === i ||
         i === hover ||
         (!inMotion() && i === parcel(me.pos)) ||
@@ -1444,6 +1462,20 @@ function draw(ambient = false) {
           text(c, tag, x, y, r * 1.23, tag === "♛" ? "#603616" : "#fff");
         }
       }
+      if (workShot?.site === i) {
+        const radius =
+          unit * (0.56 + (quiet() ? 0 : 0.035 * Math.sin(ts / 125)));
+        c.save();
+        c.strokeStyle = "#fffac8";
+        c.lineWidth = 7;
+        c.beginPath();
+        c.roundRect(-radius, -radius, 2 * radius, 2 * radius, unit * 0.17);
+        c.stroke();
+        c.strokeStyle = "#f59c09";
+        c.lineWidth = 4;
+        c.stroke();
+        c.restore();
+      }
       if (fx && !overview) {
         c.scale(unit / 100, unit / 100);
         effect(c, age, fx.build, t.big, fx.special, fx.gain);
@@ -1509,7 +1541,7 @@ function draw(ambient = false) {
           insurance: "保险公司",
         }[key];
         box(c, -34, 19, 68, 16, 5, ink, "#fff6c7", 1);
-        text(c, label, 0, 27, 11, "#ffefb0");
+        signText(c, label, 0, 27, 11, "#ffefb0", 60, 12);
       }
       c.restore();
     }
@@ -1671,13 +1703,7 @@ function draw(ambient = false) {
     exitButton(c, arrow(me.pos, i), i === preview, pulse);
     c.restore();
   }
-  // Also group players following exactly the same route during simultaneous rolls.
-  const groups = new Map();
-  points.forEach((q, i) => {
-    const key = Math.round(q.x * 2) + "/" + Math.round(q.y * 2);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(i);
-  });
+  const groups = landingGroups(g.players, points, anim, ts);
   for (const group of groups.values())
     group
       .sort((a, b) => Number(a === id) - Number(b === id))
@@ -1685,9 +1711,7 @@ function draw(ambient = false) {
         const p = g.players[i],
           q = points[i],
           n = group.length;
-        const cols = n === 3 || n === 4 ? 2 : 3,
-          row = Math.floor(rank / cols),
-          count = Math.min(cols, n - row * cols);
+
         const s = Math.max(
           overview ? 16 : 26,
           unit *
@@ -1699,10 +1723,13 @@ function draw(ambient = false) {
                   ? 0.53
                   : n === 4
                     ? 0.5
-                    : 0.45),
+                    : n > 6
+                      ? 0.38
+                      : 0.45),
         );
-        const x = X(q.x) + ((rank % cols) - (count - 1) / 2) * s * 0.98;
-        const y = Y(q.y) + (n >= 3 ? (row - 0.5) * s * 1.02 : 0);
+        const [dx, dy] = stationOffset(n, rank);
+        const x = X(q.x) + dx * s,
+          y = Y(q.y) + dy * s;
         actorPoints[i] = { x, y };
         if (q.indoors && !overview) {
           const d = Math.max(24, s * 0.48);
@@ -2011,6 +2038,8 @@ function draw(ambient = false) {
   for (const [k, e] of expressions)
     if ((ts - e.at) * motion.speed >= 1150) expressions.delete(k);
   if (
+    returned ||
+    (workShot && ts < workShot.at + workShot.duration + 1000) ||
     ts < serviceUntil ||
     landed ||
     doors.size ||
@@ -2043,9 +2072,32 @@ function draw(ambient = false) {
     map.dispatchEvent(new Event("allArrived"));
   if (landed) map.dispatchEvent(new Event("arrived"));
 }
+let workShot = null;
+export function showWork(site, renovated = false) {
+  if (!g || g.sale || (site == null && !workShot)) return 0;
+  const t = g.board[site];
+  const duration = quiet() ? 0 : 550 / motion.speed;
+  workShot = { site, from: { ...center }, at: performance.now(), duration };
+  focusId = id;
+  overview = false;
+  touring = false;
+  hover = -1;
+  if (t && enabled("building") && !renovated)
+    changes.set(site, {
+      at: workShot.at + duration,
+      build: true,
+      special: true,
+    });
+  draw();
+  return duration + (quiet() ? 0 : 1050 / motion.speed);
+}
 let savedCamera = null;
 export function updateMap(newGame, me, reset) {
-  if (reset) savedCamera = null;
+  if (reset || newGame.sale) workShot = null;
+  if (reset) {
+    savedCamera = null;
+    tv.hide();
+  }
   if (reset || newGame.players[me].ready || newGame.sale || newGame.over)
     warping = false;
   loadMap(newGame);

@@ -185,10 +185,10 @@ test("insurance waits for each buyer, owner or tenant and never requires a secon
         assert(send(p, "decline", 0, p.pos));
       else assert(send(p, path));
     }
-    assert.equal(p.policy.premium, 400);
+    assert.equal(p.policy.premium, 600);
     assert.equal(
       p.cash,
-      start - 400 - (p.deal?.amount ?? p.rentSlip?.amount ?? 0),
+      start - 600 - (p.deal?.amount ?? p.rentSlip?.amount ?? 0),
     );
     assert.equal(p.roll, 1);
     assert(!send(p, "insure"));
@@ -201,7 +201,7 @@ test("insurance waits for each buyer, owner or tenant and never requires a secon
     }
     assert(send(p, "ready"));
     assert.equal(reload(g).players[0].cash, p.cash);
-    assert.equal(g.insurance.premiums, path === "buy" ? 800 : 400);
+    assert.equal(g.insurance.premiums, path === "buy" ? 1200 : 600);
   }
 });
 test("hotel faces, coupons and consecutive indoor days survive reloading", (ctx) => {
