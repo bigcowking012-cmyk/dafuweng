@@ -33,22 +33,27 @@ const blocks = [
     980,
   ],
 ];
-export function autumnLayout({ streets, districts, tiles, roads, add }) {
+export function mapleStreets(streets, districts) {
   blocks.forEach(([name, names, trait, pop, ec], d) => {
     districts[d] = name + "区";
-    names
-      .split(" ")
-      .forEach((street, j) =>
-        Object.assign(streets[7 * d + j], {
-          name: street,
-          trait,
-          pop: j >= 5 ? 0 : pop + j * 55,
-          ec: ec + 2 * j,
-          type: (2 * d + j + 1) % 3,
-        }),
-      );
+    names.split(" ").forEach((street, j) =>
+      Object.assign(streets[7 * d + j], {
+        name: street,
+        trait,
+        pop: j >= 5 ? 0 : pop + j * 55,
+        ec: ec + 2 * j,
+        type: (2 * d + j + 1) % 3,
+      }),
+    );
   });
   Object.assign(streets[28], { name: "月洞桥戏楼", trait: "水上戏台", d: 2 });
+}
+export const maplePrice = (t) =>
+  t.big
+    ? 2350 + 100 * t.d
+    : blocks[t.d][5] + (t.street % 7) * 70 + t.number * 30;
+export function autumnLayout({ streets, districts, tiles, roads, add }) {
+  mapleStreets(streets, districts);
   const paths = [
     "茶山长街",
     "灯河东岸",
@@ -81,9 +86,7 @@ export function autumnLayout({ streets, districts, tiles, roads, add }) {
   for (const t of tiles) {
     if (t.price) {
       t.name = streets[t.street].name + (t.big ? "" : t.number + "号");
-      t.price = t.base = t.big
-        ? 2350 + 100 * t.d
-        : blocks[t.d][5] + (t.street % 7) * 70 + t.number * 30;
+      t.price = t.base = maplePrice(t);
     }
     // Winding banks follow the canals. Keep the building and its approach together.
     let dx = 0,

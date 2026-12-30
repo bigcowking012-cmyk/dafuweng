@@ -11,13 +11,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import WebSocket from "ws";
 
-function make(map = "bay", limit = 300) {
+function make(map = "bay", limit = 300, version) {
   const ids = [11, 12, 1, 3];
   const g = setupGame(
     ids.map((i) => roles[i].name),
     limit,
     ids,
     map,
+    version,
   );
   for (const p of g.players.slice(1)) p.auto = true;
   return g;
@@ -40,7 +41,7 @@ test("both cities preserve holdings, reports, events, roles and the debug grant"
   }
 });
 test("waiting at a bank and transfer receipt survive without a second payment", () => {
-  const g = make("maple"),
+  const g = make("maple", 300, 1),
     p = g.players[0];
   p.direction = 15;
   assert(act(g, p, { round: 1, op: "roll", n: 2 }, 2000));

@@ -308,7 +308,7 @@ function effects(g, p, key, info, now) {
       const a = drawCard(p, 0),
         b = drawCard(q, 0);
       info.partnerResult = "邻里联欢送给你一件道具「" + b.name + "」。";
-      q.notes.push(info.partnerResult);
+
       info.public = p.name + " 和 " + q.name + " 各得一件普通道具";
       return "你获得了「" + a.name + "」，" + q.name + "也领到了一件道具。";
     }),
@@ -350,7 +350,7 @@ function effects(g, p, key, info, now) {
       const works = (n) => upgrade(choose(sites.filter((t) => t.owner === n)));
       const a = works(p.id),
         b = works(id);
-      g.players[id].notes.push("邻里共建 · " + b);
+      sharedNews(g.players[id], "邻里共建 · " + b);
       return `你的${a}${g.players[id].name}的${b}`;
     }),
     street_promotion: selected(promo, (i) => {
@@ -494,6 +494,10 @@ export function fate(g, p, now = Date.now()) {
     protectedLot: info.protectedLot,
   });
   const story = tell(g, p, f, info);
+  if (info.partner) {
+    if (story.story === "S13") info.partner.notes.push(info.partnerResult);
+    else sharedNews(info.partner, info.partnerResult);
+  }
   f.name = story.title;
   f.body = story.body;
   f.story = story.story;
@@ -512,6 +516,10 @@ export function fate(g, p, now = Date.now()) {
   )
     g.live.unshift(info.public || p.name + " · " + event.name + " · " + result);
 }
+function sharedNews(p, message) {
+  p.notes.push(message);
+  (p.eventNotices ??= []).push(message);
+}
 export function progress(g, p, t) {
   if (g.round <= p.postcard && t.base === "park") {
     delete p.postcard;
@@ -524,7 +532,7 @@ export function progress(g, p, t) {
     r.visits.push({ id: p.id, d: t.d });
   if (r.visits.some((v) => v.id !== p.id && v.d !== t.d)) {
     for (const q of g.players)
-      q.notes.push("灯塔亮了 · " + drawCard(q, 0).name + " +1");
+      sharedNews(q, "灯塔亮了 · " + drawCard(q, 0).name + " +1");
     g.live.unshift("点亮灯塔 · 接力成功，全员各获一件普通道具");
     delete g.relay;
   }
@@ -629,6 +637,7 @@ export function cityEncounter(g) {
     day: g.round,
     role: p.role,
     player: p.name,
+    audience: [p.id],
     result,
   };
   (g.headlines ??= []).unshift(card);

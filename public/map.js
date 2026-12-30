@@ -1,4 +1,5 @@
-import { canal } from "./canal.js";
+import { ferryEdge } from "./river.js";
+import { canal, ferryBoat, pier, riverWater } from "./canal.js";
 import { cityFor, displayCity } from "./city.js";
 import { createScenery } from "./scenery.js";
 import { venue } from "./street-art.js";
@@ -34,7 +35,7 @@ import {
   visibleOwner,
   roads,
   roadPoint,
-  world,
+  world as bayWorld,
   businesses,
   signpost,
   salePrice,
@@ -193,7 +194,8 @@ function captureLots(reset) {
     completed.add(street);
   }
 }
-const width = world.width + 3,
+let world = bayWorld,
+  width = world.width + 3,
   height = world.height + 5;
 const dice = document.querySelector("#dice");
 const pipSets = [
@@ -205,6 +207,16 @@ const pipSets = [
   [1, 3, 4, 6, 7, 9],
 ];
 const spinTime = 680;
+let insuranceUntil = 0;
+export function insuranceDice(die) {
+  const duration = quiet() ? 0 : spinTime / motion.speed + 200;
+  if (duration) {
+    insuranceUntil = performance.now() + duration;
+    showDice({ insurance: true, dice: [die] });
+    draw();
+  }
+  return duration;
+}
 function showDice(p) {
   // A single painted face per die avoids intersecting compositor layers.
   play("dice");
@@ -222,7 +234,7 @@ function showDice(p) {
       .join("") +
     "</div></div>";
   const label =
-    (p.controlled ? "遥控骰 " : "") +
+    (p.insurance ? "投保骰 " : p.controlled ? "遥控骰 " : "") +
     p.dice.join(" + ") +
     (p.boost ? (p.boost > 0 ? " + " : " − ") + Math.abs(p.boost) : "") +
     (p.dice.length > 1 || p.boost ? " = " + p.roll : "") +
@@ -382,8 +394,11 @@ function loadMap(state) {
       b = tiles[i];
     return [i, x + b.x - a.x, y + b.y - a.y, w];
   }
-  fronts = bayFronts.map(place);
-  sites = baySites.map(place);
+  world = layout.docks ? { width: 46, height: 32 } : bayWorld;
+  width = world.width + 3;
+  height = world.height + 5;
+  fronts = layout.fronts ?? bayFronts.map(place);
+  sites = layout.sites ?? baySites.map(place);
   entrances = [...fronts, ...sites];
   gates = new Map(
     entrances.map(([i, x, y, w]) => [
@@ -392,7 +407,7 @@ function loadMap(state) {
     ]),
   );
   pad = autumn
-    ? canal(back, world, roads, tiles, entrances)
+    ? canal(back, world, tracks(), tiles, entrances, layout.docks)
     : islands(back, world, roads, tiles);
   drawScenery = autumn ? null : createScenery(tiles, roads, entrances);
   streetView = null;
@@ -403,6 +418,15 @@ function loadMap(state) {
 function clearJunctions(curve) {
   const clear = (v, q) => Math.hypot(v.x - q.x, v.y - q.y) > 1.03;
   return curve.filter((v) => clear(v, curve[0]) && clear(v, curve.at(-1)));
+}
+function tracks() {
+  if (!layout.docks) return roads;
+  const r = roads[8];
+  return [
+    ...roads.slice(0, 8),
+    { curve: r.curve.slice(0, 51) },
+    { curve: r.curve.slice(60) },
+  ];
 }
 function track(c, X, Y, size, small = false) {
   c.save();
@@ -422,8 +446,21 @@ function track(c, X, Y, size, small = false) {
     c.restore();
     return;
   }
-  const pavement =
-    layout.mapId === "maple"
+  const routes = tracks();
+  const pavement = layout.docks
+    ? [
+        "#658376",
+        "#8f6957",
+        "#557670",
+        "#886356",
+        "#9b594a",
+        "#655966",
+        "#3e7681",
+        "#b85d36",
+        "#99683e",
+        "#99683e",
+      ]
+    : layout.mapId === "maple"
       ? [
           "#74636a",
           "#805b52",
@@ -445,8 +482,8 @@ function track(c, X, Y, size, small = false) {
           "#d4985f",
         ];
   for (let layer = 0; layer < 6; layer++) {
-    for (const [j, { curve }] of roads.entries()) {
-      const bridge = j === 4 || j === 5;
+    for (const [j, { curve }] of routes.entries()) {
+      const bridge = layout.docks ? j === 6 : j === 4 || j === 5;
       const k = j === 2 || j === 3 ? 0.93 : 1;
       const [width, tint, dash] = [
         [1.045, bridge ? "#285976" : "#3a4653"],
@@ -456,7 +493,7 @@ function track(c, X, Y, size, small = false) {
         [0.79, "#344453"],
         [0.745, pavement[j]],
       ][layer];
-      if (j === 6 && layer === 5) {
+      if (j === (layout.docks ? 7 : 6) && layer === 5) {
         // Keep asphalt through both junctions. Trim the timber fill as well as the seams.
         stroke(curve, width * k, pavement[0]);
         c.lineCap = "butt";
@@ -466,9 +503,9 @@ function track(c, X, Y, size, small = false) {
     }
   }
   c.lineCap = "butt";
-  for (const [j, { curve }] of roads.entries()) {
-    const wood = j === 6,
-      bridge = j === 4 || j === 5;
+  for (const [j, { curve }] of routes.entries()) {
+    const wood = j === (layout.docks ? 7 : 6),
+      bridge = layout.docks ? j === 6 : j === 4 || j === 5;
     const k = j === 2 || j === 3 ? 0.93 : 1;
     // Keep the junction clear even when adjacent steps differ in length.
     const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -504,9 +541,15 @@ function track(c, X, Y, size, small = false) {
       c.restore();
     }
   }
+  if (layout.docks) {
+    const r = roads[8];
+    stroke(r.curve.slice(50, 61), 0.045, "#f6f5c8", [0.16, 0.17]);
+    layout.docks.forEach((i, j) =>
+      pier(c, X(tiles[i].x), Y(tiles[i].y), size, j ? -1 : 1),
+    );
+  }
   c.restore();
 }
-
 function art(key) {
   if (!sprites.has(key)) sprites.set(key, sprite(key));
   return sprites.get(key);
@@ -591,6 +634,9 @@ function position(p, ts) {
       return {
         x: point.x,
         y: point.y,
+        ferry: ferryEdge(layout, a.route[i], a.route[i + 1])
+          ? { t, sign: tiles[a.route[i]].x < tiles[a.route[i + 1]].x ? 1 : -1 }
+          : null,
         dir: heading(a.route[i], a.route[i + 1], t),
         frame: Math.floor(((ts - a.at) / a.pace) * 5) % 6,
         moving: true,
@@ -1093,6 +1139,24 @@ function drawRoads(target, w, h) {
       c.stroke();
     }
     track(c, X, Y, unit);
+    if (layout.docks) {
+      const [a, b] = layout.docks.map((i) => tiles[i]);
+      const x = X((a.x + b.x) / 2),
+        y = Y(a.y - 0.71),
+        s = unit;
+      box(
+        c,
+        x - 1.17 * s,
+        y - 0.24 * s,
+        2.34 * s,
+        0.48 * s,
+        s * 0.19,
+        "#123f51",
+        "#ffdda0",
+        2,
+      );
+      text(c, "乌篷渡 · 1 步", x, y, 0.27 * s, "#fff6d6");
+    }
   }
   const sx = margin + (center.x - streetView.x) * unit,
     sy = margin + (center.y - streetView.y) * unit;
@@ -1141,7 +1205,8 @@ function draw(ambient = false) {
   if (overview) center = { x: world.width / 2, y: world.height / 2 };
   const X = (x) => (x - center.x) * unit + w / 2,
     Y = (y) => (y - center.y) * unit + h / 2;
-  c.fillStyle = "#2ab4cf";
+  c.fillStyle =
+    layout.mapId === "maple" ? riverWater(c, Y(0), Y(28)) : "#2ab4cf";
   c.fillRect(0, 0, w, h);
   c.drawImage(
     back,
@@ -1225,12 +1290,20 @@ function draw(ambient = false) {
   if (!ambient) {
     const c = context(front, w, h);
     drawRoads(c, w, h);
-    for (const [i, [x, y]] of [
-      [13.35, 5.45],
-      [22.6, 5.1],
-      [13.35, 22.65],
-      [21.3, 23.15],
-    ].entries()) {
+    for (const [i, [x, y]] of (layout.docks
+      ? [
+          [6.8, 10],
+          [38, 21],
+          [35.5, 6],
+          [8, 23],
+        ]
+      : [
+          [13.35, 5.45],
+          [22.6, 5.1],
+          [13.35, 22.65],
+          [21.3, 23.15],
+        ]
+    ).entries()) {
       const a = X(x),
         b = Y(y),
         sz = overview ? 12 : Math.min(18, unit * 0.21);
@@ -1239,30 +1312,36 @@ function draw(ambient = false) {
       text(c, districts[i], a + 0.37 * sz, b, sz, "#fffbdd");
     }
     if (overview) {
-      for (const [route, x, y] of [
-        ...(unit > 14
-          ? [
-              [roads[0], 18, -0.58],
-              [roads[2], 18, 28.58],
-              [roads[1], 31, 11.6],
-              [roads[3], 5, 11.6],
-            ]
-          : []),
-        ...(layout.mapId === "maple"
-          ? unit > 18
-            ? [
-                [roads[4], 18, 10.64],
-                [roads[5], 18, 17.2],
-                [roads[7], 12.5, 12.3],
-                [roads[8], 23.6, 17.3],
-              ]
-            : []
-          : [
-              [roads[4], 20.5, 11.43],
-              [roads[5], 15.25, 17.48],
-              [roads[6], 17.85, 16.23],
-            ]),
-      ]) {
+      for (const [route, x, y] of layout.docks
+        ? [
+            [roads[6], 19.9, 1],
+            [roads[7], 22, 18.9],
+            [roads[8], 25, 25.8],
+          ]
+        : [
+            ...(unit > 14
+              ? [
+                  [roads[0], 18, -0.58],
+                  [roads[2], 18, 28.58],
+                  [roads[1], 31, 11.6],
+                  [roads[3], 5, 11.6],
+                ]
+              : []),
+            ...(layout.mapId === "maple"
+              ? unit > 18
+                ? [
+                    [roads[4], 18, 10.64],
+                    [roads[5], 18, 17.2],
+                    [roads[7], 12.5, 12.3],
+                    [roads[8], 23.6, 17.3],
+                  ]
+                : []
+              : [
+                  [roads[4], 20.5, 11.43],
+                  [roads[5], 15.25, 17.48],
+                  [roads[6], 17.85, 16.23],
+                ]),
+          ]) {
         const label = route.name + " · " + (route.path.length - 1) + " 步";
         box(c, X(x) - 59, Y(y) - 10, 118, 20, 8, "#156675");
         text(c, label, X(x), Y(y), 12, "white");
@@ -1518,7 +1597,12 @@ function draw(ambient = false) {
             : 0.045);
         ellipse(c, X(pt.x), Y(pt.y), radius, radius, "#ffe27c", "#874a23", 1.2);
       }
-      const next = exits({ pos: to, from, mapId: g.mapId });
+      const next = exits({
+        pos: to,
+        from,
+        mapId: g.mapId,
+        roadVersion: g.roadVersion,
+      });
       if (next.length !== 1) break;
       from = to;
       to = next[0];
@@ -1640,6 +1724,7 @@ function draw(ambient = false) {
                   : anim[i]?.at > ts
                     ? "roll"
                     : "idle";
+          if (q.ferry) ferryBoat(c, x, y, s, q.ferry, ts, false);
           pawn(
             c,
             p,
@@ -1647,13 +1732,14 @@ function draw(ambient = false) {
             y + s * (n === 1 ? 0.29 : 0.39),
             s,
             i === id,
-            q,
+            q.ferry ? { ...q, moving: false } : q,
             enabled("actors") ? ts : 0,
             mood,
             n > 1 || unit < 57 || infoMode === 1,
             age,
             e?.double,
           );
+          if (q.ferry) ferryBoat(c, x, y, s, q.ferry, ts, true);
           if (live && e.message) {
             const value = e.message;
             const ty = y - s * 0.86 - 27 - 30 * (age / 1150);
@@ -1870,13 +1956,15 @@ function draw(ambient = false) {
   map.parentNode.classList.toggle("indoors", !!inside);
   const landed = inMotion() && ts >= (a?.end ?? anim[id].end);
   for (const [who, step] of doors) if (ts >= step.end) doors.delete(who);
-  if (!anim[id]?.route?.length || ts >= anim[id].at) dice.hidden = true;
+  if (ts >= insuranceUntil && (!anim[id]?.route?.length || ts >= anim[id].at))
+    dice.hidden = true;
   for (const a of anim) if (a?.route?.length && ts >= a.end) a.route = [];
   for (const [k, e] of changes)
     if ((ts - e.at) * motion.speed >= 1450) changes.delete(k);
   for (const [k, e] of expressions)
     if ((ts - e.at) * motion.speed >= 1150) expressions.delete(k);
   if (
+    ts < insuranceUntil ||
     landed ||
     doors.size ||
     sweepRuns.length ||

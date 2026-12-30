@@ -170,12 +170,21 @@ export function insure(g, p) {
   const die = 1 + random(6),
     days = die * rules.insuranceDays,
     premium = days * rules.premium;
+  const start = Math.max(g.round, p.cover + 1);
   const coverage = addCoverage(g, p, days);
   post(g, p, -premium, 0, "海湾保险 · 保费");
   g.insurance.premiums += premium;
   p.visit = null;
   const message = `掷出 ${die} 点，已付 ${premium} 元现金。${coverage}`;
-  p.policy = { day: g.round, die, premium, message };
+  p.policy = {
+    day: g.round,
+    die,
+    premium,
+    message,
+    days,
+    start,
+    until: p.cover,
+  };
   record(g, p, message);
   return true;
 }

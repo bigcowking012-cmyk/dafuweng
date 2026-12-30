@@ -1,7 +1,14 @@
+export function riverWater(c, top, bottom) {
+  const bg = c.createLinearGradient(0, top, 0, bottom);
+  bg.addColorStop(0, "#81c9b0");
+  bg.addColorStop(0.55, "#46aca7");
+  bg.addColorStop(1, "#217f8c");
+  return bg;
+}
 // One cached ink-and-colour canal landscape, drawn in board units.
-export function canal(canvas, world, roads, tiles, entrances) {
+export function canal(canvas, world, roads, tiles, entrances, docks) {
   const pad = 6,
-    k = 84;
+    k = docks ? 66 : 84;
   canvas.width = (world.width + pad * 2) * k;
   canvas.height = (world.height + pad * 2) * k;
   const c = canvas.getContext("2d");
@@ -153,27 +160,32 @@ export function canal(canvas, world, roads, tiles, entrances) {
     for (let j = -2; j <= 2; j++)
       at(j * 0.48, -0.32 - j * j * 0.04, j === 0 ? 0.95 : 0.68, lantern);
   }
-  const bg = c.createLinearGradient(0, 0, 0, 28);
-  bg.addColorStop(0, "#81c9b0");
-  bg.addColorStop(0.55, "#46aca7");
-  bg.addColorStop(1, "#217f8c");
-  box(-pad, -pad, 48, 40, bg);
+  const bg = riverWater(c, 0, 28);
+  box(-pad, -pad, world.width + 2 * pad, world.height + 2 * pad, bg);
   for (let j = 0; j < 2000; j++)
     box(
-      rand() * 48 - pad,
-      rand() * 40 - pad,
+      rand() * (world.width + 12) - pad,
+      rand() * (world.height + 12) - pad,
       0.05 + rand() * 0.54,
       0.025,
       rand() > 0.4 ? "#fff6c359" : "#2166763b",
     );
-  const islands = [
-    "M-3 0Q8 -5 14 1T25 1Q35 -3 39 2L34 7Q22 5 17 7T-2 5Z",
-    "M-2 29L1 21Q9 20 13 22T25 22Q33 18 38 24L39 30Q31 32 23 28T5 29Z",
-    "M-2 8Q3 6 7 9Q10 11 7 16Q6 18 1 20L-3 18Z",
-    "M28 10Q31 5 38 9V18Q31 21 28 17Q26 13 28 10Z",
-    "M10 11Q14 9 19 11Q21 12 18 14L12 15Q10 15 10 11Z",
-    "M18 17Q22 12 26 14Q28 18 23 18Z",
-  ];
+  const islands = docks
+    ? [
+        "M-5 3 Q4 -3 13 0 Q19 1 17 8 Q16 12 12 12 Q8 16 17 18 Q23 20 21 25 Q19 31 13 33 Q2 34 -4 26Z",
+        "M25 0 Q31 -4 38 1 L48 5 L50 30 Q42 34 33 31 Q24 25 28 20 Q33 15 28 13 Q17 10 25 0Z",
+        "M13 15 Q15 12 21 11.5 Q26 11 31 15 Q33 19 28 19 Q21 16 16 17 Q12 17 13 15Z",
+        "M17 26 L21 26 Q23 27 21 29 L17 30Z",
+        "M29 26 Q32 25 35 28 L35 31 Q27 32 29 26Z",
+      ]
+    : [
+        "M-3 0Q8 -5 14 1T25 1Q35 -3 39 2L34 7Q22 5 17 7T-2 5Z",
+        "M-2 29L1 21Q9 20 13 22T25 22Q33 18 38 24L39 30Q31 32 23 28T5 29Z",
+        "M-2 8Q3 6 7 9Q10 11 7 16Q6 18 1 20L-3 18Z",
+        "M28 10Q31 5 38 9V18Q31 21 28 17Q26 13 28 10Z",
+        "M10 11Q14 9 19 11Q21 12 18 14L12 15Q10 15 10 11Z",
+        "M18 17Q22 12 26 14Q28 18 23 18Z",
+      ];
   for (const d of islands) {
     path(d, "#eec076", "#176973", 0.76);
     path(d, "#eec076", "#b3f2cf", 0.61);
@@ -195,35 +207,97 @@ export function canal(canvas, world, roads, tiles, entrances) {
   function free(x, y, r) {
     return blocks.every(([a, b, d]) => Math.hypot(a - x, b - y) > r + d);
   }
-  for (const [x, y, s, fn] of [
-    [18, 17.35, 0.76, bridge],
-    [18, 7.13, 0.95, pagoda],
-    [5.95, 14.3, 1.29, pagoda],
-    [29.94, 14.3, 1.22, bridge],
-    [23, 23.6, 1.04, pagoda],
-    [12, 5.7, 1, bridge],
-    [8.2, 21.7, 0.9, pagoda],
-    [27.95, 7.38, 0.75, pagoda],
-  ]) {
-    at(x, y, s, fn);
-    blocks.push([x, y - s, 1.45 * s]);
+  if (docks) {
+    // Terraced fields west of the river and a group of ceramic kilns on the east bank.
+    for (const [x, y, s] of [
+      [6, 16, 1],
+      [9, 4.5, 0.59],
+      [13, 25, 0.8],
+    ]) {
+      for (let i = 0; i < 6; i++) {
+        const a = x + Math.sin(i * 0.9) * 0.44 * s,
+          b = y - i * 0.54 * s;
+        oval(a, b, 2.48 * s - i * 0.16 * s, 0.68 * s, "#4c974e", "#33704c");
+        oval(
+          a,
+          b - 0.16 * s,
+          2.4 * s - i * 0.16 * s,
+          0.53 * s,
+          i % 2 ? "#b5d755" : "#8cc858",
+          "#e5e275",
+        );
+      }
+      blocks.push([x, y - s, 2.6 * s]);
+    }
+    for (const [x, y] of [
+      [37, 13],
+      [39, 15],
+      [37, 16],
+    ]) {
+      at(x, y, 1.18, () => {
+        path("M.04 0L.21-1.95H.58L.7 0Z", "#bf613e", ink);
+        box(0.12, -2, 0.56, 0.18, slate, ink);
+        oval(0, 0, 1.2, 0.32, "#6c5839aa");
+        path("M-1 0Q-.97-1.26-.19-1.26Q.64-1.26.73 0Z", "#e78642", ink);
+        path("M-.72 0V-.35Q-.49-1-.16-.35V0Z", ink, cream);
+        oval(-0.43, -0.17, 0.14, 0.17, gold);
+        for (let j = 0; j < 3; j++)
+          oval(
+            0.36 + j * 0.14,
+            -2.25 - j * 0.36,
+            0.19 + 0.04 * j,
+            0.18 + 0.05 * j,
+            "#fff6dfaa",
+          );
+      });
+      blocks.push([x, y - 1, 1.65]);
+    }
+    for (const [x, y, s, fn] of [
+      [8, 20, 1.24, pagoda],
+      [38, 10, 1.06, pagoda],
+      [34, 24, 1.05, house],
+      [21.6, 13, 0.84, lampString],
+      [27, 14, 0.76, lampString],
+      [23, 16.8, 0.82, house],
+      [19, 8, 1, sampan],
+      [24, 23, 1.1, sampan],
+      [26, 30, 0.8, sampan],
+      [13, 14, 0.7, bridge],
+    ]) {
+      at(x, y, s, fn);
+      blocks.push([x, y - 0.5 * s, s * 1.3]);
+    }
+  } else {
+    for (const [x, y, s, fn] of [
+      [18, 17.35, 0.76, bridge],
+      [18, 7.13, 0.95, pagoda],
+      [5.95, 14.3, 1.29, pagoda],
+      [29.94, 14.3, 1.22, bridge],
+      [23, 23.6, 1.04, pagoda],
+      [12, 5.7, 1, bridge],
+      [8.2, 21.7, 0.9, pagoda],
+      [27.95, 7.38, 0.75, pagoda],
+    ]) {
+      at(x, y, s, fn);
+      blocks.push([x, y - s, 1.45 * s]);
+    }
+    for (const [x, y, s] of [
+      [23.48, 7.35, 0.8],
+      [9.46, 15.7, 0.66],
+      [16.2, 15.98, 0.73],
+      [19.3, 20.05, 0.65],
+    ])
+      at(x, y, s, sampan);
+    at(28.37, 10.44, 0.83, lampString);
+    at(10, 5.73, 0.92, lampString);
+    at(5.95, 14.57, 0.95, lampString);
+    at(30, 14.7, 0.88, lampString);
   }
-  for (const [x, y, s] of [
-    [23.48, 7.35, 0.8],
-    [9.46, 15.7, 0.66],
-    [16.2, 15.98, 0.73],
-    [19.3, 20.05, 0.65],
-  ])
-    at(x, y, s, sampan);
-  at(28.37, 10.44, 0.83, lampString);
-  at(10, 5.73, 0.92, lampString);
-  at(5.95, 14.57, 0.95, lampString);
-  at(30, 14.7, 0.88, lampString);
   const grove = [];
   const coast = islands.map((d) => new Path2D(d));
   for (let i = 0; i < 2400; i++) {
-    const x = rand() * 40 - 2,
-      y = rand() * 32 - 2,
+    const x = rand() * (world.width + 4) - 2,
+      y = rand() * (world.height + 4) - 2,
       s = 0.58 + rand() * 0.6;
     if (!coast.some((d) => c.isPointInPath(d, (x + pad) * k, (y + pad) * k)))
       continue;
@@ -248,4 +322,87 @@ export function canal(canvas, world, roads, tiles, entrances) {
       }
     }
   return pad;
+}
+
+// Two passes keep the original pawn or vehicle behind the gunwale.
+function drawPath(c, d, fill, line, w = 0.035) {
+  const p = new Path2D(d);
+  if (fill) {
+    c.fillStyle = fill;
+    c.fill(p);
+  }
+  if (line) {
+    c.strokeStyle = line;
+    c.lineWidth = w;
+    c.stroke(p);
+  }
+}
+export function pier(c, x, y, size, side) {
+  c.save();
+  c.translate(x, y);
+  c.scale(size * side, size);
+  const ink = "#512e30";
+  c.lineJoin = "round";
+  for (let j = -3; j <= 3; j++) {
+    c.fillStyle = j % 2 ? "#bd693b" : "#e89754";
+    c.strokeStyle = ink;
+    c.lineWidth = 0.018;
+    c.fillRect(j * 0.17, -0.49, 0.17, 0.98);
+    c.strokeRect(j * 0.17, -0.49, 0.17, 0.98);
+  }
+  for (const a of [-0.4, 0.53])
+    for (const b of [-0.47, 0.47]) {
+      c.translate(a, b);
+      drawPath(c, "M-.07 0v-.28h.14V0Z", "#995337", ink);
+      drawPath(c, "M-.09-.27Q0-.38.09-.27Q0-.18-.09-.27", "#ffd777", ink);
+      c.translate(-a, -b);
+    }
+  drawPath(
+    c,
+    "M-.35-.04H.18L.07-.19H.19L.4 0L.19.19H.07L.18.04H-.35Z",
+    "#fff2b1",
+  );
+  c.restore();
+}
+export function ferryBoat(c, x, y, s, { sign, t }, ts, front) {
+  c.save();
+  c.translate(x, y + s * (0.32 + 0.023 * Math.sin(ts * 0.016)));
+  c.scale(s * sign, s);
+  c.lineJoin = c.lineCap = "round";
+  const ink = "#422738";
+  if (!front) {
+    c.globalAlpha = Math.min(1, Math.sin(t * Math.PI) * 3);
+    drawPath(
+      c,
+      "M-.55 0L-1.75-.38M-.7.04L-2.03.06M-.62.1L-1.8.43",
+      null,
+      "#fff8c1aa",
+      0.06,
+    );
+    drawPath(c, "M-1-.23Q-.86-.88-.48-.86Q-.13-.83-.08-.16Z", "#2b4762", ink);
+    drawPath(
+      c,
+      "M-.71-.24Q-.68-.81-.45-.84M-.39-.19Q-.41-.74-.45-.84",
+      null,
+      "#7aaba9",
+    );
+    drawPath(c, "M-.92-.12V-.69H-.63", null, ink);
+    drawPath(
+      c,
+      "M-1-.58Q-.93-.72-.84-.58V-.44Q-.91-.32-1-.44Z",
+      "#f44932",
+      ink,
+    );
+    drawPath(c, "M-.93-.56V-.44", null, "#ffd755");
+  } else {
+    drawPath(
+      c,
+      "M-1.2-.26Q-.33-.04 1.18-.29L.93.12Q.2.27-.92.13Z",
+      "#9c4231",
+      ink,
+    );
+    drawPath(c, "M-1.12-.18Q.01.04 1.07-.2", null, "#ffd565", 0.07);
+    drawPath(c, "M-.85.19Q-.16.29.92.15M-1.15.28H-.52", null, "#bcffeb", 0.04);
+  }
+  c.restore();
 }

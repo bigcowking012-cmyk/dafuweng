@@ -11,7 +11,9 @@ export const resting = (g, p) =>
   p.hotelDay === g.round || p.stay?.until > g.round;
 export const stateName = (p) => facilities[p.stay?.type]?.state || "住宿";
 export function admit(g, p, type, days) {
-  const { name, gate, state } = facilities[type];
+  const { name, state } = facilities[type];
+  const gate =
+    g.board.find((t) => t.civic === type)?.parcel ?? facilities[type].gate;
   const until = Math.max(g.round + days + 1, p.stay?.until || 0);
   p.stay = { gate, type, until, entered: g.round };
   p.pos = gate;

@@ -103,8 +103,17 @@ export function game(...args) {
   return g;
 }
 // Prepare the board separately so fixtures can arrange an exact opening state.
-export function setupGame(names, limit = defaultDays, roles = [], map = "bay") {
-  const { mapId, tiles, streets, start, boardSize } = cityFor({ mapId: map });
+export function setupGame(
+  names,
+  limit = defaultDays,
+  roles = [],
+  map = "bay",
+  roadVersion = map === "maple" ? 2 : 1,
+) {
+  const { mapId, tiles, streets, start, boardSize } = cityFor({
+    mapId: map,
+    roadVersion,
+  });
   const extra = 36000 / names.length;
   const players = names.map((name, id) => ({
     id,
@@ -112,6 +121,7 @@ export function setupGame(names, limit = defaultDays, roles = [], map = "bay") {
     role: roles[id] ?? id,
     pos: start,
     mapId,
+    roadVersion,
     from: null,
     direction: null,
     cash: openingCash + extra,
@@ -141,6 +151,7 @@ export function setupGame(names, limit = defaultDays, roles = [], map = "bay") {
   const g = {
     players,
     mapId,
+    roadVersion,
     stocks: stocks(),
     boxes: [],
     traps: {},
@@ -730,6 +741,8 @@ export function view(g, id) {
         shelf,
         shopSerial,
         warnings,
+        policy,
+        eventNotices,
         serviceNotice,
         workReport,
         choice,
@@ -877,7 +890,10 @@ export function settle(g, now = Date.now()) {
       t.price = t.normal;
     }
   policyPrices(g);
-  for (const p of ps) p.warnings = [];
+  for (const p of ps) {
+    p.warnings = [];
+    p.eventNotices = [];
+  }
   economy(g, log, notes);
 
   resolveCards(g, log);

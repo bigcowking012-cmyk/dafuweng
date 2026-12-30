@@ -21,7 +21,7 @@ import {
   drawCard,
 } from "../public/deck.js";
 import { shelfItem, useGear } from "../public/gear.js";
-const room = () => setupGame(["陶小釉", "丁灯"], 300, [11, 12], "maple");
+const room = () => setupGame(["陶小釉", "丁灯"], 300, [11, 12], "maple", 1);
 const send = (g, p, op, n, k) => act(g, p, { round: g.round, op, n, k });
 function rolls(t) {
   let values = [];

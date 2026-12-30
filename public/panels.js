@@ -9,7 +9,8 @@ import {
   anecdotes,
 } from "./deck.js";
 import { available, targets } from "./actions.js";
-import { tiles, businesses, districts } from "./city.js";
+import { landmarkId } from "./landmarks.js";
+import { tiles, businesses, districts, service, fee } from "./city.js";
 import { models, adjusted, lots, relocation } from "./gear.js";
 import { spendable } from "./economy.js";
 
@@ -290,13 +291,14 @@ export function selectCard(g, p, i, btn, site, cash) {
   } else if (id === "parity_dice")
     content = use("奇数 · 1 / 3 / 5", 1) + use("偶数 · 2 / 4 / 6", 0);
   else if (id === "remodel" && site != null) {
-    content = businesses
-      .map(([name], j) =>
-        j === g.board[site].kind
-          ? ""
-          : use(g.board[site].name + " → " + name, site * 10 + j),
-      )
-      .join("");
+    const t = g.board[site];
+    content = kindChoices(
+      t.lv,
+      "用卡改建",
+      (label, j) => use(label, site * 10 + j),
+      t.kind,
+      t,
+    );
   } else if (
     [
       "worker",
@@ -350,4 +352,21 @@ export function selectCard(g, p, i, btn, site, cash) {
   return (
     "<p>" + c.description + "</p>" + content + btn("返回背包", "items", "full")
   );
+}
+
+// Main action and inspection are separate targets, including on touch screens.
+export function kindChoices(lv, price, button, exclude = -1, lot) {
+  const tiles = businesses
+    .map(([name, fees, what], i) => {
+      if (i === exclude) return "";
+      const { info, cost } = service(i, lv);
+      const effect =
+        i === 2
+          ? "随机给来访者的一处地产升 1 级。无地可升就不接单、不收费。"
+          : what;
+      const detail = `<b>${name} · ${lv} 级</b>　访客付给你 ${fee({ ...lot, kind: i, lv })} 元。${effect}<br>${info}。自己来免服务费${cost ? "，仍要付经营成本" : ""}。<br><small>1～5 级基础收费（元）　${fees.join(" / ")}</small>`;
+      return `<div class="kindTile">${button(`<canvas data-art="${landmarkId(i, lv)}"></canvas><b>${name}</b><span>${price}</span>`, i)}<button type="button" class="peekKind" aria-label="查看${name}详情">详情</button><template>${detail}</template></div>`;
+    })
+    .join("");
+  return `<div class="kinds">${tiles}</div><div class="kindDetails" aria-live="polite">悬停或点「详情」查看经营效果和访客收费。<br>点击建筑图片${exclude >= 0 ? "使用改建卡，保留等级" : "选择建筑"}。</div>`;
 }

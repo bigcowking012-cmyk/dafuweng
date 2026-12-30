@@ -14,7 +14,7 @@ import { readCards } from "./bulletins.js";
 import { insuranceStatus } from "./insurance.js";
 import { models, chargeSteps, powered, adjusted } from "./gear.js";
 import { driver } from "./vehicles.js";
-import { garage, pickOne } from "./panels.js";
+import { garage, pickOne, kindChoices } from "./panels.js";
 import { resting, stateName } from "./stays.js";
 import { dropHint } from "./road-items.js";
 import { archive, resetCards, eventBar } from "./bulletins.js";
@@ -165,8 +165,7 @@ function toast(text) {
   clearTimeout(notice);
   notice = setTimeout(() => ($("#toast").className = ""), 2600);
 }
-let lastPolicy = "",
-  lastVisit = "",
+let lastVisit = "",
   roomLimit = defaultDays;
 let diceGranted = false;
 let soloRole = 0;
@@ -179,7 +178,7 @@ let soloMap = "bay",
 function mapPicker(value) {
   return `<fieldset class="mapPicker"><legend>选择城市</legend>${[
     ["bay", "晴港", "碧海沙滩 · 从商务区出发"],
-    ["maple", "枫桥", "鱼灯夜市 · 从灯市区出发"],
+    ["maple", "枫桥", "两岸三渡 · 从月洞桥出发"],
   ]
     .map(
       ([id, title, sub]) =>
@@ -391,7 +390,7 @@ function solo(limit = defaultDays, mapId = soloMap, saved = null) {
   replaceOnPlay = true;
   pausedDay = 0;
   roomError = false;
-  activeAuction = offerSignature = lastPolicy = "";
+  activeAuction = offerSignature = "";
   $("#offer").hidden = true;
   receipt.close();
   if (saved) soloRole = saved.g.players[0].role;
@@ -434,7 +433,6 @@ function solo(limit = defaultDays, mapId = soloMap, saved = null) {
     soloAck = saved.ui.soloAck || "";
     seenResult = g.saleResult?.id || 0;
     seenNotice = g.saleNotice?.id || 0;
-    lastPolicy = landingKey();
   }
   render(saved?.ui || {});
   if (saved && !g.over) {
@@ -970,13 +968,6 @@ function controls(p, t) {
       const v = power === "ebike" ? 3 : 0,
         b = power === "car" ? 0 : p.bonus;
       if (p.vehicle) {
-        driveToggle = btn(
-          (p.drive === false ? "关　" : "开　") +
-            (p.vehicle.id === "car" ? "汽车 +1 骰" : "电瓶车 +3 步"),
-          "drive:" + (p.drive === false ? 1 : 0),
-          power ? "ok" : "",
-          p.turtle === g.round,
-        );
         if (p.turtle !== g.round)
           hint =
             (steps ? "充电 +" + steps + " · " : "") +
@@ -1025,7 +1016,6 @@ function controls(p, t) {
         ? "已选道具下次再用 · "
         : "下次移动 · ") + name;
     extras += btn("取消预用", "cancelPlan:" + at);
-    if (!p.roll) driveToggle = "";
   }
   if (p.jobs?.length)
     hint +=
@@ -1045,9 +1035,35 @@ function controls(p, t) {
       !!g.sale,
   );
   if (p.choice) {
-    driveToggle = "";
     main = btn("请二选一", "answer", "gold");
     extras = "";
+  }
+  if (p.vehicle) {
+    const reason = g.over
+      ? "本局已结束"
+      : g.sale
+        ? "正在拍卖"
+        : duePaper()
+          ? "先看周报"
+          : hotel
+            ? "休息期间不能开车"
+            : p.ready
+              ? "今天的行动已结束"
+              : p.choice
+                ? "先完成选择"
+                : p.turtle === g.round
+                  ? "今天只能走 1 步"
+                  : p.roll || p.remaining
+                    ? "已掷骰，明天可切换"
+                    : p.planned
+                      ? "已预用移动道具"
+                      : waiting
+                        ? "行动中，请稍候"
+                        : "";
+    const on = p.drive !== false;
+    const info =
+      p.vehicle.id === "car" ? "汽车 · 多掷 1 颗骰子" : "电瓶车 · 多走 3 步";
+    driveToggle = `<div class="driveSlot">${btn("车辆 · " + (on ? "开" : "关"), "drive:" + (on ? 0 : 1), on ? "ok" : "", !!reason)}<details><summary aria-label="车辆加成详情">?</summary></details><div role="tooltip"><b>${info}</b><br>加成已${on ? "开启" : "关闭"}${reason ? " · " + reason : ""}<br>只对普通掷骰生效，使用移动道具时不叠加。</div></div>`;
   }
   const reportBtn = `<button class="paperButton ${duePaper() ? "newIssue" : ""}" data-cmd="paper" ${!g.paper ? "disabled" : ""} title="${g.paper ? "第 " + g.paper.week + " 周周报 · 第 " + (g.paper.day - 6) + "～" + g.paper.day + " 天" : "第一周结束后发行"}"><svg viewBox="0 0 24 24"><path d="M5 5h16v15H4q-2 0-2-3V8h3v10M8 9h10M8 12h4v4H8zM15 12h3m-3 4h3"/></svg>周报</button>`;
   const row =
@@ -1333,10 +1349,6 @@ function render(initial) {
     (grace && ["stock", "market", "bank"].includes(popup))
   )
     close();
-  if (p.policy?.day === g.round && lastPolicy !== landingKey()) {
-    lastPolicy = landingKey();
-    toast(p.policy.message);
-  }
   if (popup === "shop" && (p.visit !== "shop" || p.ready || grace || g.over))
     close();
   salePanel();
@@ -1635,33 +1647,30 @@ function buildingPanel(p, free) {
   if (!t || (!free && !upgradeOpen(g, p))) return close();
   panel(
     t.name + " · " + (free ? "选一种建筑让施工队开工" : "想在这里建什么？"),
-    "<p>" +
-      (free
-        ? "建筑公司抽中了你的这块大型空地。选好建筑就能开业，不用再付建设费。"
-        : "建设费 " + money(cost(t)) + "，建设券可在付款时使用。") +
-      "</p>" +
-      '<div class="kinds">' +
-      businesses
-        .map(([name, fees, what], i) =>
+    (free
+      ? "<p>建筑公司为你免费施工。选好建筑就能开业。</p>"
+      : "<p>选择建筑后再确认付款。" +
+        (buildCost(p, t) < cost(t)
+          ? "原价 " + money(cost(t)) + "，可用建设券。"
+          : "") +
+        "</p>") +
+      kindChoices(
+        1,
+        free
+          ? "免费建设"
+          : "建设 " +
+              money(buildCost(p, t)) +
+              (buildCost(p, t) < cost(t) ? " 起" : ""),
+        (label, i) =>
           btn(
-            '<canvas data-art="' +
-              landmarkId(i, 1) +
-              '"></canvas><b>' +
-              name +
-              " · " +
-              fees[0] +
-              "</b><small>" +
-              what +
-              " " +
-              service(i, 1).info +
-              "</small>",
+            label,
             (free ? "complete:" : "build:") + i,
             "",
             !free && p.cash < buildCost(p, t),
           ),
-        )
-        .join("") +
-      "</div><p class='muted'>每种建筑旁的金额是 1 级时向访客收取的费用。你自己来不用付服务费，但商场和研究所仍要从你的存款里扣经营成本。</p>",
+        -1,
+        t,
+      ),
     free,
   );
 }
@@ -1905,7 +1914,7 @@ function refresh() {
         `<h3>先走一圈</h3>
 <p>所有人一起行动。一回合就是一天。选好方向，掷骰出发，办完事情点「结束回合」。单人局有三位电脑对手，好友房可以设倒计时，超时系统会替你掷骰。</p>
 <p>停在岔路口，下次出发前点箭头选路。途中经过岔路，系统随机选路。拖动地图看四周，用右下角的＋和−缩放，点「回位」看自己。也可以用滚轮和空格键。点小地图或玩家头像也能定位。</p>
-<p>${g.mapId === "maple" ? "从灯市区出发，向上走 2 步就到纸伞巷的银行。向下沿鱼灯巡游路走 5 步，就能在米仓巷路口选择下一次往哪走。" : "想试试买道具？从起点选北岸环路，用遥控骰走 4 步。在银行办完事继续走，就能到道具商城。想试试投资？选北湾近道走 5 步，路上经过工厂交易所，最后停在命运格。"}</p>
+<p>${g.roadVersion === 2 ? "从月洞桥起点往右走 3 步到纸伞巷，往左走 3 步到木排巷。南边的乌篷渡免费，两个码头之间只走 1 步，正好停在码头就等下次再过河。" : g.mapId === "maple" ? "从灯市区出发，向上走 2 步就到纸伞巷的银行。向下沿鱼灯巡游路走 5 步，就能在米仓巷路口选择下一次往哪走。" : "想试试买道具？从起点选北岸环路，用遥控骰走 4 步。在银行办完事继续走，就能到道具商城。想试试投资？选北湾近道走 5 步，路上经过工厂交易所，最后停在命运格。"}</p>
 <h3>路过和停下，有什么区别？</h3>
 <p>银行在${g.board
           .filter((t) => t.office === "bank")
@@ -2157,7 +2166,7 @@ dlg.addEventListener("input", ({ target }) => {
     "存后现金 " + (p.cash - n) + " · 存款 " + (p.bank + n);
 });
 function click(e) {
-  if (e.target.closest("#debugDice")) return;
+  if (e.target.closest("#debugDice,.peekKind")) return;
   const el = e.target.closest("button");
   if (!el) {
     const r = e.target.closest("[data-focus]");
@@ -2447,6 +2456,15 @@ function click(e) {
     autoSave(true);
   } else open(cmd, arg == null ? null : n);
 }
+function previewKind(e) {
+  const tile = e.target.closest(".kindTile");
+  if (!tile) return;
+  const grid = tile.parentElement;
+  for (const el of grid.children) el.classList.toggle("preview", el === tile);
+  grid.nextElementSibling.innerHTML = tile.querySelector("template").innerHTML;
+}
+for (const event of ["pointerover", "focusin", "click"])
+  dlg.addEventListener(event, previewKind);
 document.addEventListener("click", click);
 dlg.addEventListener("click", (e) => {
   if (popup === "paper") {

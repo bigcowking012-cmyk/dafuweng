@@ -24,6 +24,7 @@ export function resetCards(g, p, room, read = []) {
   hideCard();
   active = null;
   pending = [];
+  restoredPolicy = p.policy?.day;
   storage = scope;
   seen = new Set(
     storage ? JSON.parse(sessionStorage.getItem(storage) || "[]") : read,
@@ -76,6 +77,15 @@ function pump() {
     return;
   }
   if (!active) {
+    const next = pending[0];
+    if (next.die) {
+      next.revealAt ??= performance.now() + insuranceDice(next.die);
+      const left = next.revealAt - performance.now();
+      if (left > 0) {
+        task = setTimeout(pump, Math.ceil(left));
+        return;
+      }
+    }
     active = pending.shift();
 
     box.removeAttribute("popover");
@@ -136,11 +146,32 @@ function label(c) {
         " · " +
         ["幸运", "厄运", "普通"][c.tone];
 }
+import { insuranceDice } from "./map.js";
+import { insuranceStatus } from "./insurance.js";
+let restoredPolicy;
 import { degrees } from "./visits.js";
 let moving = false;
 export function announce(g, p, esc, blocked = false) {
   moving = blocked;
   const messages = [...(p.warnings || [])];
+  const policy = p.policy;
+  if (policy?.until && policy.day >= g.round - 1) {
+    const { day, die, premium, days, start, until } = policy;
+    const renewed = start > day;
+    push({
+      key: "insurance/" + day,
+      die: day === restoredPolicy ? null : die,
+      tone: 0,
+      html: `<div class="charged"><small>海湾保险 · 第 ${day} 天</small><span>${"⚀⚁⚂⚃⚄⚅"[die - 1]}</span><b>掷出 ${die} 点，${renewed ? "续保" : "投保"} ${days} 天</b><p>已付保费 ${premium} 元现金。${renewed ? `新保期接在原保期后，从第 ${start} 天开始。` : `从第 ${start} 天开始生效。`}</p><strong>${insuranceStatus(g.round, until)}</strong></div>${continueHint}`,
+    });
+  }
+  (p.eventNotices || []).forEach((msg, i) =>
+    push({
+      key: `event/${g.round}/${i}`,
+      tone: 0,
+      html: `<b>街坊来信</b><p>${esc(msg)}</p>${continueHint}`,
+    }),
+  );
   const slip = p.rentSlip;
   if (slip?.large && !slip.atBank && slip.day === g.round) {
     const rows = slip.parts
@@ -195,7 +226,9 @@ export function announce(g, p, esc, blocked = false) {
   if (p.wreck?.day === g.round) messages.push(p.wreck.result);
   if (p.swapNotice?.day === g.round) messages.push(p.swapNotice.result);
   for (const c of [
-    ...(g.headlines || []).filter((n) => n.day === g.round),
+    ...(g.headlines || []).filter(
+      (n) => n.day === g.round && n.audience?.includes(p.id),
+    ),
     ...(p.journal || []).filter((c) => c.day === g.round).reverse(),
   ]) {
     if (c.id === "property_swap" && g.swap) continue;
@@ -204,7 +237,7 @@ export function announce(g, p, esc, blocked = false) {
       "<small>" +
       esc(label(c)) +
       (c.player
-        ? " · 全城播报"
+        ? " · 个人奇遇"
         : c.part > 1
           ? " · 续篇"
           : c.trigger != null && c.trigger !== p.id

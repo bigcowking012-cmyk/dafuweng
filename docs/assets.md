@@ -4,7 +4,7 @@
 
 ## 枫桥新增素材
 
-项目原创程序绘制，无新增外部授权。`public/canal.js` 导出 `canal(canvas, world, roads, tiles, entrances)`，生成带留边的河岸静态底图。复用时需提供对应地图的尺寸、路网、节点和入口，调用示例见 [map.js](../public/map.js)。两位新街坊随 `roles.js` 和 `actors.js` 导出，编号 11、12。复用许可沿用下文约定。
+项目原创程序绘制，无新增外部授权。`public/canal.js` 导出 `canal(canvas, world, roads, tiles, entrances, docks)`，生成带留边的河岸静态底图。复用时需提供对应地图的尺寸、路网、节点和入口，调用示例见 [map.js](../public/map.js)。传入成对的渡口编号启用新版河道。`pier` 绘制岸边栈台，`ferryBoat` 分船篷及船舷两次绘制，角色位于中间。省略渡口参数仍可绘制旧版。两位新街坊随 `roles.js` 和 `actors.js` 导出，编号 11、12。复用许可沿用下文约定。
 
 ## 直接拿图
 

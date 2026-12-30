@@ -52,6 +52,8 @@ export function unpack(raw) {
       at <= 0 ||
       !ui ||
       g.mapId !== city.mapId ||
+      ![1, 2].includes(g.roadVersion ?? 1) ||
+      (g.roadVersion === 2 && !city.roadVersion) ||
       !Number.isSafeInteger(g.round) ||
       g.round < 1 ||
       !Number.isSafeInteger(g.limit) ||
@@ -62,6 +64,7 @@ export function unpack(raw) {
         (p, i) =>
           p.id === i &&
           p.mapId === g.mapId &&
+          (p.roadVersion ?? 1) === (g.roadVersion ?? 1) &&
           Number.isInteger(p.role) &&
           roles[p.role]?.name === p.name &&
           !!p.auto === i > 0 &&

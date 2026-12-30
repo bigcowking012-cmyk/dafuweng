@@ -1,3 +1,4 @@
+import { riverLayout, riverPlots } from "./river.js";
 import { autumnLayout } from "./maple.js";
 import { facilities } from "./stays.js";
 import { post, operatingDebit } from "./ledger.js";
@@ -89,7 +90,7 @@ export const offices = {
 
 // Both maps keep parcel numbers and double entrances stable. Never switch a server
 // room's geometry globally: the active bindings below are for the renderer only.
-function buildCity(maple) {
+function buildCity(maple, rebuilt = false) {
   const districts = ["中央商务区", "滨海旅游区", "老城生活区", "科技开发区"];
   const streets = [
     [
@@ -178,103 +179,6 @@ function buildCity(maple) {
       }) - 1
     );
   }
-  gates.forEach(([x, y, d], i) => add(x, y, d, null, 0, i ? "fork" : "start"));
-
-  // Offsets from the north-west gate to each road's midpoint.
-  // Landmarks get a wider footprint between a square and a park.
-  const shore = [
-    [-0.04, -1.35],
-    [-0.92, -2.85],
-    [-1.65, -4.54],
-    [-1.28, -6.42],
-    [0.46, -7.1],
-    [2, -7.1],
-    ...Array.from({ length: 5 }, (_, j) => [3 + j, -7.1]),
-  ];
-  const west = [
-    [-1.15, -0.24],
-    [-2.3, -0.67],
-    [-3.45, -1.1],
-    [-4.6, -1.5],
-    [-5.8, -1.75],
-    [-7.58, -1.75],
-    [-9.2, -1.75],
-    ...Array.from({ length: 5 }, (_, j) => [-9.55, -0.58 + 1.395 * j]),
-  ];
-  const bridge = Array.from({ length: 5 }, (_, j) => [
-    (16 * (j + 1)) / 11,
-    -0.48 * Math.sin(((j + 1) * 2 * Math.PI) / 11),
-  ]);
-  // Keep an uninterrupted run of 3–5 homes, including at bends.
-  function half(gate, kind) {
-    const [gx, gy, d] = gates[gate],
-      s = d * 7,
-      east = gx > 18,
-      south = gy > 14;
-    const order = [
-      [1, 0, 3, 4, 2],
-      [1, 0, 2, 3, 4],
-      [3, 0, 2, 1, 4],
-      [2, 1, 0, 3, 4],
-    ][d];
-    const street = (j, n) =>
-      Array.from({ length: n }, (_, i) => [s + order[j], i + 1]);
-    const layout = [
-      [
-        ...street(0, 3),
-        "plaza",
-        [s + (d === 1 ? 6 : 5)],
-        "park",
-        ...street(1, 5),
-      ],
-      [
-        ...street(2, 4),
-        "park",
-        [s + (d === 1 ? 5 : 6)],
-        "plaza",
-        ...street(3, 4),
-        ...(east !== south ? [] : ["fate"]),
-      ],
-      [...street(4, 4), east ? "park" : "fate"],
-    ][kind];
-    const points = [shore, west, bridge][kind];
-    return layout.map((entry, i) => {
-      let [dx, dy] = points[i];
-
-      const x = gx + (east ? -dx : dx);
-      const y = gy + (south ? -dy : dy) * (kind === 2 && east ? -1 : 1);
-      if (!Array.isArray(entry)) return add(x, y, d, null, 0, entry);
-      const index = add(x, y, d, ...entry),
-        t = tiles[index];
-      // The street stays on the centreline. Place lots on the same side for a whole block.
-      const sx = east ? -1 : 1,
-        sy = south ? -1 : 1;
-      let dxLot = 0,
-        dyLot = 0;
-      if (t.big) {
-        dyLot = -1.31 * sy;
-      } else if (kind === 0) {
-        if (i < 3) {
-          dxLot = (i === 0 ? -1.71 : -1.49) * sx;
-          dyLot = (i === 0 ? -0.41 : -0.14) * sy;
-        } else dyLot = 1.04 * sy;
-      } else if (kind === 1) {
-        if (i < 4) dyLot = 1.25 * sy;
-        else dxLot = -1.08 * sx;
-      } else dyLot = -1.1 * sy;
-      t.plot = {
-        x: x + dxLot,
-        y: y + dyLot,
-        w: t.big ? 2.12 : 0.98,
-        h: t.big ? 1.42 : 0.96,
-      };
-      return index;
-    });
-  }
-  function connect(name, a, b, kind) {
-    const path = [a, ...half(a, kind), ...half(b, kind).reverse(), b];
-    roads.push({ name, path, shortcut: kind === 2 });
-  }
   function link(path) {
     for (let j = 1; j < path.length; j++) {
       const i = path[j - 1],
@@ -283,78 +187,188 @@ function buildCity(maple) {
       neighbors[k].push(i);
     }
   }
-  connect("北岸环路", 0, 1, 0);
-  connect("东岸环路", 1, 2, 1);
-  connect("南岸环路", 2, 3, 0);
-  connect("西岸环路", 3, 0, 1);
-  connect("北湾近道", 0, 1, 2);
-  connect("南湾近道", 2, 3, 2);
-  // One diagonal connection, sharing both gates. Its wide plot has two entrances.
-  const promenade = [0];
-  for (const side of [0, 1]) {
-    for (const [j, base] of [
-      "blank",
-      "park",
-      "blank",
-      "fate",
-      "blank",
-      "park",
-    ].entries()) {
-      const n = side * 6 + j,
-        x = [
-          10.34, 11.25, 12.4, 13.6, 14.8, 16.15, 19.85, 21.2, 22.4, 23.6, 24.75,
-          25.66,
-        ][n],
-        y = [
-          10.23, 11.28, 12.28, 13.11, 13.72, 14, 14, 14.28, 14.89, 15.72, 16.72,
-          17.77,
-        ][n];
-      const i = add(x, y, side ? 3 : 0, null, 0, base);
-      tiles[i].name =
-        (side ? "湖滨步道" : "海风步道") +
-        (base === "blank" ? "" : " · " + types[base]);
-      promenade.push(i);
+  let river;
+  if (rebuilt) river = riverLayout({ tiles, streets, districts, roads, add });
+  else {
+    gates.forEach(([x, y, d], i) =>
+      add(x, y, d, null, 0, i ? "fork" : "start"),
+    );
+
+    // Offsets from the north-west gate to each road's midpoint.
+    // Landmarks get a wider footprint between a square and a park.
+    const shore = [
+      [-0.04, -1.35],
+      [-0.92, -2.85],
+      [-1.65, -4.54],
+      [-1.28, -6.42],
+      [0.46, -7.1],
+      [2, -7.1],
+      ...Array.from({ length: 5 }, (_, j) => [3 + j, -7.1]),
+    ];
+    const west = [
+      [-1.15, -0.24],
+      [-2.3, -0.67],
+      [-3.45, -1.1],
+      [-4.6, -1.5],
+      [-5.8, -1.75],
+      [-7.58, -1.75],
+      [-9.2, -1.75],
+      ...Array.from({ length: 5 }, (_, j) => [-9.55, -0.58 + 1.395 * j]),
+    ];
+    const bridge = Array.from({ length: 5 }, (_, j) => [
+      (16 * (j + 1)) / 11,
+      -0.48 * Math.sin(((j + 1) * 2 * Math.PI) / 11),
+    ]);
+    // Keep an uninterrupted run of 3–5 homes, including at bends.
+    function half(gate, kind) {
+      const [gx, gy, d] = gates[gate],
+        s = d * 7,
+        east = gx > 18,
+        south = gy > 14;
+      const order = [
+        [1, 0, 3, 4, 2],
+        [1, 0, 2, 3, 4],
+        [3, 0, 2, 1, 4],
+        [2, 1, 0, 3, 4],
+      ][d];
+      const street = (j, n) =>
+        Array.from({ length: n }, (_, i) => [s + order[j], i + 1]);
+      const layout = [
+        [
+          ...street(0, 3),
+          "plaza",
+          [s + (d === 1 ? 6 : 5)],
+          "park",
+          ...street(1, 5),
+        ],
+        [
+          ...street(2, 4),
+          "park",
+          [s + (d === 1 ? 5 : 6)],
+          "plaza",
+          ...street(3, 4),
+          ...(east !== south ? [] : ["fate"]),
+        ],
+        [...street(4, 4), east ? "park" : "fate"],
+      ][kind];
+      const points = [shore, west, bridge][kind];
+      return layout.map((entry, i) => {
+        let [dx, dy] = points[i];
+
+        const x = gx + (east ? -dx : dx);
+        const y = gy + (south ? -dy : dy) * (kind === 2 && east ? -1 : 1);
+        if (!Array.isArray(entry)) return add(x, y, d, null, 0, entry);
+        const index = add(x, y, d, ...entry),
+          t = tiles[index];
+        // The street stays on the centreline. Place lots on the same side for a whole block.
+        const sx = east ? -1 : 1,
+          sy = south ? -1 : 1;
+        let dxLot = 0,
+          dyLot = 0;
+        if (t.big) {
+          dyLot = -1.31 * sy;
+        } else if (kind === 0) {
+          if (i < 3) {
+            dxLot = (i === 0 ? -1.71 : -1.49) * sx;
+            dyLot = (i === 0 ? -0.41 : -0.14) * sy;
+          } else dyLot = 1.04 * sy;
+        } else if (kind === 1) {
+          if (i < 4) dyLot = 1.25 * sy;
+          else dxLot = -1.08 * sx;
+        } else dyLot = -1.1 * sy;
+        t.plot = {
+          x: x + dxLot,
+          y: y + dyLot,
+          w: t.big ? 2.12 : 0.98,
+          h: t.big ? 1.42 : 0.96,
+        };
+        return index;
+      });
     }
-    if (!side) {
-      const i = add(18, 14, 3, leisurePlot);
-      tiles[i].plot = { x: 18, y: 12.69, w: 2.12, h: 1.42 };
-      promenade.push(i);
+    function connect(name, a, b, kind) {
+      const path = [a, ...half(a, kind), ...half(b, kind).reverse(), b];
+      roads.push({ name, path, shortcut: kind === 2 });
     }
+    connect("北岸环路", 0, 1, 0);
+    connect("东岸环路", 1, 2, 1);
+    connect("南岸环路", 2, 3, 0);
+    connect("西岸环路", 3, 0, 1);
+    connect("北湾近道", 0, 1, 2);
+    connect("南湾近道", 2, 3, 2);
+    // One diagonal connection, sharing both gates. Its wide plot has two entrances.
+    const promenade = [0];
+    for (const side of [0, 1]) {
+      for (const [j, base] of [
+        "blank",
+        "park",
+        "blank",
+        "fate",
+        "blank",
+        "park",
+      ].entries()) {
+        const n = side * 6 + j,
+          x = [
+            10.34, 11.25, 12.4, 13.6, 14.8, 16.15, 19.85, 21.2, 22.4, 23.6,
+            24.75, 25.66,
+          ][n],
+          y = [
+            10.23, 11.28, 12.28, 13.11, 13.72, 14, 14, 14.28, 14.89, 15.72,
+            16.72, 17.77,
+          ][n];
+        const i = add(x, y, side ? 3 : 0, null, 0, base);
+        tiles[i].name =
+          (side ? "湖滨步道" : "海风步道") +
+          (base === "blank" ? "" : " · " + types[base]);
+        promenade.push(i);
+      }
+      if (!side) {
+        const i = add(18, 14, 3, leisurePlot);
+        tiles[i].plot = { x: 18, y: 12.69, w: 2.12, h: 1.42 };
+        promenade.push(i);
+      }
+    }
+    roads.push({ name: "海湾休闲路", path: [...promenade, 2], shortcut: true });
+    for (const i of [18, 63])
+      Object.assign(tiles[i], { base: "charge", name: "充电站" });
+    Object.assign(tiles[52], { base: "school", name: "晴港夜校" });
+    for (const [key, facility] of Object.entries(facilities))
+      tiles[facility.gate].civic = key;
+    for (const i of [7, 123])
+      Object.assign(tiles[i], {
+        office: "shop",
+        base: "shop",
+        name: offices.shop,
+      });
+    for (const [name, office] of [
+      ["国际广场2号", "market"],
+      ["美食街2号", "stock"],
+      ["棕榈湾2号", "insurance"],
+      ["中央街2号", "bank"],
+      ["未来大道2号", "bank"],
+    ])
+      tiles.find((t) => t.name === name).office = office;
+    // Preserve existing parcel IDs. Extra road positions reference the same parcel,
+    // so neither the economy nor an auction can count a large site twice.
+    // Append new spaces after the original lots so existing parcel IDs stay stable.
+    for (const road of [roads[0], roads[2]]) {
+      const mid = road.path.length / 2;
+      const left = tiles[road.path[mid - 1]];
+      road.path.splice(mid, 0, add(18, left.y, left.d, null, 0, "park"));
+    }
+    if (maple) autumnLayout({ streets, districts, tiles, roads, add });
   }
-  roads.push({ name: "海湾休闲路", path: [...promenade, 2], shortcut: true });
-  for (const i of [18, 63])
-    Object.assign(tiles[i], { base: "charge", name: "充电站" });
-  Object.assign(tiles[52], { base: "school", name: "晴港夜校" });
-  for (const [key, facility] of Object.entries(facilities))
-    tiles[facility.gate].civic = key;
-  for (const i of [7, 123])
-    Object.assign(tiles[i], {
-      office: "shop",
-      base: "shop",
-      name: offices.shop,
-    });
-  for (const [name, office] of [
-    ["国际广场2号", "market"],
-    ["美食街2号", "stock"],
-    ["棕榈湾2号", "insurance"],
-    ["中央街2号", "bank"],
-    ["未来大道2号", "bank"],
-  ])
-    tiles.find((t) => t.name === name).office = office;
-  // Preserve existing parcel IDs. Extra road positions reference the same parcel,
-  // so neither the economy nor an auction can count a large site twice.
-  // Append new spaces after the original lots so existing parcel IDs stay stable.
-  for (const road of [roads[0], roads[2]]) {
-    const mid = road.path.length / 2;
-    const left = tiles[road.path[mid - 1]];
-    road.path.splice(mid, 0, add(18, left.y, left.d, null, 0, "park"));
-  }
-  if (maple) autumnLayout({ streets, districts, tiles, roads, add });
   const boardSize = tiles.length;
   const parcel = (pos) => tiles[pos].parcel;
 
   for (const road of roads) {
     road.path = road.path.flatMap((index, j) => {
+      if (rebuilt) {
+        if (typeof index === "number") return [index];
+        neighbors.push([]);
+        return [
+          tiles.push({ x: index.x, y: index.y, parcel: index.second }) - 1,
+        ];
+      }
       const t = tiles[index];
       if (!t.big) return [index];
       const sign = Math.sign(
@@ -421,7 +435,8 @@ function buildCity(maple) {
   return {
     mapId: maple ? "maple" : "bay",
     name: maple ? "枫桥" : "晴港",
-    start: maple ? 1 : 0,
+    ...(river ? { ...river, ...riverPlots(roads, tiles), roadVersion: 2 } : {}),
+    start: river?.start ?? (maple ? 1 : 0),
     tiles,
     roads,
     neighbors,
@@ -434,9 +449,14 @@ function buildCity(maple) {
 }
 
 const bay = buildCity(false),
-  maple = buildCity(true);
+  maple = buildCity(true),
+  river = buildCity(true, true);
 export function cityFor(state) {
-  return state?.mapId === "maple" ? maple : bay;
+  return state?.mapId === "maple"
+    ? state.roadVersion === 2
+      ? river
+      : maple
+    : bay;
 }
 export function parcel(pos, state) {
   return state ? cityFor(state).parcel(pos) : tiles[pos].parcel;
@@ -458,7 +478,13 @@ export function signpost(from, to) {
       neighbors[path[end]].length === 2
     )
       end += b - a;
-    return name + " · " + Math.abs(end - a) + " 步 · " + tiles[to].name;
+    return (
+      name +
+      " · " +
+      Math.abs(end - a) +
+      " 步 · " +
+      (roads === river.roads ? tiles[path[end]].name : tiles[to].name)
+    );
   }
   return tiles[to].name;
 }
