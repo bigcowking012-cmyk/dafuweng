@@ -17,7 +17,7 @@
 | [医院、警察局与酒店](hospital-and-police.md) | 室内停留、限制与恢复 |
 | [反馈与交互](feedback.md) · [金融界面](finance-ui.md) · [地图信息](map-inspection.md) | 当前交互约定、提示与界面 |
 | [美术、素材与动画](visual-design.md) · [素材来源与导出](assets.md) | 视觉、程序角色、载具和地图渲染 |
-| **[待办清单](backlog.md)** | 本轮关闭项、后续评审和素材候选 |
+| **[待办清单](backlog.md)** | 已确认改进、B25 枫桥路网重画讨论稿、后续评审和素材候选 |
 | [晴港、枫桥与街坊](world.md) | 城市来历、角色小传、NPC、节庆和叙事边界 |
 | [历史归档](archive/README.md) | 原稿原样保留、各版施工和验证；默认不用读 |
 
