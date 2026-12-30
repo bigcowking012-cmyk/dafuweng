@@ -1,4 +1,4 @@
-import {fixedFunds as game} from "../fixtures/funds.js";
+import { fixedFunds as game } from "../fixtures/funds.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -44,12 +44,12 @@ const setup = (kind = 0, lv = 1) => {
 };
 test("tier 1 through 5 prices, upgrade costs, income, and operating costs", () => {
   const tables = [
-    [400, 550, 700, 850, 1000],
+    [275, 450, 625, 800, 975],
     [420, 650, 950, 1300, 1750],
-    [650, 800, 950, 1150, 1300],
+    [550, 900, 1250, 1600, 1950],
     [500, 750, 1050, 1450, 1950],
     [650, 900, 1200, 1550, 1950],
-    [300, 390, 480, 570, 660],
+    [500, 750, 1000, 1300, 1600],
   ];
   for (const [kind, fees] of tables.entries())
     for (let lv = 1; lv <= 5; lv++) {
@@ -60,27 +60,31 @@ test("tier 1 through 5 prices, upgrade costs, income, and operating costs", () =
         cost({ ...t, lv: lv - 1 }),
         [2100, 2100, 4200, 6300, 8400][lv - 1],
       );
-      assert.equal(
-        service(kind, lv).cost,
-        [1, 3].includes(kind) ? lv * 100 : 0,
-      );
+      assert.equal(service(kind, lv).cost, [0, 140, 105, 140, 0, 0][kind] * lv);
     }
 });
 test("shop and lab: one reward, exact tier boundaries, owner pays even on failure", (ctx) => {
-  let r = 0;
-  ctx.mock.method(Math, "random", () => r);
+  let r = 0,
+    dice = false;
+  ctx.mock.method(Math, "random", () => {
+    if (dice) {
+      dice = false;
+      return 0.5;
+    }
+    return r;
+  });
   for (let lv = 1; lv <= 5; lv++)
     for (const kind of [1, 3]) {
       for (const [roll, expected] of kind === 1
         ? [
             [0, 0],
-            [82 - lv * 2, 1],
-            [99 - lv, 2],
+            [79 - lv * 2, 1],
+            [98 - lv, 2],
           ]
         : [
-            [39, -1],
-            [40, 1],
-            [96 - lv, 2],
+            [36, -1],
+            [37, 1],
+            [95 - lv, 2],
           ]) {
         r = (roll + 0.01) / 100;
         const { g, a, b, t } = setup(kind, lv);
@@ -88,9 +92,16 @@ test("shop and lab: one reward, exact tier boundaries, owner pays even on failur
           p.cards = [];
           give(p, cards.consumption_coupon);
           const before = a.bank;
+          dice = true;
+          t.changed = g.round;
           land(g, p);
           assert.equal(p.cards[cards.consumption_coupon], p === a ? 1 : 0);
-          assert.equal(a.bank, before + (p === a ? 0 : fee(t) / 2) - lv * 100);
+          assert.equal(
+            a.bank,
+            before +
+              (p === a ? 0 : Math.floor(Math.round((fee(t) * 110) / 100) / 2)) -
+              lv * 160,
+          );
           assert.equal(
             p.cards.reduce((v, n) => v + n, 0),
             (p === a ? 1 : 0) + (expected >= 0 ? 1 : 0),
@@ -105,13 +116,14 @@ test("shop and lab: one reward, exact tier boundaries, owner pays even on failur
       }
     }
 });
-test("hotel blocks exactly next day, permits nonmovement cards, timeout does not charge twice", () => {
+test("hotel blocks exactly next day, permits nonmovement cards, timeout does not charge twice", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   const { g, a, b, send } = setup(0, 5);
   land(g, a);
   assert(!a.hotelDay);
   give(b, cards.consumption_coupon);
   land(g, b);
-  assert.equal(b.cash, 14500);
+  assert.equal(b.cash, 14450);
   assert.equal(b.hotelDay, 2);
   nextDay(g);
   assert(!send(b, "roll", 1));
@@ -120,13 +132,13 @@ test("hotel blocks exactly next day, permits nonmovement cards, timeout does not
   assert(send(b, "card", cards.insurance));
   assert(send(b, "ready"));
   autoFinish(g, b);
-  assert.equal(b.cash, 14500);
+  assert.equal(b.cash, 14450);
   assert.equal(g.payments.length, 1);
   nextDay(g);
   b.ready = false;
   assert(send(b, "roll", 1));
 });
-test("amusement payout comes from owner, coupon does not discount prize, food caps at three", (ctx) => {
+test("amusement payout comes from owner, coupon does not discount prize, food caps at four", (ctx) => {
   ctx.mock.method(Math, "random", () => 0.99);
   for (let lv = 1; lv <= 5; lv++) {
     const { g, a, b, t } = setup(4, lv);
@@ -137,47 +149,47 @@ test("amusement payout comes from owner, coupon does not discount prize, food ca
     assert.equal(a.bank, -100);
     assert.equal(a.cards[cards.consumption_coupon], 1);
     land(g, b);
-    assert.equal(a.bank, -100 + fee(t) / 2 - 6 * (58 + lv * 2));
+    assert.equal(a.bank, -100 + fee(t) / 2 - 6 * (100 + lv * 20));
     assert.equal(a.bank + b.cash, 14900);
     assert.equal(a.cash, 15000);
     t.kind = 5;
+    t.changed = g.round;
     land(g, a);
-    assert.equal(a.bonus, lv < 4 ? 2 : 3);
+    assert.equal(a.bonus, [2, 2, 3, 3, 4][lv - 1]);
   }
 });
-test("delayed building jobs wait for eligibility and can open a large lot remotely", () => {
+test("delayed upgrades wait for eligible ordinary land and never open a large lot", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.9);
   for (let lv = 1; lv <= 5; lv++) {
     const { g, b, t, send } = setup(2, lv);
-    const lot = g.board.find((x) => x.big && x !== t);
-    lot.owner = 1;
+    const lot = g.board.find((x) => x.big && x !== t),
+      home = g.board.find((x) => x.price && !x.big);
+    lot.owner = home.owner = b.id;
     land(g, b);
     const cash = b.cash;
-    t.lv = 5;
     assert.deepEqual(b.jobs, [7 - lv]);
-    lot.owner = -1;
+    home.owner = -1;
     g.round = 7 - lv;
     deliver(g, b);
     assert.equal(b.jobs.length, 1);
-    lot.owner = 1;
+    assert(!send(b, "complete", 3, lot.parcel));
+    home.owner = b.id;
     nextDay(g);
-    assert.equal(b.project, lot.parcel);
-    assert(!send(b, "roll"));
-    assert(!send(b, "complete", 6, b.project));
-    assert(send(b, "complete", 3, b.project));
-    assert.equal(lot.kind, 3);
-    assert.equal(lot.lv, 1);
+    assert.equal(home.lv, 1);
+    assert.equal(lot.lv, 0);
     assert.equal(b.cash, cash);
-    assert(!send(b, "complete", 0, lot.parcel));
   }
 });
 test("hotel robot and free construction survive day transitions", () => {
   const { g, a, t } = setup(-1, 0);
+  const home = g.board.find((x) => x.price && !x.big);
+  home.owner = a.id;
   a.jobs = [2];
   a.auto = true;
   a.hotelDay = 2;
   nextDay(g);
-  assert.equal(t.lv, 1);
-  assert(t.kind >= 0 && t.kind < 6);
+  assert.equal(t.lv, 0);
+  assert.equal(home.lv, 1);
   bot(g, a);
   assert(a.ready);
   assert.equal(a.roll, 0);

@@ -16,7 +16,7 @@ import {
 } from "./auction.js";
 import {
   canImprove,
-  completeJob,
+  finishService,
   deliver,
   improve,
   resolveRent,
@@ -189,9 +189,10 @@ export function nextDay(g) {
   policyPrices(g);
   for (const p of g.players) {
     checkout(g, p);
+    if (p.stay?.type === "hotel" && p.stay.until > g.round)
+      p.hotelDay = g.round;
     letters(g, p);
     deliver(g, p);
-    if (p.auto) autoProjects(g, p);
   }
   openDay(g);
   refill(g);
@@ -284,6 +285,7 @@ export function expire(g, now = Date.now()) {
       p.nav = false;
       advance(g, p, now);
     }
+    finishLanding(g, p, now);
   }
   const done = g.players.every((p) => p.ready && !p.remaining);
   for (const [i, a] of Object.entries(g.auctions)) {
@@ -364,9 +366,44 @@ export function nightReached(g) {
   );
 }
 
+export const buildCost = (p, t) =>
+  p.cards[cards.building_coupon] && !p.active ? discount(cost(t)) : cost(t);
+export function propertyPending(g, p, now = Date.now()) {
+  if (p.pendingService == null && p.visit !== "insurance") return false;
+  if (p.rentDue) return true;
+  if (p.declined) return false;
+  const t = g.board[parcel(p.pos, p)];
+  return (
+    (purchaseOpen(g, p, now) && p.cash >= salePrice(g, t)) ||
+    (upgradeOpen(g, p) && p.cash >= buildCost(p, t))
+  );
+}
+// Only a real arrival creates a pending service. Consume it once, independent of display timing.
+export function finishLanding(g, p, now, force = false) {
+  if (
+    p.remaining ||
+    p.rentDue ||
+    (p.pendingService == null && p.visit !== "insurance")
+  )
+    return;
+  if (!force && propertyPending(g, p, now)) return;
+  if (!p.declined && (purchaseOpen(g, p, now) || upgradeOpen(g, p)))
+    p.declined = true;
+  if (p.pendingService != null) finishService(g, p);
+  if (p.visit === "insurance") insure(g, p);
+}
 export function act(g, p, a, now = Date.now()) {
+  const ok = applyAction(g, p, a, now);
+  if (ok && a.op !== "drive") finishLanding(g, p, now);
+  return ok;
+}
+function applyAction(g, p, a, now) {
   if (!p || g.over || a.round !== g.round) return false;
   const { op, n, k } = a;
+  if (op === "drive" && p.vehicle && (n === 1 || n === 0)) {
+    p.drive = !!n;
+    return true;
+  }
   if (g.sale) return bidPublic(g, p, a, now);
   if (p.choice)
     return (
@@ -376,10 +413,6 @@ export function act(g, p, a, now = Date.now()) {
       resolveChoice(g, p, n, now)
     );
   if (!p.ready && !p.roll && !p.stay) {
-    if (op === "drive" && p.vehicle && (n === 1 || n === 0)) {
-      p.drive = !!n;
-      return true;
-    }
     if (
       op === "skin" &&
       p.vehicle &&
@@ -390,7 +423,7 @@ export function act(g, p, a, now = Date.now()) {
       return true;
     }
   }
-  const pending = bankPending(g, p, now);
+  const pending = bankPending(g, p, now) || propertyPending(g, p, now);
   if (pending && !["buy", "build", "decline", "rent", "bid"].includes(op))
     return false;
   if (!p.ready && !p.remaining && op === "unnet" && p.net) {
@@ -413,7 +446,7 @@ export function act(g, p, a, now = Date.now()) {
     )
       return false;
   }
-  if (p.project != null) return op === "complete" && completeJob(g, p, n, k);
+
   if (op === "swap") return answerSwap(g, p, n, k, now);
   if (
     op === "leaveBank" &&
@@ -460,7 +493,7 @@ export function act(g, p, a, now = Date.now()) {
       sale.offers[p.id] != null ||
       !Number.isSafeInteger(n) ||
       n < salePrice(g, t) ||
-      n > salePrice(g, t) + p.cash
+      n > salePrice(g, t) + Math.max(0, p.cash)
     )
       return false;
     sale.offers[p.id] = n;
@@ -505,21 +538,10 @@ export function act(g, p, a, now = Date.now()) {
     return true;
   }
   if (op === "buyItem") return buyItem(g, p, n, k, locked(g, p));
-  if (op === "insure") return insure(g, p);
+
   if (op === "loan") return borrow(g, p);
   if (p.remaining && !["factoryTrade", "stockTrade", "transfer"].includes(op))
     return false;
-  if (p.visit === "insurance" && ["buy", "build", "ready"].includes(op)) {
-    if (op === "buy" && !purchaseOpen(g, p, now)) return false;
-    if (op === "build" && !upgradeOpen(g, p)) return false;
-    insure(g, p);
-    if (
-      op !== "ready" &&
-      p.cash <
-        (op === "buy" ? salePrice(g, t) : coupon ? discount(cost(t)) : cost(t))
-    )
-      return true;
-  }
   if (op === "direction" && exits(p).length > 1 && exits(p).includes(n)) {
     p.direction = n;
     return true;
@@ -552,6 +574,7 @@ export function act(g, p, a, now = Date.now()) {
 
     post(g, p, -salePrice(g, t), 0, t.name + " · 购地预付", "地产");
     p.deal = {
+      day: g.round,
       seq: (p.deal?.seq ?? 0) + 1,
       site: t.parcel,
       op,
@@ -593,7 +616,13 @@ export function act(g, p, a, now = Date.now()) {
     post(g, p, -amount, 0, t.name + " · 建设", "地产");
     const history = (t.history ??= {});
     history.spent = (history.spent || 0) + amount;
-    p.deal = { seq: (p.deal?.seq ?? 0) + 1, site: t.parcel, op, amount };
+    p.deal = {
+      day: g.round,
+      seq: (p.deal?.seq ?? 0) + 1,
+      site: t.parcel,
+      op,
+      amount,
+    };
     p.managed = true;
     record(g, p, `${t.name}已升到 ${t.lv} 级，你付了 ${amount} 元现金。`);
   } else if (!Number.isSafeInteger(n)) return false;
@@ -616,12 +645,7 @@ export function act(g, p, a, now = Date.now()) {
   else return false;
   return true;
 }
-function autoProjects(g, p) {
-  while (p.project != null)
-    if (!completeJob(g, p, random(businesses.length), p.project)) break;
-}
-export function autoFinish(g, p, now = Date.now()) {
-  autoProjects(g, p);
+export function autoFinish(g, p, now = Date.now(), allowGrace = false) {
   if (p.choice) resolveChoice(g, p, 0, now);
   if (resting(g, p)) return;
   if (!p.roll) act(g, p, { op: "roll", round: g.round }, now);
@@ -632,12 +656,13 @@ export function autoFinish(g, p, now = Date.now()) {
   resolveRent(g, p, false);
   if (p.visit === "bank") coverDebt(g, p, locked(g, p));
   delete p.navEnd;
-  insure(g, p);
+  if (allowGrace && propertyPending(g, p, now)) return;
+  finishLanding(g, p, now, true);
   p.visit = null;
 }
 export function bot(g, p, now = Date.now()) {
   p.auto = true;
-  autoProjects(g, p);
+
   if (resting(g, p)) {
     p.ready = true;
     return;
@@ -714,7 +739,11 @@ export function bot(g, p, now = Date.now()) {
   if (t.price && t.owner < 0) play("buy");
   if (t.owner === p.id)
     play("build", 0, t.big && !t.lv ? random(businesses.length) : null);
-  if (purchaseOpen(g, p, now) || bankPending(g, p, now))
+  if (
+    purchaseOpen(g, p, now) ||
+    bankPending(g, p, now) ||
+    propertyPending(g, p, now)
+  )
     play("decline", 0, p.pos);
   if (p.visit === "bank") {
     if (needsCorrection(p)) coverDebt(g, p, locked(g, p));
@@ -730,6 +759,7 @@ export function view(g, id) {
       price: a.price,
       end: a.end,
       members: a.members,
+      subsidies: a.subsidies?.includes(id) ? [id] : [],
       offers: a.offers[id] == null ? {} : { [id]: a.offers[id] },
     };
   return {
@@ -744,6 +774,9 @@ export function view(g, id) {
     closing: undefined,
     deferred: undefined,
     auctions,
+    payments: g.payments.map((e) =>
+      e.owner === id || !e.ledger ? e : { ...e, ledger: undefined },
+    ),
     players: g.players.map((p, i) => {
       if (i === id) return p;
       const {

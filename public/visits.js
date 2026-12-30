@@ -166,7 +166,7 @@ export function advance(g, p, now, skip = false) {
   };
 }
 export function insure(g, p) {
-  if (p.visit !== "insurance") return false;
+  if (p.visit !== "insurance" || p.remaining || p.rentDue) return false;
   const die = 1 + random(6),
     days = die * rules.insuranceDays,
     premium = days * rules.premium;
@@ -185,7 +185,7 @@ export function insure(g, p) {
     start,
     until: p.cover,
   };
-  record(g, p, message);
+  record(g, p, message, p.name + "在海湾保险办好了保险。");
   return true;
 }
 export function borrow(g, p) {

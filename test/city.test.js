@@ -248,7 +248,7 @@ test("each large business triggers only on landing, no periodic payments or prod
     send(g, 1, "roll", 3);
     assert.equal(a.bank, start);
     send(g, 2, "roll", 5);
-    assert.equal(a.bank, start + [400, 320, 0, 400, 470, 300][k]);
+    assert.equal(a.bank, start + [300, 302, 0, 390, 290, 500][k]);
     if (k === 3)
       assert.equal(
         c.cards.reduce((n, v) => n + v, 0),
@@ -262,7 +262,8 @@ test("each large business triggers only on landing, no periodic payments or prod
     );
   }
 });
-test("builder defers an upgrade across districts and waives the fee without a project", () => {
+test("builder defers an upgrade across districts and waives the fee without a project", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.71);
   const g = setup();
   const t = g.board[mall];
   Object.assign(t, { kind: 2, owner: 1, lv: 1 });
@@ -281,20 +282,21 @@ test("builder defers an upgrade across districts and waives the fee without a pr
   g.round = 6;
   deliver(g, p);
   assert.equal(other.lv, 1);
-  assert.equal(p.cash, 14350);
-  assert.equal(g.players[1].bank, 12650);
+  assert.equal(p.cash, 14300);
+  assert.equal(g.players[1].bank, 12550);
 });
 test("owner pays for research, cannot directly rebuild, cannot place a lab on residential lot", () => {
   const g = setup(),
     p = g.players[0];
   Object.assign(g.board[mall], { kind: 3, owner: 0, lv: 1 });
   send(g, 0, "roll", 5);
-  assert.equal(p.bank, 11900);
+  assert.equal(p.bank, 12000);
   assert(!send(g, 0, "build", 0, 4));
   assert(!send(g, 0, "build", 0, 5));
   assert.equal(g.board[mall].kind, 3);
   assert(send(g, 0, "build"));
   assert.equal(g.board[mall].lv, 2);
+  assert.equal(p.bank, 12000 - 80 * p.serviceNotice.die);
   const q = g.players[1];
   g.board[east].owner = 1;
   send(g, 1, "roll", 1);
@@ -383,7 +385,7 @@ test("both frontages share one sale, receipt, inactive vacant site, upgrade and 
     c.pos = pos;
     const start = c.cash;
     land(g, c);
-    assert.equal(c.cash, start - 500);
+    assert.equal(c.cash, start - c.serviceNotice.paid);
   }
 });
 test("upgrade eligibility excludes full and managed properties, lack of cash costs nothing", () => {
@@ -457,7 +459,8 @@ test("payments are actual transfers, one event per landing after street aggregat
   settle(g);
   assert.equal(g.payments.length, 2);
 });
-test("no event before opening or on personal research, both stops log actual business income", () => {
+test("no event before opening or on personal research, both stops log actual business income", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   const g = setup(),
     [owner, payer] = g.players,
     t = g.board[mall];
@@ -475,8 +478,8 @@ test("no event before opening or on personal research, both stops log actual bus
   assert.deepEqual(
     g.payments.map((e) => [e.site, e.amount, e.label]),
     [
-      [mall, 500, "研发费"],
-      [mall, 500, "研发费"],
+      [mall, 550, "研发费"],
+      [mall, 550, "研发费"],
     ],
   );
 });

@@ -43,6 +43,7 @@ import {
   exits,
   arrow,
   fee,
+  feeRange,
   districts,
   closestPark,
   offices,
@@ -152,7 +153,7 @@ function captureLots(reset) {
     if (!reset && old && owner >= 0 && owner === old.owner && t.lv > old.lv) {
       const special = t.lv === 5 || (t.big && old.lv === 0);
       const cost = bought.get(t.parcel)?.amount;
-      const gain = fee(t) - fee({ ...t, lv: old.lv });
+      const gain = t.big ? 0 : fee(t) - fee({ ...t, lv: old.lv });
       if (enabled("building") && (motion.others || owner === id))
         changes.set(t.parcel, { at: at(owner), build: true, special, gain });
       reaction(
@@ -207,12 +208,12 @@ const pipSets = [
   [1, 3, 4, 6, 7, 9],
 ];
 const spinTime = 680;
-let insuranceUntil = 0;
-export function insuranceDice(die) {
+let serviceUntil = 0;
+export function serviceDice(die, label) {
   const duration = quiet() ? 0 : spinTime / motion.speed + 200;
   if (duration) {
-    insuranceUntil = performance.now() + duration;
-    showDice({ insurance: true, dice: [die] });
+    serviceUntil = performance.now() + duration;
+    showDice({ label, dice: [die] });
     draw();
   }
   return duration;
@@ -234,7 +235,7 @@ function showDice(p) {
       .join("") +
     "</div></div>";
   const label =
-    (p.insurance ? "投保骰 " : p.controlled ? "遥控骰 " : "") +
+    (p.label ? p.label + " " : p.controlled ? "遥控骰 " : "") +
     p.dice.join(" + ") +
     (p.boost ? (p.boost > 0 ? " + " : " − ") + Math.abs(p.boost) : "") +
     (p.dice.length > 1 || p.boost ? " = " + p.roll : "") +
@@ -275,7 +276,7 @@ function syncDoors(reset) {
   for (const p of g.players) {
     const prev = lastStay.get(p.id);
     const next =
-      p.stay?.type === "hotel" && p.ready && p.hotelDay === g.round
+      p.stay?.type === "hotel" && p.ready && p.stay.until === g.round + 1
         ? null
         : p.stay;
     if (prev?.entered !== next?.entered) {
@@ -784,12 +785,19 @@ function drawLot(c, t, size, sale, lit, age) {
             : own
               ? vacant
                 ? "地皮 · 免收"
-                : "费" + rent(t, g)
+                : "费" + (t.big ? feeRange(t) : rent(t, g))
               : (t.ask ? "市售 " : "¥") + salePrice(g, t);
     const band = 48;
     box(c, -x + 3, y - band - 5, x * 2 - 6, band, 4, "#fff9e3");
     text(c, label, 0, y - band * 0.74 - 5, label.length > 6 ? 16 : 21);
-    text(c, line, 0, y - band * 0.26 - 5, 19, own ? "#116a64" : "#914a1c");
+    text(
+      c,
+      line,
+      0,
+      y - band * 0.26 - 5,
+      line.length > 8 ? 16 : 19,
+      own ? "#116a64" : "#914a1c",
+    );
   }
   c.restore();
 }
@@ -1370,6 +1378,41 @@ function draw(ambient = false) {
       const fx = changes.get(i),
         age = fx && ts >= fx.at ? ((ts - fx.at) * motion.speed) / 1000 : 2;
       drawLot(c, t, unit, g.auctions[i], lit, fx?.build || !t.lv ? age : 2);
+      if (!overview && t.renovation && t.lv) {
+        c.save();
+        c.scale(unit / 100, unit / 100);
+        for (const [j, [dx, dy]] of [
+          [-28, -28],
+          [23, -19],
+          [33, 8],
+        ].entries()) {
+          const r = enabled("building")
+            ? 7 + 3 * Math.sin(ts / 325 + j * 2)
+            : 8;
+          c.save();
+          c.translate(dx, dy);
+          c.beginPath();
+          for (let a = 0; a < 8; a++) {
+            const length = a % 2 ? r * 0.29 : r;
+            c.lineTo(
+              Math.cos((a * Math.PI) / 4) * length,
+              Math.sin((a * Math.PI) / 4) * length * 1.2,
+            );
+          }
+          c.closePath();
+          c.lineJoin = "round";
+          c.strokeStyle = "#9a5606";
+          c.lineWidth = 3.5;
+          c.stroke();
+          c.strokeStyle = "#ffbf0c";
+          c.lineWidth = 2;
+          c.stroke();
+          c.fillStyle = "#fffbb4";
+          c.fill();
+          c.restore();
+        }
+        c.restore();
+      }
       if (!overview && infoMode === 1 && unit > 48) {
         const tag = t.queued
           ? "拍"
@@ -1960,7 +2003,7 @@ function draw(ambient = false) {
   const movingBefore = anyoneMoving();
   const landed = inMotion() && ts >= (a?.end ?? anim[id].end);
   for (const [who, step] of doors) if (ts >= step.end) doors.delete(who);
-  if (ts >= insuranceUntil && (!anim[id]?.route?.length || ts >= anim[id].at))
+  if (ts >= serviceUntil && (!anim[id]?.route?.length || ts >= anim[id].at))
     dice.hidden = true;
   for (const a of anim) if (a?.route?.length && ts >= a.end) a.route = [];
   for (const [k, e] of changes)
@@ -1968,7 +2011,7 @@ function draw(ambient = false) {
   for (const [k, e] of expressions)
     if ((ts - e.at) * motion.speed >= 1150) expressions.delete(k);
   if (
-    ts < insuranceUntil ||
+    ts < serviceUntil ||
     landed ||
     doors.size ||
     sweepRuns.length ||
@@ -2132,8 +2175,7 @@ function availableExits() {
     p.ready ||
     p.remaining ||
     p.rentDue ||
-    resting(g, p) ||
-    p.project != null
+    resting(g, p)
   )
     return [];
   const choices = exits(p);

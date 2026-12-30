@@ -144,7 +144,8 @@ test("all ready closes registration early, retains 20s for bids and ends immedia
     assert(!g.auctions[i]);
   }
 });
-test("exchange pauses only the visitor, cannot bill residential rent until landing", () => {
+test("exchange pauses only the visitor, cannot bill residential rent until landing", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   const g = make(),
     p = g.players[0],
     path = roads[4].path;
@@ -297,8 +298,8 @@ test("insurance only on landing, with rent, renewal, event and tool payouts, no 
   const i = tiles.findIndex((t) => t.office === "insurance");
   g.board[i].owner = 1;
   approach(g, "insurance");
-  assert.equal(p.cash, 15000 - fee(g.board[i]));
-  assert(send(g, 0, "insure"));
+  assert.equal(p.cash, 15000 - fee(g.board[i]) - p.policy.premium);
+  assert(!send(g, 0, "insure"));
   const end = p.cover;
   assert.equal(end, 298 + p.policy.die * 5);
   assert(!send(g, 0, "insure"));

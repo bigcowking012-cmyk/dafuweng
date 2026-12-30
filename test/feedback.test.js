@@ -16,6 +16,7 @@ test("payment emits a single purchase receipt before confirmation, then a new on
   assert(run("buy"));
   assert.equal(site.owner, -1);
   assert.deepEqual(p.deal, {
+    day: 1,
     site: i,
     op: "buy",
     amount: cash - p.cash,
@@ -31,7 +32,7 @@ test("payment emits a single purchase receipt before confirmation, then a new on
   p.managed = false;
   const amount = cost(site);
   assert(run("build"));
-  assert.deepEqual(p.deal, { site: i, op: "build", amount, seq: 2 });
+  assert.deepEqual(p.deal, { day: 2, site: i, op: "build", amount, seq: 2 });
   assert.equal(site.lv, 1);
   assert(!run("build"));
   assert.equal(p.deal.seq, 2);

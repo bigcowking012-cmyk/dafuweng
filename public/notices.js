@@ -39,9 +39,11 @@ export function syncGuard(el) {
   if (hint)
     hint.textContent = locked
       ? "请稍候"
-      : el.querySelector(".resultValue")
-        ? "点下划线查看详情，点其他位置继续"
-        : "点击任意位置继续";
+      : el.querySelector(".visitReceipt details")
+        ? "可展开详情，点击其他位置继续"
+        : el.querySelector(".resultValue")
+          ? "点下划线查看详情，点其他位置继续"
+          : "点击任意位置继续";
 }
 export function release(el) {
   clearTimeout(locks.get(el)?.timer);

@@ -81,8 +81,7 @@ export function targets(g, p, id) {
   }
 }
 export function reserve(g, p, op, n, k, now) {
-  if (p.ready || p.remaining || p.choice || p.rentDue || p.project != null)
-    return false;
+  if (p.ready || p.remaining || p.choice || p.rentDue) return false;
   if (op === "cancelPlan") {
     if (!p.planned || p.planned.at !== n) return false;
     delete p.planned;

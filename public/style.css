@@ -5232,6 +5232,30 @@ html.guides .bidFloat {
   background: #ffffffb8;
   font-weight: 700;
 }
+#bulletin .serviceResult {
+  margin: 10px 14px 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #123e57;
+  color: #ffe69a;
+  font-weight: 750;
+  line-height: 1.55;
+}
+#bulletin .serviceResult .pict {
+  width: 34px;
+  height: 34px;
+  vertical-align: middle;
+  margin-right: 7px;
+}
+#bulletin .visitReceipt details {
+  color: #195565;
+  margin: 8px 14px;
+  font-size: 14px;
+}
+#bulletin .visitReceipt summary {
+  cursor: pointer;
+  font-weight: 700;
+}
 #bulletin .visitReceipt .explain {
   font-size: 14px;
   color: #33556a;

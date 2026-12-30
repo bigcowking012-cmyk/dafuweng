@@ -196,7 +196,7 @@ function progress(r, force = false) {
     for (const p of g.players) {
       if (p.ready) continue;
       const moved = !!p.roll;
-      autoFinish(g, p, now);
+      autoFinish(g, p, now, !force && moved && now - p.landedAt < 3000);
       if (
         !force &&
         !p.ready &&
@@ -409,7 +409,7 @@ wss.on("connection", (ws, req) => {
         progress(r);
       if (
         r.grace &&
-        !["bid", "buy", "build", "ready", "decline"].includes(a.op)
+        !["bid", "buy", "build", "ready", "decline", "drive"].includes(a.op)
       )
         return err("本轮仅可处理落点");
       if (

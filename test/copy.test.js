@@ -66,7 +66,7 @@ test("the item reference matches the timing and description on every card", () =
   }
 });
 
-import { land, deliver, completeJob } from "../public/city.js";
+import { land, deliver } from "../public/city.js";
 import { cards, give } from "../public/deck.js";
 import { view } from "../public/game.js";
 
@@ -83,17 +83,18 @@ function construction() {
   p.pos = company.parcel;
   return { g, p, site, owner, company };
 }
-test("a day 64 construction order explains the fee, chosen property and delivery only to its customer", () => {
+test("a day 64 construction order explains the fee, chosen property and delivery only to its customer", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.75);
   const { g, p, site, owner } = construction();
   const cash = p.cash,
     bank = owner.bank;
   land(g, p);
   const s = p.serviceNotice;
-  assert.match(s.payment, /650 元施工费.*阿浪/);
+  assert.match(s.payment, /700 元施工费.*阿浪/);
   assert.match(s.result, /第 69 天.*随机.*升 1 级/);
   assert.match(s.extra, /订单会保留/);
-  assert.equal(cash - p.cash, 650);
-  assert.equal(owner.bank - bank, 650);
+  assert.equal(cash - p.cash, 700);
+  assert.equal(owner.bank - bank, 550);
   assert.equal(view(g, 0).players[1].serviceNotice, undefined);
   g.round = 68;
   deliver(g, p);
@@ -102,13 +103,14 @@ test("a day 64 construction order explains the fee, chosen property and delivery
   deliver(g, p);
   deliver(g, p);
   assert.equal(site.lv, 3);
-  assert.equal(cash - p.cash, 650);
+  assert.equal(cash - p.cash, 700);
   assert.equal(p.workReport.lines.length, 1);
   assert.ok(p.workReport.lines[0].includes(site.name));
   assert.match(p.workReport.lines[0], /2 级升到了 3 级/);
   assert.equal(view(g, 0).players[1].workReport, undefined);
 });
-test("no project leaves a coupon intact, discounted work can wait and later open a large site", () => {
+test("no project leaves a coupon intact, discounted work can wait and exclude a large site", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.75);
   const { g, p, site, company } = construction();
   site.lv = 5;
   give(p, cards.consumption_coupon);
@@ -119,7 +121,7 @@ test("no project leaves a coupon intact, discounted work can wait and later open
   assert.match(p.serviceNotice.payment, /没有收施工费/);
   site.lv = 4;
   land(g, p);
-  assert.match(p.serviceNotice.payment, /省了 325 元.*325 元施工费/);
+  assert.match(p.serviceNotice.payment, /省了 350 元.*350 元施工费/);
   site.lv = 5;
   g.round = 69;
   deliver(g, p);
@@ -129,10 +131,9 @@ test("no project leaves a coupon intact, discounted work can wait and later open
   Object.assign(lot, { owner: p.id, lv: 0 });
   g.round = 70;
   deliver(g, p);
-  assert.equal(p.project, lot.parcel);
-  assert.ok(completeJob(g, p, 3, lot.parcel));
-  assert.match(p.workReport.lines[0], /1 级研究所/);
-  assert.equal(p.cash, cash - 325);
+  assert.deepEqual(p.jobs, [69]);
+  assert.equal(lot.lv, 0);
+  assert.equal(p.cash, cash - 350);
 });
 test("a research failure separates the owner's cost from the visitor's fee", (t) => {
   const { g, p, owner, company } = construction();
@@ -140,10 +141,11 @@ test("a research failure separates the owner's cost from the visitor's fee", (t)
   t.mock.method(Math, "random", () => 0);
   land(g, p);
   assert.match(p.serviceNotice.result, /研发失败/);
-  assert.match(p.serviceNotice.payment, /500 元研发费/);
+  assert.match(p.serviceNotice.payment, /250 元研发费/);
   assert.doesNotMatch(p.serviceNotice.text, /经营成本/);
-  assert.match(owner.notes.at(-1), /100 元.*400 元/);
+  assert.match(owner.notes.at(-1), /40 元.*210 元/);
   owner.pos = company.parcel;
+  company.changed = g.round;
   land(g, owner);
-  assert.match(owner.serviceNotice.payment, /经营成本 100 元/);
+  assert.match(owner.serviceNotice.payment, /经营成本 40 元/);
 });

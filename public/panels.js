@@ -10,7 +10,7 @@ import {
 } from "./deck.js";
 import { available, targets } from "./actions.js";
 import { landmarkId } from "./landmarks.js";
-import { tiles, businesses, districts, service, fee } from "./city.js";
+import { tiles, businesses, districts, service, feeRange } from "./city.js";
 import { models, adjusted, lots, relocation } from "./gear.js";
 import { spendable } from "./economy.js";
 
@@ -415,14 +415,10 @@ export function selectCard(g, p, i, btn, site, cash) {
 // Main action and inspection are separate targets, including on touch screens.
 export function kindChoices(lv, price, button, exclude = -1, lot) {
   const tiles = businesses
-    .map(([name, fees, what], i) => {
+    .map(([name, , what], i) => {
       if (i === exclude) return "";
       const { info, cost } = service(i, lv);
-      const effect =
-        i === 2
-          ? "随机给来访者的一处地产升 1 级。无地可升就不接单、不收费。"
-          : what;
-      const detail = `<b>${name} · ${lv} 级</b>　访客付给你 ${fee({ ...lot, kind: i, lv })} 元。${effect}<br>${info}。自己来免服务费${cost ? "，仍要付经营成本" : ""}。<br><small>1～5 级基础收费（元）　${fees.join(" / ")}</small>`;
+      const detail = `<b>${name} · ${lv} 级</b>　访客付给你 ${feeRange({ ...lot, kind: i, lv })} 元。${what}<br>${info}。自己来免服务费${cost ? "，仍要付经营成本" : ""}。`;
       return `<div class="kindTile">${button(`<canvas data-art="${landmarkId(i, lv)}"></canvas><b>${name}</b><span>${price}</span>`, i)}<button type="button" class="peekKind" aria-label="查看${name}详情">详情</button><template>${detail}</template></div>`;
     })
     .join("");

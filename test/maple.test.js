@@ -224,7 +224,7 @@ test("road, box, store, bell, airdrop, barter, mall, lab, morning gift and fate 
   p.pos = lot.parcel;
   for (const kind of [1, 3]) {
     Object.assign(lot, { kind, owner: 1, lv: 1 });
-    r(0.86, pick);
+    r(0.5, 0.86, pick);
     land(g, p);
     assert.equal(p.cardFX.at(-1).index, first);
   }

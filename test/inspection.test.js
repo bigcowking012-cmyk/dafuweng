@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setupGame as game, act, settle, view, expire, extend } from "../public/game.js";
+import {
+  setupGame as game,
+  act,
+  settle,
+  view,
+  expire,
+  extend,
+} from "../public/game.js";
 import { land, resolveRent, fee, rent } from "../public/city.js";
 import { give, cards, discount } from "../public/deck.js";
 import { enqueue } from "../public/auction.js";
@@ -101,7 +108,8 @@ test("same-street earnings sum to money received, including half price and free 
   );
   assert(houses.every((a) => a.history.receipts === 2 && a.history.last === 1));
 });
-test("acquisition ledger uses final price, actual building cost and hotel voucher receipts", () => {
+test("acquisition ledger uses final price, actual building cost and hotel voucher receipts", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   const g = game(["A", "B"]);
   const [a, b] = g.players;
   const t = g.board.find((t) => t.big);
@@ -118,7 +126,7 @@ test("acquisition ledger uses final price, actual building cost and hotel vouche
   assert.equal(t.history.spent, discount(2100));
   give(b, cards.consumption_coupon);
   land(g, b);
-  assert.equal(t.history.income, Math.floor(fee(t) / 2));
+  assert.equal(t.history.income, 150);
   assert.equal(b.hotelSite, t.parcel);
   assert.equal(b.hotelDay, 3);
   assert.equal(view(g, 1).players[1].hotelDay, 3);

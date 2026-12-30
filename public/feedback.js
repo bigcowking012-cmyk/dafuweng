@@ -332,6 +332,13 @@ export function feedback(
       const arrive = () => {
         if (token === epoch) showCard(e, position(), i, p, dropPoint, pickup);
       };
+      if (
+        p.serviceNotice?.day === g.round &&
+        p.serviceNotice.rewardSeq === e.seq
+      ) {
+        document.addEventListener("serviceRead", arrive, { once: true });
+        return;
+      }
       const wait = pickup ? pickup.at - performance.now() : landing;
       if (wait > 0) setTimeout(arrive, wait);
       else arrive();
@@ -367,7 +374,7 @@ export function feedback(
     const a = at(cash);
     coins(diff > 0 ? a : origin, diff > 0 ? origin : a);
   } else if (p.loan && !prev.loan) note("贷款到账", origin);
-  else if (p.cover > prev.cover)
+  else if (p.cover > prev.cover && p.policy?.day !== g.round)
     note(coverageChange(g.round, prev.cover, p.cover), origin, "used", 2000);
   if (p.accident && prev.accident !== p.accident.id && p.accident.covered)
     note("保险赔款已存入银行 +" + amount(p.accident.value), origin);

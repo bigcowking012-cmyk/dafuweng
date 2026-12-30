@@ -1,4 +1,4 @@
-import {fixedFunds as game} from "../fixtures/funds.js";
+import { fixedFunds as game } from "../fixtures/funds.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { act, view, expire, autoFinish } from "../public/game.js";
@@ -49,7 +49,9 @@ test("charge stations draw one fee die, keep the paid steps for exactly one roll
       assert.equal(p.pos, 18);
       assert.equal(chargeSteps(g, p), 0);
       assert.equal(p.charge.steps, 4);
-      assert(!send("drive", 0));
+      assert(send("drive", 1 - drive));
+      assert.equal(p.roll, 1);
+      assert(send("drive", drive));
       assert(!send("roll", 1));
       g.round++;
       p.roll = 0;
@@ -173,13 +175,14 @@ test("bell protects sold slots and old quote, envelope transfers only available 
   assert.equal(p.cash + p.bank, total);
   assert.equal(p.bank, 12120);
 });
-test("checkout and crane require eligible buildings and consume one management action on both sites", () => {
+test("checkout and crane require eligible buildings and consume one management action on both sites", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   const { g, p, use, send } = start();
   const hotel = g.board.find((t) => t.big);
   Object.assign(hotel, { lv: 3, owner: 1, kind: 0 });
   p.pos = hotel.parcel;
   land(g, p);
-  assert(p.serviceNotice.text.includes("住宿"));
+  assert.match(p.serviceNotice.headline, /入住酒店/);
   const paid = p.cash;
   assert(!use("checkout"));
   g.round++;

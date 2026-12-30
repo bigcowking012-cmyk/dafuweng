@@ -76,7 +76,11 @@ export function relocation(g, a, b) {
   const after = {
     ...g,
     board: g.board.map((t) =>
-      t === from ? { ...t, lv: 0 } : t === to ? { ...t, lv: from.lv } : t,
+      t === from
+        ? { ...t, lv: 0 }
+        : t === to
+          ? { ...t, lv: from.lv, renovation: from.renovation }
+          : t,
     ),
   };
   return [from, to].map(
@@ -176,6 +180,8 @@ export function useGear(g, p, id, k, now, locked) {
       if (!a || !b) return false;
       b.lv = a.lv;
       a.lv = 0;
+      if (a.renovation) b.renovation = a.renovation;
+      delete a.renovation;
       a.changed = b.changed = g.round;
       return `你把 ${b.lv} 级住宅从${a.name}搬到了${b.name}，原来的地空出来了。`;
     }

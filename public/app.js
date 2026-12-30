@@ -10,8 +10,8 @@ import {
   recentRoom,
 } from "./saves.js";
 import { readWeek } from "./notices.js";
-import { readCards } from "./bulletins.js";
-import { insuranceStatus } from "./insurance.js";
+import { readCards, receiptPending } from "./bulletins.js";
+import { feeRange } from "./city.js";
 import { models, chargeSteps, powered, adjusted } from "./gear.js";
 import { driver } from "./vehicles.js";
 import { garage, pickOne, kindChoices } from "./panels.js";
@@ -101,6 +101,8 @@ import {
   buyRebate,
   nightReached,
   bankPending,
+  buildCost,
+  propertyPending,
   purchaseOpen,
   upgradeOpen,
   defaultDays,
@@ -457,22 +459,18 @@ function cue(op, p = player()) {
       );
   }
 
-  if (["build", "complete"].includes(op)) play("build");
-  if (
-    [
-      "buy",
-      "transfer",
-      "loan",
-      "insure",
-      "factoryTrade",
-      "stockTrade",
-    ].includes(op)
-  )
+  if (op === "build") play("build");
+  if (["buy", "transfer", "loan", "factoryTrade", "stockTrade"].includes(op))
     play("money");
   if (op === "buyItem" || op === "card" || (op === "roll" && p?.moveId))
     play("item");
 }
+document.addEventListener("receiptChange", () => {
+  if (g && player())
+    controls(player(), g.board[parcel(player().pos, player())]);
+});
 function action(op, n, k, quote) {
+  if (op === "ready" && receiptPending()) return;
   const a = { op, n, k, round: g?.round, ...quote };
   if (code) {
     if (ws?.readyState === 1) {
@@ -689,6 +687,7 @@ function leave() {
 // for the local pawn, and never interrupts another player's actions.
 let interrupted = null;
 const awaitingPurchase = (p) =>
+  propertyPending(g, p, serverTime()) ||
   bankPending(g, p, serverTime()) ||
   (purchaseOpen(g, p, serverTime()) && !p.declined);
 let dismissed = "",
@@ -786,9 +785,9 @@ function offer() {
       ? '<div class="change">' +
         (t.big ? "访客服务费" : "整街租金") +
         " " +
-        money(rent(t, g)) +
+        (t.big ? feeRange(t) : money(rent(t, g))) +
         " → " +
-        money(next) +
+        (t.big ? feeRange({ ...t, lv: t.lv + 1 }) : money(next)) +
         "</div>"
       : "";
   const art =
@@ -859,11 +858,6 @@ $("#city").addEventListener("arrived", () => {
   visitPrompt();
 });
 
-function buildCost(p, t) {
-  return p.cards[cards.building_coupon] && !p.active
-    ? discount(cost(t))
-    : cost(t);
-}
 function choices(p) {
   const t = g.board[parcel(p.pos, p)],
     sale = g.auctions[parcel(p.pos, p)];
@@ -920,7 +914,7 @@ function controls(p, t) {
       " · " +
       t.name;
   let hint =
-    esc(p.effect) ||
+    (receiptPending() ? "正在办理，请稍候" : esc(p.effect)) ||
     (!p.roll
       ? ""
       : t.owner < 0 && salePrice(g, t)
@@ -964,7 +958,6 @@ function controls(p, t) {
       "",
       true,
     );
-  else if (p.project != null) main = btn("免费建设", "project", "gold");
   else if (p.rentDue) main = btn("处理过路费", "rent", "gold");
   else if (p.remaining) {
     label = (offices[p.visit] || "导航") + " · 还剩 " + p.remaining + " 步";
@@ -1004,23 +997,20 @@ function controls(p, t) {
         "gold roll",
       );
     } else {
-      if (p.visit && !blocked)
-        extras += btn(
-          p.visit === "insurance" ? "投保" : offices[p.visit],
-          p.visit,
-        );
+      if (p.visit && p.visit !== "insurance" && !blocked)
+        extras += btn(offices[p.visit], p.visit);
       if (!blocked && !hotel) extras += choices(p);
       main = btn(
         icon("check") + "结束回合",
         "ready",
         remind ? "ok pulse" : "ok",
-        blocked,
+        blocked || receiptPending(),
       );
       if (blocked)
         hint = upgradeOpen(g, p)
-          ? "请先升级或取消，再办理银行业务"
+          ? "请先建设、升级或取消"
           : "请先购买或取消，再结束回合";
-      else if (p.declined && !p.managed) hint = "已取消提示，仍可从底栏购买";
+      else if (p.declined && !p.managed) hint = "已跳过，仍可从底栏办理";
     }
   }
   if (p.net && p.roll && !waiting && !p.ready && !p.remaining)
@@ -1040,18 +1030,13 @@ function controls(p, t) {
     hint +=
       " · 建筑公司" +
       p.jobs
-        .map((d) => (d <= g.round ? "正等你有地可建" : "第 " + d + " 天开工"))
+        .map((d) => (d <= g.round ? "正等你有地可建" : "第 " + d + " 天交付"))
         .join(" / ");
   const bag = btn(
     icon("bag") + "道具 <b>" + p.cards.reduce((a, b) => a + b, 0) + "</b>",
     "items",
     "",
-    waiting ||
-      p.ready ||
-      g.over ||
-      !!p.rentDue ||
-      p.project != null ||
-      !!g.sale,
+    waiting || p.ready || g.over || !!p.rentDue || !!g.sale,
   );
   if (p.choice) {
     main = btn("请二选一", "answer", "gold");
@@ -1060,29 +1045,19 @@ function controls(p, t) {
   if (p.vehicle) {
     const reason = g.over
       ? "本局已结束"
-      : g.sale
-        ? "正在拍卖"
-        : duePaper()
-          ? "先看周报"
-          : hotel
-            ? "休息期间不能开车"
-            : p.ready
-              ? "今天的行动已结束"
-              : p.choice
-                ? "先完成选择"
-                : p.turtle === g.round
-                  ? "今天只能走 1 步"
-                  : p.roll || p.remaining
-                    ? "已掷骰，明天可切换"
-                    : p.planned
-                      ? "已预用移动道具"
-                      : waiting
-                        ? "行动中，请稍候"
-                        : "";
+      : hotel
+        ? "休息结束后生效"
+        : p.roll || p.ready
+          ? "本次步数已确定，下次普通掷骰生效"
+          : p.turtle === g.round
+            ? "今天只能走 1 步"
+            : p.planned
+              ? "使用移动道具时不叠加"
+              : "";
     const on = p.drive !== false;
     const info =
       p.vehicle.id === "car" ? "汽车 · 多掷 1 颗骰子" : "电瓶车 · 多走 3 步";
-    driveToggle = `<div class="driveSlot" ${reason ? 'tabindex="0" aria-describedby="driveHint"' : ""}><button aria-pressed="${on}" aria-describedby="driveHint" class="${on ? "ok" : ""}" data-cmd="drive:${on ? 0 : 1}" ${reason ? "disabled" : ""}>车辆 · ${on ? "开" : "关"}</button><div id="driveHint" role="tooltip"><b>${reason || info}</b><br>${reason ? info + "<br>" : ""}只对普通掷骰生效，使用移动道具时不叠加。</div></div>`;
+    driveToggle = `<div class="driveSlot" ${g.over ? 'tabindex="0" aria-describedby="driveHint"' : ""}><button aria-pressed="${on}" aria-describedby="driveHint" class="${on ? "ok" : ""}" data-cmd="drive:${on ? 0 : 1}" ${g.over ? "disabled" : ""}>车辆 · ${on ? "开" : "关"}</button><div id="driveHint" role="tooltip"><b>${reason || info}</b><br>${reason ? info + "<br>" : ""}只对普通掷骰生效，使用移动道具时不叠加。</div></div>`;
   }
   const reportBtn = `<button class="paperButton ${duePaper() ? "newIssue" : ""}" data-cmd="paper" ${!g.paper ? "disabled" : ""} title="${g.paper ? "第 " + g.paper.week + " 周周报 · 第 " + (g.paper.day - 6) + "～" + g.paper.day + " 天" : "第一周结束后发行"}"><svg viewBox="0 0 24 24"><path d="M5 5h16v15H4q-2 0-2-3V8h3v10M8 9h10M8 12h4v4H8zM15 12h3m-3 4h3"/></svg>周报</button>`;
   const row =
@@ -1155,7 +1130,7 @@ function controls(p, t) {
       row +
       "</div>",
   );
-  if (duePaper() && !p.roll && !p.rentDue && p.project == null && !g.sale) {
+  if (duePaper() && !p.roll && !p.rentDue && !g.sale) {
     for (const el of document.querySelectorAll(
       "#controls button:not(.paperButton)",
     ))
@@ -1191,7 +1166,7 @@ function auctionPanel() {
       '"></b></p><div class="detail">你已预付底价 ' +
       money(a.price) +
       "，最多还能加 " +
-      money(p.cash) +
+      money(Math.max(0, p.cash)) +
       `<p>买到后再付 <b>${money(extra)}</b>${a.subsidies.includes(me) ? "，补贴返还 " + money(buyRebate(price)) : ""}。没买到退回预付款。</p>同价抽签，超时按底价出价。</div><div class="trade">` +
       btn("−100", "raise:-100", "", extra < 100) +
       "<strong>" +
@@ -1367,19 +1342,12 @@ function render(initial) {
   clock();
   dashboard(g, p, code, seats);
   feedback(g, p, fresh, arrivalDelay(), playerPoint, dropPoint, pickupTiming);
-  if (
-    (popup === "insurance" && !p.visit) ||
-    (grace && ["stock", "market", "bank"].includes(popup))
-  )
-    close();
+  if (grace && ["stock", "market", "bank"].includes(popup)) close();
   if (popup === "shop" && (p.visit !== "shop" || p.ready || grace || g.over))
     close();
   salePanel();
   opening(g, p);
   clock();
-  if (p.project != null && popup !== "project") open("project");
-  else if (popup === "project" && p.project == null) close();
-  else if (popup === "project") buildingPanel(p, true);
   if (g.sale) {
     close();
     receipt.close();
@@ -1393,7 +1361,6 @@ function render(initial) {
       popup === "detail" ||
       popup === "market" ||
       popup === "stock" ||
-      popup === "insurance" ||
       popup === "pick" ||
       popup === "tile" ||
       popup === "bank" ||
@@ -1536,7 +1503,6 @@ setInterval(() => {
     !player() ||
     (code && !ws) ||
     inMotion() ||
-    player().project != null ||
     player().rentDue ||
     player().visit ||
     Object.keys(g.auctions).length
@@ -1564,7 +1530,7 @@ function close() {
 function open(type, k, tab = "", restore = false) {
   const p = player();
   if (
-    (financePage(type) || type === "insurance") &&
+    financePage(type) &&
     (p.visit || type === "stock") &&
     awaitingPurchase(p)
   ) {
@@ -1631,6 +1597,7 @@ function visitPrompt() {
     interrupted = null;
   if (
     !p.visit ||
+    p.visit === "insurance" ||
     p.ready ||
     g.over ||
     grace ||
@@ -1665,36 +1632,22 @@ function visitFooter(p, type) {
     );
   return btn("返回棋盘", "close", "ok full");
 }
-function buildingPanel(p, free) {
-  const t = g.board[free ? p.project : parcel(p.pos, p)];
-  if (!t || (!free && !upgradeOpen(g, p))) return close();
+function buildingPanel(p) {
+  const t = g.board[parcel(p.pos, p)];
+  if (!t || !upgradeOpen(g, p)) return close();
+  const coupon = buildCost(p, t) < cost(t);
   panel(
-    t.name + " · " + (free ? "选一种建筑让施工队开工" : "想在这里建什么？"),
-    (free
-      ? "<p>建筑公司为你免费施工。选好建筑就能开业。</p>"
-      : "<p>选择建筑后再确认付款。" +
-        (buildCost(p, t) < cost(t)
-          ? "原价 " + money(cost(t)) + "，可用建设券。"
-          : "") +
-        "</p>") +
+    t.name + " · 想在这里建什么？",
+    "<p>选择建筑后再确认付款。" +
+      (coupon ? "原价 " + money(cost(t)) + "，可用建设券。" : "") +
+      "</p>" +
       kindChoices(
         1,
-        free
-          ? "免费建设"
-          : "建设 " +
-              money(buildCost(p, t)) +
-              (buildCost(p, t) < cost(t) ? " 起" : ""),
-        (label, i) =>
-          btn(
-            label,
-            (free ? "complete:" : "build:") + i,
-            "",
-            !free && p.cash < buildCost(p, t),
-          ),
+        "建设 " + money(buildCost(p, t)) + (coupon ? " 起" : ""),
+        (label, i) => btn(label, "build:" + i, "", p.cash < buildCost(p, t)),
         -1,
         t,
       ),
-    free,
   );
 }
 function picker(current, inRoom) {
@@ -1725,31 +1678,8 @@ function refresh() {
   welcoming = false;
   let p = player(),
     off = p?.ready || g.over || (code && grace);
-  if (["construct", "project"].includes(popup))
-    buildingPanel(p, popup === "project");
+  if (popup === "construct") buildingPanel(p);
   if (financePage(popup)) financePanel(g, p, off, panel);
-  if (popup === "insurance") {
-    panel(
-      "海湾保险 · 停在这里必须投保",
-      `<p>掷一次骰子，每点保 ${rules.insuranceDays} 天，收 ${rules.insuranceDays * rules.premium} 元现金。掷出 3 点，就花 ${3 * rules.insuranceDays * rules.premium} 元保 ${3 * rules.insuranceDays} 天。</p>` +
-        "<div class='detail'>" +
-        insuranceStatus(g.round, p.cover) +
-        " · " +
-        g.board[parcel(p.pos, p)].name +
-        "</div>" +
-        (p.cover >= g.round
-          ? "<p>新买的天数接在原保期后面，剩下的天数不会浪费。</p>"
-          : "<p>今天算第 1 天。以后再投保，天数可以累加。</p>") +
-        "<p>摔伤、出车祸或踩中地雷时，赔款会存入银行。意外丢车或毁车，另按商城价赔偿。主动换车不赔。</p>" +
-        btn(
-          "掷骰" + (p.cover >= g.round ? "续保" : "投保"),
-          "insure",
-          "gold full",
-        ) +
-        "<p>如果你直接买地、升级或结束回合，系统会替你掷骰并扣费。</p>" +
-        visitFooter(p, "insurance"),
-    );
-  }
   if (popup === "tile") tilePanel();
   if (popup === "auction") auctionPanel();
   if (popup === "turn")
@@ -1954,7 +1884,7 @@ function refresh() {
           .join(
             "和",
           )}。路过银行、证券交易所或工厂交易所时，你会停下来办事，办完再走剩下的步数。存取成功就会离开。想贷款要正好停在银行，先办贷款再存取。现金或存款欠了钱，先用另一个账户里的钱补。</p>
-<p>道具商城要停下才能逛，每次有 3～5 件商品，只收现金。地上的道具和礼包也要停下才能捡。停在${g.board.find((t) => t.office === "insurance").name}的海湾保险必须掷骰投保，每点保 ${rules.insuranceDays} 天，花 ${rules.insuranceDays * rules.premium} 元现金。赔款存入银行。</p>
+<p>道具商城要停下才能逛，每次有 3～5 件商品，只收现金。地上的道具和礼包也要停下才能捡。停在${g.board.find((t) => t.office === "insurance").name}的海湾保险，先处理房产，再自动掷骰投保，每点保 ${rules.insuranceDays} 天，花 ${rules.insuranceDays * rules.premium} 元现金。赔款存入银行。</p>
 <p>点道具看用法。走完后，有些移动道具可以先选好，下次掷骰时自动用，也可以提前取消。移动道具和车辆加成只能选一种。</p>
 <p>住院、被拘留或住酒店时，还能收租、买卖股票和使用不影响移动的道具。墙上的电视会直播其他玩家在棋盘上的行动。点一下放大，再点画面缩小。想自己看别处，点「查看地图」。</p>
 <h3>买地和收租</h3>
@@ -2356,10 +2286,6 @@ function click(e) {
     }
     return;
   }
-  if (cmd === "complete") {
-    action("complete", n, player().project);
-    return;
-  }
   if (cmd === "raisePublic" || cmd === "drop") {
     const value = arg === "custom" ? Number($("#publicPrice").value) : n;
     return action(cmd, value, g.sale?.id);
@@ -2425,7 +2351,7 @@ function click(e) {
     open("pay");
     return;
   }
-  if (["extend", "finish", "resume", "insure", "loan"].includes(cmd)) {
+  if (["extend", "finish", "resume", "loan"].includes(cmd)) {
     if (cmd !== "loan") close();
     action(cmd, Number.isFinite(n) ? n : undefined);
     return;
@@ -2568,9 +2494,7 @@ dlg.addEventListener("cancel", (e) => {
     open("result");
     return;
   }
-  if (
-    ["answer", "lobby", "result", "navigate", "rent", "project"].includes(popup)
-  )
+  if (["answer", "lobby", "result", "navigate", "rent"].includes(popup))
     e.preventDefault();
   else popup = "";
 });
@@ -2591,7 +2515,6 @@ function canWarp() {
     !p.remaining &&
     !p.visit &&
     !p.rentDue &&
-    p.project == null &&
     !Object.values(g.auctions).some((a) => a.members.includes(me)) &&
     !awaitingPurchase(p) &&
     !duePaper()

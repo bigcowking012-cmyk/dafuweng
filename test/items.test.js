@@ -1,4 +1,4 @@
-import {fixedFunds as game} from "../fixtures/funds.js";
+import { fixedFunds as game } from "../fixtures/funds.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -157,7 +157,7 @@ test("mine claims go into savings, shield and sweeper continue, roadblocks stop 
     if (mode === "shield") add(p, mode);
     if (mode === "sweeper") {
       add(p, mode);
-      assert(use(g,p,mode));
+      assert(use(g, p, mode));
       assert(!g.traps[path[1]]);
     }
     assert(send(g, p, "roll", 2));
@@ -363,8 +363,8 @@ test("pickup does not move, worker cannot upgrade twice, consumption discount pr
   big.lv = 1;
   add(r, "consumption_coupon");
   land(g, r);
-  assert.equal(r.cash, 14850);
-  assert.equal(p.bank, 12150);
+  assert.equal(r.cash, 14750);
+  assert.equal(p.bank, 12250);
   assert.equal(r.bonus, 2);
 });
 test("turn follows entry, parity respects slow, acceleration keeps face and turtle overrides", (t) => {
@@ -407,7 +407,7 @@ test("sweeper cannot activate in transit and timeout releases navigation", (t) =
   assert(send(g, p, "resume", p.pos));
   assert.equal(p.pos, short[3]);
   assert.equal(p.cash, 14200);
-  assert(use(g,p,"sweeper"));
+  assert(use(g, p, "sweeper"));
   q.pos = path[1];
   q.direction = 0;
   add(q, "navigation");
@@ -437,7 +437,23 @@ test("shuffle swaps direction without landing and black card cancels red", (t) =
   assert.equal(g.stocks[0].pending, 0);
 });
 
-test("physical items, coupons and policies have the agreed labels and traditional cards keep theirs",()=>{
- const names={4:"导航罗盘",8:"拾取磁铁",9:"人身保单",13:"购地补贴券",14:"免租券",15:"护身盾",16:"路障",17:"地雷",24:"地产保单",25:"涨价卡",27:"拆除卡",29:"红卡",30:"黑卡",32:"降价卡"};
- for(const [no,name] of Object.entries(names))assert.equal(deck.find(c=>c.no===Number(no)).name,name);
+test("physical items, coupons and policies have the agreed labels and traditional cards keep theirs", () => {
+  const names = {
+    4: "导航罗盘",
+    8: "拾取磁铁",
+    9: "人身保单",
+    13: "购地补贴券",
+    14: "免租券",
+    15: "护身盾",
+    16: "路障",
+    17: "地雷",
+    24: "地产保单",
+    25: "涨价卡",
+    27: "拆除卡",
+    29: "红卡",
+    30: "黑卡",
+    32: "降价卡",
+  };
+  for (const [no, name] of Object.entries(names))
+    assert.equal(deck.find((c) => c.no === Number(no)).name, name);
 });

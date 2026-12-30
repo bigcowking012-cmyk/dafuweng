@@ -150,7 +150,10 @@ test("insurance receipt follows one actual debit and extension, private even wit
   assert.equal(p.roll, 0);
   const q = g.players[1];
   q.visit = "insurance";
+  q.pos = g.board.find((t) => t.office === "insurance").parcel;
   q.roll = 1;
+  assert(!act(g, q, { op: "ready", round: 1 }));
+  assert(act(g, q, { op: "decline", k: q.pos, round: 1 }));
   assert(act(g, q, { op: "ready", round: 1 }));
   assert.equal(q.policy.days, 15);
 });

@@ -63,7 +63,8 @@ test("sunset waits for movement, not offers, business at the destination or read
   q.stay = { type: "hospital", until: 2 };
   assert(nightReached(g));
 });
-test("a hotel guest can still leave after dark, also after restoring a save", () => {
+test("a hotel guest can still leave after dark, also after restoring a save", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   for (const late of [false, true]) {
     const g = solo(),
       p = g.players[0];
@@ -81,6 +82,7 @@ test("a hotel guest can still leave after dark, also after restoring a save", ()
     assert.equal(nightReached(view(g, 1)), late);
     const saved = unpack(pack(g, {})).g;
     assert.equal(nightReached(saved), late);
+    saved.players[0].direction = hotel.parcel - 1;
     assert(act(saved, saved.players[0], { op: "roll", round: 2, n: 1 }));
     saved.round++;
     saved.players[0].roll = 0;
@@ -140,7 +142,10 @@ test("mall and research slips keep the draw, odds and actual payment separate", 
     const cash = p.cash;
     land(g, p);
     const s = p.serviceNotice;
-    assert.equal(cash - p.cash, fee(lot) / 2);
+    assert.equal(
+      cash - p.cash,
+      Math.floor(Math.round((fee(lot) * (30 + 20 * s.die)) / 100) / 2),
+    );
     assert(s.payment.includes(cash - p.cash + " 元"));
     assert(s.odds.includes("稀有"));
     assert(!s.text.includes("业主成本"));

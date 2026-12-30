@@ -8,7 +8,8 @@ export const clearLot = (g, t) =>
   !g.auctions[t.parcel] &&
   !g.players.some(
     (p) =>
-      p.rentDue?.parts.some(([i]) => i === t.parcel) || p.project === t.parcel,
+      p.rentDue?.parts.some(([i]) => i === t.parcel) ||
+      p.pendingService === t.parcel,
   );
 
 const mark = (g, t) =>

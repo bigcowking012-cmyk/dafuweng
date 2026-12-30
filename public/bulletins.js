@@ -31,10 +31,21 @@ function summary(c, esc) {
   if (c.odds) lines.push(c.odds);
   if (c.extra) lines.push(c.extra);
   const result = items.map((i) => pictogram(i.id)).join("") + esc(c.result);
+  if (c.title && c.level)
+    return (
+      `<div class="serviceResult">${result}</div>` +
+      (lines.length
+        ? `<details><summary>查看详情</summary>${lines.map((x) => "<p>" + esc(x) + "</p>").join("")}</details>`
+        : "")
+    );
   if (!lines.length) return "<strong>" + result + "</strong>";
   return `<span class="resultNote"><span class="resultValue" tabindex="0" role="button" aria-expanded="false">${result}</span><span class="resultInfo">${lines.map((x) => "<span>" + esc(x) + "</span>").join("")}</span></span>`;
 }
 function inspect(e) {
+  if (e.target.closest(".visitReceipt details")) {
+    e.stopPropagation();
+    return;
+  }
   const row = e.target.closest(".resultNote");
   if (!row) return;
   if (e.type === "keydown" && !["Enter", " "].includes(e.key)) return;
@@ -69,6 +80,7 @@ export function resetCards(g, p, room, read = []) {
   active = null;
   pending = [];
   restoredPolicy = p.policy?.day;
+  restoredService = p.serviceNotice?.day;
   storage = scope;
   seen = new Set(
     storage ? JSON.parse(sessionStorage.getItem(storage) || "[]") : read,
@@ -87,10 +99,13 @@ function hideCard() {
 function closeCard() {
   if (!active) return;
   remember(active.key);
+  if (active.building?.rewardSeq)
+    document.dispatchEvent(new Event("serviceRead"));
   if (!storage) document.dispatchEvent(new Event("readStory"));
   active = null;
   hideCard();
   pump();
+  receiptChange();
 }
 box.onclick = (e) => {
   if (e.defaultPrevented) return;
@@ -123,8 +138,16 @@ function pump() {
   }
   if (!active) {
     const next = pending[0];
+    if (next.delay) {
+      next.start ??= performance.now() + next.delay;
+      const wait = next.start - performance.now();
+      if (wait > 0) {
+        task = setTimeout(pump, Math.ceil(wait));
+        return;
+      }
+    }
     if (next.die) {
-      next.revealAt ??= performance.now() + insuranceDice(next.die);
+      next.revealAt ??= performance.now() + serviceDice(next.die, next.label);
       const left = next.revealAt - performance.now();
       if (left > 0) {
         task = setTimeout(pump, Math.ceil(left));
@@ -178,8 +201,10 @@ function push(row) {
     !seen.has(row.key) &&
     active?.key !== row.key &&
     !pending.some((a) => a.key === row.key)
-  )
+  ) {
     pending.push(row);
+    if (row.receipt) receiptChange();
+  }
 }
 function label(c) {
   return c.player
@@ -191,25 +216,18 @@ function label(c) {
         " · " +
         ["幸运", "厄运", "普通"][c.tone];
 }
-import { insuranceDice } from "./map.js";
+import { fx, quiet } from "./motion.js";
+import { serviceDice } from "./map.js";
 import { insuranceStatus } from "./insurance.js";
-let restoredPolicy;
+let restoredPolicy, restoredService;
+export const receiptPending = () =>
+  !!active?.receipt || pending.some((x) => x.receipt);
+const receiptChange = () => document.dispatchEvent(new Event("receiptChange"));
 import { degrees } from "./visits.js";
 let moving = false;
 export function announce(g, p, esc, blocked = false) {
   moving = blocked;
   const messages = [...(p.warnings || [])];
-  const policy = p.policy;
-  if (policy?.until && policy.day >= g.round - 1) {
-    const { day, die, premium, days, start, until } = policy;
-    const renewed = start > day;
-    push({
-      key: "insurance/" + day,
-      die: day === restoredPolicy ? null : die,
-      tone: 0,
-      html: `<div class="charged"><small>海湾保险 · 第 ${day} 天</small><span>${"⚀⚁⚂⚃⚄⚅"[die - 1]}</span><b>掷出 ${die} 点，${renewed ? "续保" : "投保"} ${days} 天</b><p>已付保费 ${premium} 元现金。${renewed ? `新保期接在原保期后，从第 ${start} 天开始。` : `从第 ${start} 天开始生效。`}</p><strong>${insuranceStatus(g.round, until)}</strong></div>${continueHint}`,
-    });
-  }
   (p.eventNotices || []).forEach((msg, i) =>
     push({
       key: `event/${g.round}/${i}`,
@@ -231,6 +249,25 @@ export function announce(g, p, esc, blocked = false) {
       html: `<small>${cityFor(g).name}市 · 过路费账单</small><h2>已付给 ${esc(g.players[slip.owner].name)}　¥ ${slip.amount.toLocaleString()}</h2><section class="tollRows">${rows}${slip.card ? `<div>${slip.card}<b>−¥ ${slip.total - slip.amount}</b></div>` : ""}</section><strong>现金　${slip.before.toLocaleString()} → ${slip.after.toLocaleString()}</strong>${continueHint}`,
     });
   }
+  const policy = p.policy;
+  if (policy?.until && policy.day >= g.round - 1) {
+    const { day, die, premium, days, start, until } = policy;
+    const renewed = start > day;
+    push({
+      key: "insurance/" + day,
+      receipt: true,
+      label: "投保骰",
+      delay:
+        !quiet() &&
+        day !== restoredPolicy &&
+        (p.deal?.day === day || slip?.day === day)
+          ? 1650 / fx.speed
+          : 0,
+      die: day === restoredPolicy ? null : die,
+      tone: 0,
+      html: `<div class="charged"><small>海湾保险 · 第 ${day} 天</small><span>${"⚀⚁⚂⚃⚄⚅"[die - 1]}</span><b>掷出 ${die} 点，${renewed ? "续保" : "投保"} ${days} 天</b><p>已付保费 ${premium} 元现金。${renewed ? `新保期接在原保期后，从第 ${start} 天开始。` : `从第 ${start} 天开始生效。`}</p><strong>${insuranceStatus(g.round, until)}</strong></div>${continueHint}`,
+    });
+  }
   if (p.workReport?.day === g.round) {
     p.workReport.lines.forEach((line, i) =>
       push({
@@ -240,14 +277,21 @@ export function announce(g, p, esc, blocked = false) {
       }),
     );
   }
-  if (p.serviceNotice?.day === g.round) {
+  if (p.serviceNotice?.day >= g.round - 1) {
     const s = p.serviceNotice;
     push({
       key: "visit/" + s.day,
+      receipt: true,
+      label: ["住宿骰", "购物骰", "施工骰", "研发骰"][s.kind],
+      die: s.day === restoredService ? null : s.die,
+      delay:
+        !quiet() && s.day !== restoredService && p.deal?.day === s.day
+          ? 1450 / fx.speed
+          : 0,
       tone: 2,
       building: s,
       html: `<canvas class="venuePic" width="264" height="174"></canvas>
-        <small>${esc(s.name)} · ${s.level} 级${esc(s.title)}</small>
+        <small>${esc(s.name)} · ${s.level} 级${esc(s.title)}${s.die ? " · 掷出 " + s.die + " 点" : ""}</small>
         <h2>${esc(s.headline)}</h2>
         <section class="visitReceipt">${summary(s, esc)}<p class="paid">${esc(s.payment)}</p></section>${continueHint}`,
     });

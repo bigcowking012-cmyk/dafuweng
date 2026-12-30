@@ -1,4 +1,4 @@
-import {fixedFunds as game} from "../fixtures/funds.js";
+import { fixedFunds as game } from "../fixtures/funds.js";
 import { factoryQuote, factoryTrade, enterMarket } from "../public/economy.js";
 import { roads } from "../public/city.js";
 import test from "node:test";
@@ -29,7 +29,8 @@ function arrive(g, i) {
   assert(action(g, i, "direction", roads[4].path[1]));
   assert(action(g, i, "roll", 2));
 }
-test("last factory request is refused in full when all shares are sold", () => {
+test("last factory request is refused in full when all shares are sold", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   const g = crowd(),
     f = g.firms[0];
   for (const p of g.players) {

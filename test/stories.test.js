@@ -1,4 +1,4 @@
-import {fixedFunds as game} from "../fixtures/funds.js";
+import { fixedFunds as game } from "../fixtures/funds.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -115,7 +115,8 @@ test("shield stops a city injury or fate before insurance, repeated IDs do nothi
   assert(!p.stay);
   assert.equal(g.insurance.claims, 0);
 });
-test("resting guests trade both new securities, collect rent, play insurance, leave at the gate", () => {
+test("resting guests trade both new securities, collect rent, play insurance, leave at the gate", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   for (const type of ["police", "hospital", "hotel"]) {
     const { g, p, q } = setup();
     if (type === "hotel") {
