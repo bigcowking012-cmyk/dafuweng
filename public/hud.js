@@ -87,6 +87,10 @@ export function calendar(g, p) {
   const number = $("#dayNumber");
   const day = String(g.round).padStart(2, "0");
   if (number.textContent !== day) number.textContent = day;
+  $("#dayNumber").classList.toggle(
+    "longDay",
+    g.round >= 100 || g.limit >= 1000,
+  );
   $("#dayLimit").textContent = "/ " + (g.limit || "∞");
   html(
     "#dayStats",
@@ -175,7 +179,7 @@ export function dashboard(g, p, code, seats, fresh) {
     `
 <button class="floatKey" id="funds" data-panel="account" style="--color:${colors[p.role]}">
  ${avatar(p.role)}
- <span class="balances"><span>${icon("cash")}现金<b>${fmt(p.cash)}</b></span><span>${icon("bank")}存款<b>${fmt(p.bank)}</b></span></span>${icon("down")}
+ <span class="balances${Math.max(Math.abs(p.cash), Math.abs(p.bank)) >= 1000000 ? " wideAmount" : ""}"><span>${icon("cash")}现金<b>${fmt(p.cash)}</b></span><span>${icon("bank")}存款<b>${fmt(p.bank)}</b></span></span>${icon("down")}
  </button>
  <div role="status" id="tolls"></div>
  <section class="panel sheet" id="account" hidden>

@@ -97,6 +97,7 @@ const server = http.createServer(async (req, res) => {
       "economy.js",
       "visits.js",
       "style.css",
+      "touch.css",
       "city.js",
       "map.js",
     ].includes(file)

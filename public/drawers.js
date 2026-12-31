@@ -24,6 +24,15 @@ export function dismissOnMap() {
   return true;
 }
 export function initPanels(redraw) {
+  // Keep one live city/room control when the device rotates.
+  const compact = matchMedia("(max-width: 960px), (max-height: 540px)");
+  const mode = document.getElementById("mode");
+  function placeMode() {
+    if (compact.matches) document.querySelector("#system h1").after(mode);
+    else document.getElementById("bar").before(mode);
+  }
+  placeMode();
+  compact.addEventListener("change", placeMode);
   // Audio controls use a native popover and consume the button click.
   document.getElementById("audioButton").addEventListener("click", closePanels);
   document.addEventListener("click", (e) => {

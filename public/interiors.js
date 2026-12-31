@@ -1,3 +1,4 @@
+import { roomScale } from "./television.js";
 import { pawn } from "./neighborhood.js";
 import { facilities } from "./stays.js";
 
@@ -175,13 +176,34 @@ function backdrop(type) {
   return canvas;
 }
 export function interior(c, w, h, p, stay, ts, leaving = 0) {
-  const s = Math.min(w / 900, h / 550);
+  const s = roomScale(w, h);
   c.fillStyle = "#16324a";
   c.fillRect(0, 0, w, h);
   c.save();
   c.translate((w - s * 900) / 2, (h - s * 550) / 2);
   c.scale(s, s);
-  c.drawImage(backdrop(stay.type), 0, 0, 900, 550);
+  const room = backdrop(stay.type);
+  const extra = (h / s - 550) / 2;
+  if (extra > 0 && w <= 960) {
+    // Continue the wallpaper and floor beyond the original wide stage.
+    c.drawImage(room, 0, 0, 1800, 2, 0, -extra, 900, extra + 1);
+    c.fillStyle = stay.type === "hotel" ? "#c68964" : "#80b1bd";
+    c.fillRect(0, 549, 900, extra + 2);
+    c.beginPath();
+    for (let y = 260 + 7 * 47; y < 550 + extra; y += 47) {
+      c.moveTo(0, y);
+      c.lineTo(900, y);
+    }
+    for (let x = -400; x < 1400; x += 88) {
+      const slope = ((x - 450) * 0.56) / 300;
+      c.moveTo(x + 290 * slope, 550);
+      c.lineTo(x + (290 + extra) * slope, 550 + extra);
+    }
+    c.lineWidth = 3;
+    c.strokeStyle = "#14314c26";
+    c.stroke();
+  }
+  c.drawImage(room, 0, 0, 900, 550);
   pawn(
     c,
     p,

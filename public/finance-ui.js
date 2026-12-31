@@ -593,10 +593,10 @@ function ticket(g, p, k, f, stock, m) {
  <div class="brief13"><div><b>${f.name}　${M(f.price)} / 份</b><span>${summary}</span></div>${stock ? spark(f, k) : factoryScene(f, m[f.type])}${btn("查看详情 ›", "more13", "more13")}</div>
  <div class="line13"><span>市场可购 <b>${free} 份</b>　持股 <b>${own} 份</b></span><span>确认即成交 · 不可撤销</span></div>
  <div class="actions13"><div>当前持股<strong>${own * 5}%</strong>${own} 份</div>${btn("<b>−</b>卖出", "step:-1", "ok")}<div class="qty13"></div>${btn("<b>＋</b>买入", "step:1", "ok buy")}<div class="after13"></div></div>
- <div class="lots13"></div><div class="legend13">金色 · 已持有　　 条纹 · 本次调整　　 深灰 · 其他玩家　　 浅灰 · 可购买</div>
+ <div class="lots13"></div><div class="legend13"><span>金色 · 已持有</span> <span>条纹 · 本次调整</span> <span>深灰 · 其他玩家</span> <span>浅灰 · 可购买</span></div>
  ${stock ? slider(true) : '<div class="quota13"></div>'}
  <div class="shortcut13">${stock ? btn("卖出一半", "units:" + -Math.floor(own / 2)) : btn("最多卖出", "edge:-1")}${btn("归零", "units:0")}${stock ? btn("用半数存款买", "units:" + Math.floor((avail * 10000) / (2 * f.price * (10000 + rate)))) : btn("最多买入", "edge:1")}</div>
- <div class="impact13"></div>${btn("选择份数", "confirmOrder", "ok commit13", true)}</div>`;
+ <div class="orderTotal"><div class="impact13"></div>${btn("选择份数", "confirmOrder", "ok commit13", true)}</div></div>`;
 }
 
 function exchange(g, p, stock, active) {
@@ -670,7 +670,14 @@ function exchange(g, p, stock, active) {
         [1, "已投资"],
       ],
       Number(ui.heldOnly),
-    )}<div class="railScroll">${menu || empty("暂无持仓")}</div></div>
+    )}<select class="firmChoice" aria-label="${stock ? "切换股票" : "切换工厂"}" ${f ? "" : "disabled"}>${
+      visible
+        .map(
+          (q) =>
+            `<option value="${list.indexOf(q)}" ${q === f ? "selected" : ""}>${q.stage ? "⚠ " : ""}${esc(q.name)} · ${M(q.price)}</option>`,
+        )
+        .join("") || "<option>暂无持仓</option>"
+    }</select><div class="railScroll">${menu || empty("暂无持仓")}</div></div>
  <div class="exMain">${active && f && !ui.detail ? '<div class="finScroll">' + ticket(g, p, k, f, stock, m) + "</div>" : (active && ui.detail ? btn("‹ 返回交易 · 保留草稿", "less13", "ok back13") : "") + nav + '<div class="finScroll">' + details + "</div>" + (active ? "" : hint(stock ? "当前仅供查看 · 行动时可随时交易" : `到工厂交易所才能买卖。每份占 5%，卖出收 ${factorySellRate / 100}% 手续费。`))}</div></div>`
   );
 }
@@ -863,6 +870,12 @@ export function financeClick(g, p, cmd, arg, action, refresh, leave) {
   return true;
 }
 export function bindFinance(dlg, refresh) {
+  dlg.addEventListener("change", ({ target }) => {
+    if (!target.matches(".firmChoice")) return;
+    // Both layouts use the same order drafts and selection handling.
+    dlg.querySelector(`[data-cmd="pickFirm:${target.value}"]`)?.click();
+    dlg.querySelector(".finScroll")?.scrollTo(0, 0);
+  });
   dlg.addEventListener("pointerdown", (e) => {
     if (e.target.matches(".track13 input")) ui.dragging = true;
   });

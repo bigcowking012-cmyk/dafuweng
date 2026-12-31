@@ -28,14 +28,17 @@ const bundle = execFileSync(
   { encoding: "utf8" },
 );
 const atlas = embed(["events", "stories"], "webp", "image/webp");
-const css = read("style.css");
+const css = read("style.css") + "\n" + read("touch.css");
 assert(
   css.includes("events.webp") && css.includes("stories.webp"),
   "Update notification atlas path",
 );
 const style = '<link rel="stylesheet" href="style.css" />';
 const script = '<script type="module" src="app.js"></script>';
-const html = read("index.html");
+const html = read("index.html").replace(
+  '<link rel="stylesheet" href="touch.css" />',
+  "",
+);
 assert(
   html.includes(style) && html.includes(script),
   "Update offline entry points",

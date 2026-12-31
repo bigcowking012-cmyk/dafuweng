@@ -1212,11 +1212,18 @@ function draw(ambient = false) {
     overview = false;
     center = points[tv.follow(g.players, id, points)];
   } else tv.hide(!stay);
+  // On a phone, keep the local intersection readable in either orientation.
+  const compact = w <= 960 || h <= 540;
   unit = overview
-    ? Math.min((w - 135) / width, (h - 110) / height)
+    ? Math.min(
+        (w - (compact ? 24 : 135)) / width,
+        Math.max(1, h - (compact ? 150 : 110)) / height,
+      )
     : watching
       ? Math.min(w / 8.7, h / 6.4) * 1.22
-      : Math.min(w / 12.8, h / 8.2) * zoom;
+      : (compact
+          ? Math.min(w / 5.7, h / 5.6, 90)
+          : Math.min(w / 12.8, h / 8.2)) * zoom;
   if (!watching && focusId != null) center = { ...points[focusId] };
   if (overview) center = { x: world.width / 2, y: world.height / 2 };
   let returned = false;
@@ -2240,9 +2247,13 @@ function arrowHit(e) {
   const b = map.getBoundingClientRect();
   const x = (e.clientX - b.left - b.width / 2) / unit + center.x;
   const y = (e.clientY - b.top - b.height / 2) / unit + center.y;
+  const radius =
+    e.pointerType === "touch"
+      ? Math.min(0.45, Math.max(0.29, 23 / unit))
+      : 0.29;
   return (
     availableExits().find(
-      (i) => Math.hypot(x - tiles[i].x, y - tiles[i].y) <= 0.29,
+      (i) => Math.hypot(x - tiles[i].x, y - tiles[i].y) <= radius,
     ) ?? null
   );
 }
@@ -2491,7 +2502,45 @@ map.onwheel = (e) => {
   e.preventDefault();
   camera("zoom", e.deltaY < 0 ? 0.1 : -0.1);
 };
+// Pinching cancels the tap for both fingers, even when the last one lifts
+// over a junction arrow. Keep the world point under the midpoint stable.
+const fingers = new Map();
+let pinch;
+function span() {
+  const [a, b] = fingers.values();
+  const rect = map.getBoundingClientRect();
+  return {
+    x: (a.clientX + b.clientX - rect.left - rect.right) / 2,
+    y: (a.clientY + b.clientY - rect.top - rect.bottom) / 2,
+    distance: Math.max(
+      12,
+      Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+    ),
+  };
+}
+function releaseFinger(e) {
+  fingers.delete(e.pointerId);
+  if (fingers.size < 2) pinch = null;
+}
 map.onpointerdown = (e) => {
+  if (e.pointerType === "touch" && !g.sale) {
+    fingers.set(e.pointerId, e);
+    if (fingers.size > 1) {
+      map.setPointerCapture(e.pointerId);
+      pinch = null;
+      drag = null;
+      if (fingers.size !== 2 || overview || workShot) return;
+      const { x, y, distance } = span();
+      pinch = {
+        x: center.x + x / unit,
+        y: center.y + y / unit,
+        distance,
+        zoom,
+        unit,
+      };
+      return;
+    }
+  }
   if (!e.isPrimary) {
     drag = null;
     return;
@@ -2504,6 +2553,24 @@ map.onpointerdown = (e) => {
   drag = { x: e.clientX, y: e.clientY, c: center };
 };
 map.onpointermove = (e) => {
+  if (fingers.has(e.pointerId)) {
+    fingers.set(e.pointerId, e);
+    if (pinch && !g.sale && !workShot && !overview) {
+      const { x, y, distance } = span();
+      zoom = Math.max(
+        0.63,
+        Math.min(1.7, (pinch.zoom * distance) / pinch.distance),
+      );
+      const next = (pinch.unit * zoom) / pinch.zoom;
+      focusId = null;
+      center = {
+        x: Math.max(0, Math.min(world.width, pinch.x - x / next)),
+        y: Math.max(0, Math.min(world.height, pinch.y - y / next)),
+      };
+      draw();
+      return;
+    }
+  }
   if (!drag) {
     if (e.pointerType === "touch") return;
     const exit = arrowHit(e);
@@ -2540,8 +2607,13 @@ map.onpointerleave = () => {
   pointedExit = null;
   draw();
 };
-map.onpointercancel = () => (drag = null);
+map.onpointercancel = (e) => {
+  releaseFinger(e);
+  drag = null;
+};
+map.onlostpointercapture = releaseFinger;
 map.onpointerup = (e) => {
+  releaseFinger(e);
   if (e.button !== 0 || !drag) return;
   if (g.sale) return;
   if (!drag.moved && dismissOnMap()) {

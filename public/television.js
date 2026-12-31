@@ -1,3 +1,7 @@
+// The wall set and the room must use the same coordinates on rotation.
+export const roomScale = (w, h) =>
+  Math.min(w / (h > w && w <= 960 ? 650 : 900), h / 550);
+
 // Prefer a moving player, but finish their shot before switching to a neighbour.
 export function liveSubject(players, me, points, previous, selected) {
   const others = players.filter((p) => p.id !== me);
@@ -108,7 +112,7 @@ export function television(button, redraw) {
       return previous ?? me;
     },
     broadcast(source, w, h) {
-      const s = Math.min(w / 900, h / 550);
+      const s = roomScale(w, h);
       const size = `${w}/${h}`;
       if (size !== layout) {
         layout = size;
