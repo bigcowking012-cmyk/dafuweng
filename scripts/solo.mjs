@@ -20,7 +20,10 @@ const media = {
     "mp3",
     "audio/mpeg",
   ),
-  seaside: embed(["coast", "districts"], "png", "image/png"),
+  seaside: {
+    ...embed(["coast", "districts"], "png", "image/png"),
+    ...embed(["commerce"], "webp", "image/webp"),
+  },
 };
 const bundle = execFileSync(
   process.env.ESBUILD || "esbuild",

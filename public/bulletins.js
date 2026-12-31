@@ -1,5 +1,5 @@
 import { pictogram, rarityNames } from "./icons.js";
-import { landmark } from "./landmarks.js";
+import { landmark, landmarkId } from "./landmarks.js";
 import { deck, cards } from "./deck.js";
 import { cityFor, tiles } from "./city.js";
 import { protect, release, continueHint } from "./notices.js";
@@ -160,6 +160,7 @@ function pump() {
     const c = box.querySelector("canvas");
     if (active.building) {
       const { kind, level } = active.building;
+      c.dataset.art = landmarkId(kind, level);
       c.getContext("2d").drawImage(
         landmark(kind, level),
         0,

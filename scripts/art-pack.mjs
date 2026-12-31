@@ -11,7 +11,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { cuts, neighborhoods } from "../public/atlas.js";
 import { scenes } from "../public/event-art.js";
-import { hotelDish } from "../public/city.js";
+import { commercialCuts } from "../public/commerce.js";
+import { businesses, hotelDish } from "../public/city.js";
 import { deck } from "../public/deck.js";
 import { pictogram } from "../public/icons.js";
 const target = process.argv[2];
@@ -29,6 +30,7 @@ for (const sub of [
   "source",
   "code",
   "buildings",
+  "commerce",
   "notices",
   "coast",
 ])
@@ -109,6 +111,20 @@ if (!target) {
       224,
     ]);
   }
+  copyFileSync(
+    "assets/commerce-source.png",
+    join(dir, "source/commerce-source.png"),
+  );
+  copyFileSync("public/commerce.webp", join(dir, "code/commerce.webp"));
+  for (const [id, row] of commercialCuts.entries()) {
+    for (const [i, rect] of row.entries())
+      sprite(
+        "commerce",
+        id + "-" + businesses[id][0] + "-lv" + (i + 1),
+        "assets/commerce-source.png",
+        rect,
+      );
+  }
   for (const [d, row] of neighborhoods.entries()) {
     for (const [i, rect] of row.slice(0, 5).entries()) {
       sprite(
@@ -133,6 +149,7 @@ if (!target) {
     "actors",
     "vehicles",
     "landmarks",
+    "commerce",
     "finance-art",
     "street-art",
     "icons",

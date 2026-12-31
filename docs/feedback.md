@@ -1,8 +1,8 @@
-# 现行操作与动态反馈（0.32.0-beta.4）
+# 现行操作与动态反馈（0.32.0-beta.5）
 
 当前规则来源 [app.js](../public/app.js)、[feedback.js](../public/feedback.js)、[notices.js](../public/notices.js)、[bulletins.js](../public/bulletins.js)、[hud.js](../public/hud.js)、[sound.js](../public/sound.js)。以下是现行目标与已接入表现；观察到的缺陷集中见 [待办](backlog.md)，不视为已修。
 
-本次桌面和安卓试玩的面板布局及交互见 [B52](backlog.md)，操作和验收记录见[试玩说明](release-0.32-beta.4.md)。
+本次桌面和安卓试玩的面板布局及交互见 [B52](backlog.md)，操作和验收记录见[试玩说明](release-0.32-beta.5.md)。
 
 ## 界面大小和手机操作
 

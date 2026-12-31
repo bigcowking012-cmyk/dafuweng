@@ -1,6 +1,6 @@
 # 海湾大亨 · 现行设计入口
 
-此分支为 [0.32.0-beta.4 桌面与安卓试玩](release-0.32-beta.4.md)。主线版本为 **0.31.1**。[两版共用的更新](release-0.31.1.md) · [上一版试玩](release-0.32-beta.3.md)。
+此分支为 [0.32.0-beta.5 桌面与安卓试玩](release-0.32-beta.5.md)。主线版本为 **0.31.2**。[两版共用的更新](release-0.31.2.md) · [上一版试玩](release-0.32-beta.4.md)。
 
 ## 开发时读什么
 
@@ -16,7 +16,7 @@
 | [故事集](bay-stories.md) | 晴港原文及 ID，枫桥替换故事见 [maple.js](../public/maple.js) |
 | [医院、警察局与酒店](hospital-and-police.md) | 室内停留、限制与恢复 |
 | [反馈与交互](feedback.md) · [金融界面](finance-ui.md) · [地图信息](map-inspection.md) | 日夜切换、文案分层、交互与界面 |
-| [美术、素材与动画](visual-design.md) · [素材来源与导出](assets.md) | 视觉、程序角色、载具和地图渲染 |
+| [美术、素材与动画](visual-design.md) · [素材来源与导出](assets.md) | [大型地产图集](visual-design.md#大型地产)、程序角色、载具和地图渲染 |
 | **[待办清单](backlog.md)** | B52 桌面与安卓试玩、界面大小和 B56 手机通知、B53～B55 交付记录、已交付条目和后续评审 |
 | [晴港、枫桥与街坊](world.md) | 城市来历、角色小传、NPC、节庆和叙事边界 |
 | [历史归档](archive/README.md) | 原稿原样保留、各版施工和验证；默认不用读 |

@@ -77,6 +77,8 @@ const server = http.createServer(async (req, res) => {
       "neighborhood.js",
       "coast.png",
       "districts.png",
+      "commerce.js",
+      "commerce.webp",
       "auction.js",
       "sound.js",
       "bay.mp3",

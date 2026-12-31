@@ -1,15 +1,28 @@
+import { drawCommerce, loadCommerce } from "./commerce.js";
 import { signText } from "./street-art.js";
 // All silhouettes use a shared ground line at y=102, in a 176 × 116 frame.
 const cache = new Map();
 export const landmarkId = (kind, level) => "tower-" + kind + "-" + level;
+export function loadLandmarks(redraw) {
+  loadCommerce(() => {
+    // Replace early procedural drawings, including any cached before decode.
+    cache.clear();
+    redraw();
+  });
+}
 export function landmark(kind, level = 1) {
   const key = landmarkId(kind, level);
   if (cache.has(key)) return cache.get(key);
   const el = document.createElement("canvas");
-  el.width = 528;
-  el.height = 348;
+  const density = typeof kind === "number" ? 2 : 3;
+  el.width = 176 * density;
+  el.height = 116 * density;
   const c = el.getContext("2d");
-  c.scale(3, 3);
+  c.scale(density, density);
+  if (typeof kind === "number" && drawCommerce(c, kind, level)) {
+    cache.set(key, el);
+    return el;
+  }
   c.lineJoin = "round";
   c.lineCap = "round";
   const ink = "#1f334e",
