@@ -6,6 +6,14 @@
 
 项目原创程序绘制，无新增外部授权。`public/canal.js` 导出 `canal(canvas, world, roads, tiles, entrances, docks)`，生成带留边的河岸静态底图。复用时需提供对应地图的尺寸、路网、节点和入口，调用示例见 [map.js](../public/map.js)。传入成对的渡口编号启用新版河道。`pier` 绘制岸边栈台，`ferryBoat` 分船篷及船舷两次绘制，角色位于中间。省略渡口参数仍可绘制旧版。两位新街坊随 `roles.js` 和 `actors.js` 导出，编号 11、12。复用许可沿用下文约定。
 
+## 大型地产楼体
+
+按[原设计](visual-design.md#大型地产)为本项目生成一张 1254 × 1254 透明合图。项目旧素材为程序简图，共享目录未找到风格与五级成长都匹配的全套楼体。无第三方素材依赖，沿用本项目私人学习及朋友试玩用途。
+
+- [源 PNG](../assets/commerce-source.png) 等尺寸转为 [WebP](../public/commerce.webp)，使用 ImageMagick 6 的 `convert assets/commerce-source.png -strip -quality 93 -define webp:method=6 public/commerce.webp`。线上和离线包共用 WebP。
+- [切图坐标](../public/commerce.js) 使用 `commercialCuts[业态编号][等级 - 1]`，每项依次为左、上、宽、高。各格宽度不同，不能等分裁切。`landmark(kind, level)` 按编号和等级缓存，画布为 176 × 116 逻辑单位，楼底在 y=102。资源未到时用原程序图，加载后替换缓存并重绘。
+- 下方导出命令将 35 幅独立透明 PNG 写入 `commerce/`，文件名含业态编号、名称和等级。复用单图以底边中心定位。若复用绘制模块，将 `commerce.webp` 放在页面同级，调用 `loadLandmarks(redraw)`。
+
 ## 直接拿图
 
 已有美术包时，解压后双击 `index.html` 查看图鉴，点击单幅图片可打开原文件。`index.json` 记录文件名、编号及切片坐标。`items/` 是 47 件独立 SVG，`scenes/` 是 40 幅故事横图，`notices/` 是 6 幅通用通知，`buildings/` 是 4 区各 5 级住宅，`coast/` 是 4 幅海滨装饰。`source/` 保留本轮 4 张母图，`code/` 提供角色、载具、地标、道具、金融图案和街景的绘制模块。包内不含音乐、音效和游戏逻辑。
@@ -34,7 +42,7 @@ ctx.drawImage(driver(0, { id: "car", skin: 0 }, "right"), 140, 0, 156, 168);
 | 拍卖、周报、排名 | `assets/events-source.png` → `public/events.webp`，`public/event-art.js` | 项目生成插画，已用，1536×1024，2 列 3 行，顺序为公开拍卖、暗标、中标、退款、周报、排名。导出时去除接缝。 |
 | 楼体与装饰 | `public/coast.png`、`public/districts.png`，`public/atlas.js` | 项目生成的透明图集，已用。以左上角 x、y、宽、高切片，锚点在底部中心。空地、庭院、道路等另由程序绘制。 |
 | 海湾日出与室内电视 | `public/index.html`、`style.css`、`interiors.js`、`television.js`、`map.js` | 项目原创内联 SVG、CSS 与 Canvas 绘制，直播复用本局棋盘画面。未新增外部图像、视频、音频或素材包依赖。 |
-| 培训机构与招牌 | `public/landmarks.js` 的 `landmark(6, level)`、`public/street-art.js` 的 `signText` | 项目原创 Canvas 绘制，1～5 级已接入，无外部素材，复用时同时带上两个模块。 |
+| 七种大型商业建筑 | `assets/commerce-source.png`、`public/commerce.webp`、`public/commerce.js`、`public/landmarks.js` | 项目生成楼体，已接入。原 Canvas 外观保留作加载备用。 |
 | 人物、道具与街景 | `public/actors.js`、`roles.js`、`vehicles.js`、`icons.js`、`street-art.js`、`landmarks.js`、`finance-art.js` | 项目绘制代码，已用。SVG 为 48 单位画布，独立导出带 xmlns。人物、建筑有 Canvas 缓存，原始素材是程序。室内、道路和其他场景组合可查 public 下 interiors、art、scenery、neighborhood 和 map 模块，依赖游戏状态。 |
 | 参考图 | `docs/concepts/` | 住宅方向稿和两张道具界面稿，仅供设计参考。 |
 | 音频 | `public/bay.mp3` 和 build、dice、hammer、item、money 五个 MP3，`public/sound.js` | 项目配乐、音效及程序提示音。来源与处理见 docs/release-0.8.md，保留随游戏使用的版本。另行使用前核对各自授权。 |

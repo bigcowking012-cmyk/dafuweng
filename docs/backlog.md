@@ -61,6 +61,10 @@ B44 精装住宅期限反馈已撤回：用户确认看错，源代码和发布�
 - B54 七类大型建筑均通过两档升级验收。现金不足会自动进入服务，已补充短缺金额及当日限制说明，详见[地产](real-estate.md)。
 - B55 [大酒店菜单](real-estate.md#大酒店菜单)和[分层插画](assets.md#大酒店餐饮插画)已接入。[验证记录](release-0.31.1.md)
 
+## 0.31.2 与 B52 Beta 5 共用美术
+
+[七种大型商业建筑](visual-design.md#大型地产)各 1～5 级共 35 幅楼体已交付。[验证记录](release-0.31.2.md) · [源图与复用](assets.md#大型地产楼体)。
+
 ## 已确认 · 下一轮施工
 
 ### B57 统一落脚触发顺序：购地或交租 → 事件/服务 → 升级
@@ -79,7 +83,7 @@ B44 精装住宅期限反馈已撤回：用户确认看错，源代码和发布�
 
 ### B52 棋盘铺满窗口，上、下、右三侧面板点击展开
 
-**进度**　已在 [独立试玩分支](https://github.com/bigcowking012-cmyk/dafuweng/tree/preview/b52-desktop) 实装 [0.32.0-beta.4](https://github.com/bigcowking012-cmyk/dafuweng/releases/tag/v0.32.0-beta.4)。主线为 0.31.1，B53～B55 两版共用。等实际试玩后再决定是否合入新版布局。
+**进度**　已在 [独立试玩分支](https://github.com/bigcowking012-cmyk/dafuweng/tree/preview/b52-desktop) 实装 [0.32.0-beta.5](https://github.com/bigcowking012-cmyk/dafuweng/releases/tag/v0.32.0-beta.5)。主线为 0.31.2，B53～B55 两版共用。等实际试玩后再决定是否合入新版布局。
 
 **目标**　收起三侧固定大栏，腾出更多地图。保留键鼠玩法、日夜提示、角色定位、回执顺序和限时规则。三侧面板与小地图只在点击入口时展开，鼠标经过或移开均不改变开合状态。
 

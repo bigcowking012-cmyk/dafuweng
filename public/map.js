@@ -15,7 +15,7 @@ import { landingGroups, stationOffset } from "./staging.js";
 import { television } from "./television.js";
 import { interior } from "./interiors.js";
 import { resting } from "./stays.js";
-import { landmark } from "./landmarks.js";
+import { landmark, loadLandmarks } from "./landmarks.js";
 import { asFacility, quickCard } from "./inspection.js";
 import { fx as motion, enabled, quiet } from "./motion.js";
 import { coins, note } from "./feedback.js";
@@ -55,6 +55,11 @@ const map = document.querySelector("#city"),
 const sprites = new Map(),
   back = document.createElement("canvas");
 let pad, layout, drawScenery, fronts, sites, entrances, gates;
+loadLandmarks(() => {
+  document.querySelectorAll('canvas[data-art^="tower-"]').forEach(drawArt);
+  streetView = null;
+  draw();
+});
 loadAtlas(() => {
   streetView = null;
   draw();
@@ -709,7 +714,7 @@ function drawLot(c, t, size, sale, lit, age) {
     }
   }
   const detail = size > 54 && infoMode !== 1 && !overview;
-  const cy = detail ? -19 : 0;
+  const cy = detail ? (vacant ? -19 : -24) : 0;
   if (vacant && own) {
     const d = 65;
     box(c, -5, cy + 3, 10, d * 0.65, 1, "#b5703d", ink, 2);
