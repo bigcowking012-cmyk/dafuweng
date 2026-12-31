@@ -23,7 +23,45 @@ export function dismissOnMap() {
   closePanels();
   return true;
 }
+// CSS pixels describe available space more reliably than the panel's pixel density.
+// Never zoom the game canvas or its input coordinate system.
+function initSize(redraw) {
+  const sizes = [...document.querySelectorAll(".uiSizes [data-size]")];
+  const phone = matchMedia("(max-width: 740px), (max-height: 540px)");
+  const narrow = matchMedia("(max-width: 659px)");
+  const overview = document.querySelector('#camera [data-cmd="overview"]');
+  const key = "bay-ui-size";
+  let choice;
+  try {
+    const saved = localStorage.getItem(key);
+    if (sizes.some((b) => b.dataset.size === saved)) choice = saved;
+  } catch {}
+
+  function applySize() {
+    const size = choice ?? (phone.matches ? "compact" : "standard");
+    document.body.dataset.ui = size;
+    for (const b of sizes)
+      b.setAttribute("aria-pressed", String(b.dataset.size === size));
+    if (narrow.matches && size !== "standard")
+      document.getElementById("labels").before(overview);
+    else document.querySelector('#camera [data-cmd="focus"]').before(overview);
+    if (current === "chart") redraw();
+  }
+
+  for (const button of sizes)
+    button.addEventListener("click", () => {
+      choice = button.dataset.size;
+      applySize();
+      try {
+        localStorage.setItem(key, choice);
+      } catch {}
+    });
+  phone.addEventListener("change", applySize);
+  narrow.addEventListener("change", applySize);
+  applySize();
+}
 export function initPanels(redraw) {
+  initSize(redraw);
   // Keep one live city/room control when the device rotates.
   const compact = matchMedia("(max-width: 960px), (max-height: 540px)");
   const mode = document.getElementById("mode");
@@ -45,7 +83,10 @@ export function initPanels(redraw) {
     }
     const id = button.dataset.panel;
     if (!id) {
-      if (!(current === "chart" && button.closest("#camera,#chart")))
+      if (
+        button.matches('#chart [data-cmd="overview"]') ||
+        !(current === "chart" && button.closest("#camera,#chart"))
+      )
         closePanels();
       return;
     }

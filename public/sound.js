@@ -36,7 +36,7 @@ function apply() {
     '<svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z ' +
     (settings.mute ? "M17 9l6 6m0-6-6 6" : "M16 8q4 4 0 8M19 5q7 7 0 14") +
     '"/></svg>设置';
-  controls.querySelector("button").textContent = settings.mute
+  controls.querySelector("#muteAudio").textContent = settings.mute
     ? "开启声音"
     : "全部静音";
   for (const slider of controls.querySelectorAll("input")) {
@@ -72,7 +72,7 @@ controls.addEventListener("change", (e) => {
 controls.addEventListener("click", (e) => {
   e.stopPropagation();
   if (e.target.id === "previewCue") turnSound("day");
-  if (e.target.closest("button") === controls.querySelector("button")) {
+  if (e.target.closest("button") === controls.querySelector("#muteAudio")) {
     settings.mute = !settings.mute;
     save();
   }

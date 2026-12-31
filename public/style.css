@@ -6252,7 +6252,7 @@ html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
   }
 }
 
-.resultNote:hover .resultInfo, .resultValue:focus-visible + .resultInfo { display:grid; }
+.resultNote:hover .resultInfo, .resultValue:focus-visible ~ .resultInfo { display:grid; }
 .resultNote::before { content:""; position:absolute; inset:-6px 0 100%; }
 #tvTuner:not([hidden]) {
  position:absolute; z-index:6; left:calc(50% + var(--offset));top:calc(50% + var(--top));transform:translate(-50%,5px);

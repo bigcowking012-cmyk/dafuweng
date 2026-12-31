@@ -1075,7 +1075,7 @@ function controls(p, t) {
         .map((d) => (d <= g.round ? "正等你有地可建" : "第 " + d + " 天交付"))
         .join(" / ");
   const bag = btn(
-    icon("bag") + "道具 <b>" + p.cards.reduce((a, b) => a + b, 0) + "</b>",
+    icon("bag") + '<span class="actionName">道具</span><b>' + p.cards.reduce((a, b) => a + b, 0) + "</b>",
     "items",
     "",
     waiting || p.ready || g.over || !!p.rentDue || !!g.sale,
@@ -1099,11 +1099,11 @@ function controls(p, t) {
     const on = p.drive !== false;
     const info =
       p.vehicle.id === "car" ? "汽车 · 多掷 1 颗骰子" : "电瓶车 · 多走 3 步";
-    driveToggle = `<div class="driveSlot" ${g.over ? 'tabindex="0" aria-describedby="driveHint"' : ""}><button aria-pressed="${on}" aria-describedby="driveHint" class="${on ? "ok" : ""}" data-cmd="drive:${on ? 0 : 1}" ${g.over ? "disabled" : ""}>车辆 · ${on ? "开" : "关"}</button><div id="driveHint" role="tooltip"><b>${reason || info}</b><br>${reason ? info + "<br>" : ""}只对普通掷骰生效，使用移动道具时不叠加。</div></div>`;
+    driveToggle = `<div class="driveSlot" ${g.over ? 'tabindex="0" aria-describedby="driveHint"' : ""}><button aria-pressed="${on}" aria-describedby="driveHint" class="${on ? "ok" : ""}" data-cmd="drive:${on ? 0 : 1}" ${g.over ? "disabled" : ""}><span>车<span class="driveWord">辆</span> · ${on ? "开" : "关"}</span></button><div id="driveHint" role="tooltip"><b>${reason || info}</b><br>${reason ? info + "<br>" : ""}只对普通掷骰生效，使用移动道具时不叠加。</div></div>`;
   }
-  const reportBtn = `<button class="paperButton ${duePaper() ? "newIssue" : ""}" data-cmd="paper" ${!g.paper ? "disabled" : ""} title="${g.paper ? "第 " + g.paper.week + " 周周报 · 第 " + (g.paper.day - 6) + "～" + g.paper.day + " 天" : "第一周结束后发行"}"><svg viewBox="0 0 24 24"><path d="M5 5h16v15H4q-2 0-2-3V8h3v10M8 9h10M8 12h4v4H8zM15 12h3m-3 4h3"/></svg>周报</button>`;
+  const reportBtn = `<button class="paperButton ${duePaper() ? "newIssue" : ""}" data-cmd="paper" ${!g.paper ? "disabled" : ""} title="${g.paper ? "第 " + g.paper.week + " 周周报 · 第 " + (g.paper.day - 6) + "～" + g.paper.day + " 天" : "第一周结束后发行"}"><svg viewBox="0 0 24 24"><path d="M5 5h16v15H4q-2 0-2-3V8h3v10M8 9h10M8 12h4v4H8zM15 12h3m-3 4h3"/></svg><span class="actionName">周报</span></button>`;
   const row =
-    driveToggle + reportBtn + bag + '<div class="primary">' + main + "</div>";
+    reportBtn + bag + driveToggle + '<div class="primary">' + main + "</div>";
   if (!p.roll && p.nav && !p.planned)
     hint = "导航已开启，前方第一个岔口由你选路";
   if (!p.roll && p.turtle === g.round)
@@ -1989,7 +1989,7 @@ function refresh() {
           : "") +
         `<h3>先走一圈</h3>
 <p>所有人一起行动。一回合就是一天。选好方向，掷骰出发，办完事情点「结束回合」。单人局可以选择 0～7 位电脑对手，好友房可以设倒计时，超时系统会替你掷骰。</p>
-<p>停在岔路口，下次出发前点箭头选路。途中经过岔路，系统随机选路。点击左上角资金看资产和投资，点击日期看城市动态，点击右侧奖杯看排行。再点一次或按 Esc 收起。按 F6 可依次聚焦这些入口。单指拖动棋盘，双指开合或用滚轮缩放。点「回位」或按空格键看自己。窄屏时在「菜单」里换城和选角色。点小地图或玩家头像也能定位。</p>
+<p>停在岔路口，下次出发前点箭头选路。途中经过岔路，系统随机选路。点击左上角资金看资产和投资，点击日期看城市动态，点击右侧奖杯看排行。再点一次或按 Esc 收起。按 F6 可依次聚焦这些入口。单指拖动棋盘，双指开合或用滚轮缩放。点「回位」或按空格键看自己。在「菜单 → 设置」里可调整界面大小。窄屏时在「菜单」里换城和选角色，紧凑和小号界面的「全图」在左下角的小地图里。点小地图或玩家头像也能定位。</p>
 <p>${g.roadVersion === 2 ? "从月洞桥起点往右走 3 步到纸伞巷，往左走 3 步到木排巷。南边的乌篷渡免费，两个码头之间只走 1 步，正好停在码头就等下次再过河。" : g.mapId === "maple" ? "从灯市区出发，向上走 2 步就到纸伞巷的银行。向下沿鱼灯巡游路走 5 步，就能在米仓巷路口选择下一次往哪走。" : "想试试买道具？从起点选北岸环路，用遥控骰走 4 步。在银行办完事继续走，就能到道具商城。想试试投资？选北湾近道走 5 步，路上经过工厂交易所，最后停在命运格。"}</p>
 <h3>路过和停下，有什么区别？</h3>
 <p>银行在${g.board

@@ -56,6 +56,17 @@
       </div>
     </header>
     <section popover id="audioControls">
+      <div class="uiSizes" role="group" aria-labelledby="uiSizeLabel">
+        <div class="sizeTitle">
+          <b id="uiSizeLabel">界面大小</b>
+          <button type="button" popovertarget="audioControls" popovertargetaction="hide" aria-label="关闭设置">×</button>
+        </div>
+        <div class="sizeOptions">
+          <button type="button" data-size="small">小号</button>
+          <button type="button" data-size="compact">紧凑</button>
+          <button type="button" data-size="standard">标准</button>
+        </div>
+      </div>
       <b>声音设置</b>
       <label
         >背景音乐<input
@@ -71,7 +82,7 @@
           min="0"
           max="100" /><output></output
       ></label>
-      <button class="ok full">全部静音</button>
+      <button id="muteAudio" class="ok full">全部静音</button>
       <div class="dayCues">跨日音<select name="cue" aria-label="跨日提示音"><option value="1">暖木双响</option><option value="2">船舷轻敲</option><option value="3">海湾汽笛</option><option value="4">软垫单响</option><option value="0">原版双铃</option></select><button id="previewCue">试听</button></div>
       <button id="motionButton" class="full">动态效果与调试</button>
     </section>
@@ -100,7 +111,7 @@
             <button id="labels" aria-pressed="false"></button>
           </div>
           <div id="camera">
-            <button id="radar" data-panel="chart"></button>
+            <button id="radar" aria-label="小地图" data-panel="chart"></button>
             <button data-cmd="zoom:0.14" title="放大">＋</button
             ><button data-cmd="zoom:-0.14" title="缩小">−</button
             ><button data-cmd="overview">全图</button

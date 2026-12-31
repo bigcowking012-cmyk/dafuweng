@@ -120,10 +120,6 @@
   .deckView #controls .turnBar .actionHint {bottom:calc(100% + 70px)}
   .deckView #camera {bottom:calc(var(--bottom) + var(--dock) + 9px)}
   .deckView #chart {bottom:calc(var(--bottom) + var(--dock) + 68px);z-index:11}
-  .deckView #controls .turnBar:has(.driveSlot) .paperButton {width:47px;font-size:13px}
-  .deckView #controls .turnBar:has(.driveSlot) .paperButton svg,
-  .deckView #controls .turnBar:has(.driveSlot) [data-cmd=items] svg {display:none}
-  .deckView #controls .turnBar:has(.driveSlot) [data-cmd=items] {width:71px;font-size:14px}
 }
 @media (max-width:374px) {
   #bar #today .harborSky {display:none}
@@ -424,4 +420,351 @@
     padding: 5px 10px;
     font-size: 13px;
   }
+}
+
+/* The picker itself stays fixed while the surrounding interface changes. */
+#audioControls {
+  max-height: calc(100dvh - 24px);
+  max-width: calc(100vw - 20px);
+  margin: auto;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 15px;
+}
+.uiSizes {
+  padding-bottom: 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #b4c7c6;
+}
+.uiSizes .sizeTitle {display:flex;align-items:center;justify-content:space-between}
+#audioControls .sizeTitle button {
+  min-width:40px;
+  min-height:40px;
+  border-radius:50%;
+  padding:0;
+  margin:-6px -5px 0 0;
+  background:#deebe9;
+  font-size:24px;
+  line-height:1;
+}
+/* Light dismissal should not also activate the control under the finger. */
+body:has(#audioControls:popover-open)::after {
+  content:"";
+  background:rgb(10 37 55 / 12%);
+  position:fixed;
+  inset:0;
+  z-index:120;
+}
+.uiSizes .sizeOptions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 4px;
+  border-radius: 14px;
+  margin-top: 7px;
+  background: #dce9e6;
+}
+#audioControls .uiSizes button {
+  margin: 0;
+  min-height: 42px;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: none;
+  background: transparent;
+  border: 2px solid transparent;
+  color: #20415b;
+}
+#audioControls .uiSizes [aria-pressed=true] {
+  color: white;
+  background: #096b70;
+  border-color: #064653;
+  box-shadow: 0 2px #063c4f;
+}
+@media (max-height: 470px) and (min-width: 540px) {
+  #audioControls:popover-open {
+    width: 610px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 16px;
+  }
+  #audioControls > .uiSizes {grid-row:1/4;align-self:center;border:0;margin:0}
+  #audioControls > :is(b,label,#muteAudio,.dayCues) {grid-column:2}
+  #audioControls > #motionButton {grid-column:1;grid-row:4}
+}
+
+/* Scale the floating controls, not their fixed-position containing block. */
+body[data-ui=compact] {--hudSize:.91;--panelSize:.94}
+body[data-ui=small] {--hudSize:.81;--panelSize:.87}
+.deckView[data-ui] :is(#wallet,.top > #mode,#menuKey,#bar,#rail,#camera,.turnBar) {
+  zoom: var(--hudSize, 1);
+}
+.deckView[data-ui] :is(dialog,#agenda,#system,#news,#ranks,#chart,#publicSale,#offer,#proposal,#toast,#viewRoom,#tvTuner,#noticeDay) {
+  zoom: var(--panelSize, 1);
+}
+.deckView[data-ui] #chart [data-cmd=overview] {
+  width: 100%;
+  margin-top: 5px;
+  background: #197578;
+  color: white;
+  min-height: 44px;
+  justify-content: center;
+}
+@media (max-width:740px), (max-height:540px) {
+  .deckView:is([data-ui=small],[data-ui=compact]) {
+    --edgeGap: 6px;
+    --dock: 56px;
+  }
+  .deckView[data-ui=small] {--edgeGap: 5px}
+  .deckView[data-ui]:not([data-ui=standard]) :is(#wallet,#bar,#menuKey,#camera,#rail,.turnBar) {
+    --left: max(var(--edgeGap), calc(env(safe-area-inset-left) / var(--hudSize)));
+    --right: max(var(--edgeGap), calc(env(safe-area-inset-right) / var(--hudSize)));
+    --bottom: max(var(--edgeGap), calc(env(safe-area-inset-bottom) / var(--hudSize)));
+    --safeTop: max(var(--edgeGap), calc(env(safe-area-inset-top) / var(--hudSize)));
+  }
+  .deckView[data-ui]:not([data-ui=standard]) :is(#funds,#menuKey,.top #bar) {
+    height: 52px;
+    min-height: 52px;
+    border-radius: 13px;
+    padding-block: 3px;
+  }
+  .deckView[data-ui]:not([data-ui=standard]) #rail {padding:2px;gap:2px;--rail:46px}
+  .deckView[data-ui]:not([data-ui=standard]) #rail button {min-height:47px}
+  .deckView[data-ui]:not([data-ui=standard]) #funds .balances {line-height:1.12}
+  .deckView[data-ui]:not([data-ui=standard]) #controls .turnBar {padding:3px 4px;gap:4px;border-radius:15px}
+  .deckView[data-ui]:not([data-ui=standard]) #controls .turnBar .primary > button {min-height:48px}
+  .deckView[data-ui]:not([data-ui=standard]) #controls .turnBar .extras button {min-height:46px}
+  .deckView[data-ui]:not([data-ui=standard]) #camera button {min-height:46px}
+  .deckView[data-ui]:not([data-ui=standard]) #dialog .x {width:46px;height:46px}
+  .deckView[data-ui]:not([data-ui=standard]) #dialog .goodsInfo .faces button {min-height:46px}
+}
+@media (max-width:740px) and (min-height:541px) {
+  .deckView[data-ui]:not([data-ui=standard]) #rail {top:calc(var(--safeTop) + 62px)}
+}
+@media (max-width:659px) {
+  /* Put navigation and actions on a single shared baseline. */
+  .deckView:is([data-ui=compact],[data-ui=small]) {
+    #camera {
+      bottom:var(--bottom);
+      height: var(--dock);
+      padding: 3px;
+      width: 100px;
+    }
+    #camera #radar {font-size:0;gap:0;min-width:44px}
+    #camera #radar svg:first-child {width:24px;height:24px}
+    #camera [data-cmd=focus] {min-width:46px;padding:2px}
+    #chart {
+      bottom:calc(var(--bottom) + 64px);
+      max-height:calc(var(--usable) - 68px);
+      overflow:auto;
+    }
+    #chart #mini {width:clamp(142px,calc((var(--usable) - 186px)*1.28),280px)}
+    #controls .turnBar, #controls .turnBar:has(.driveSlot) {
+      left:max(calc(var(--left) + 107px),calc(100% - var(--right) - 360px));
+    }
+    #controls .turnBar .extras, #controls .turnBar:has(.driveSlot) .extras {
+      max-width:calc(100% + 90px);
+      right:0;
+      bottom:calc(100% + 10px);
+    }
+    #controls .turnBar .actionHint {bottom:calc(100% + 10px);max-width:calc(100% + 90px)}
+    #controls .turnBar:has(.extras) .actionHint {bottom:calc(100% + 65px)}
+    #controls .turnBar .driveSlot {width:66px}
+    #controls .turnBar .driveSlot > button {padding-inline:2px}
+    #controls .turnBar:has(.driveSlot) .primary button {font-size:16px}
+    #viewport.indoors #viewRoom {bottom:var(--bottom);height:var(--dock);width:96px;padding:2px}
+  }
+}
+
+@media (max-width: 414px) {
+  .deckView:is([data-ui=compact],[data-ui=small]) #controls .turnBar:has(.driveSlot) .primary :is(svg,.die) {display:none}
+}
+/* Phone shortcuts keep their accessible names and independent status badges. */
+@media (max-width:740px), (max-height:540px) {
+  .deckView #controls .turnBar .actionName {
+    position:absolute;
+    clip-path:inset(50%);
+    width:1px;
+    height:1px;
+    overflow:hidden;
+  }
+  .deckView #controls .turnBar :is(.paperButton,[data-cmd=items]) {
+    width:47px;
+    flex:none;
+    padding:0;
+  }
+  .deckView #controls .turnBar :is(.paperButton,[data-cmd=items]) svg {
+    display:block;
+    width:25px;
+    height:25px;
+  }
+  .deckView #controls [data-cmd=items] b {
+    position:absolute;
+    top:-5px;
+    right:0;
+    border:1px solid #fff;
+    border-radius:12px;
+    min-width:19px;
+    padding:1px 3px;
+    line-height:15px;
+    font-size:12px;
+  }
+  .deckView #controls .turnBar:has(.driveSlot) .driveSlot [role=tooltip] {
+    left:50%;
+    translate:-50% 0;
+    width:min(210px,55vw);
+  }
+}
+@media (max-width:374px) {
+  .deckView:is([data-ui=compact],[data-ui=small]) #controls .turnBar {
+    gap:3px;
+    padding-inline:2px;
+    .driveSlot {width:52px}
+    .driveWord, .primary :is(svg,.die) {display:none}
+    .primary button {font-size:15px;padding-inline:1px}
+    :is(.paperButton,[data-cmd=items]) {width:43px}
+  }
+}
+
+/* B56. Only notification cards shrink to their contents. Choices and orders
+   have their own layout. Long stories keep a single vertical scroll area. */
+.noteToggle {display:none}
+@media (max-width:740px), (max-height:540px) {
+  .deckView dialog:is(#bulletin,#intro,#receipt,[data-page=paper],[data-page=news])[open] {
+    --noticePad:11px;
+    padding:var(--noticePad);
+    line-height:1.4;
+    font-size:15px;
+    border-width:2px;
+    border-radius:15px;
+    height:fit-content;
+    min-height:0;
+    max-height:calc(var(--usable) - 14px);
+    overflow:auto;
+    overflow-wrap:anywhere;
+    overscroll-behavior:contain;
+    text-wrap:pretty;
+  }
+  #bulletin[open], #bulletin[open]:has(.visitReceipt), #bulletin[open]:has(.fateArt) {
+    width:min(350px,91vw);
+  }
+  .deckView #bulletin[open]:has(.fateArt) {padding:0 0 9px}
+  #bulletin .fateArt {height:clamp(76px,14dvh,118px);margin-bottom:5px}
+  #bulletin .fateArt:has(.storyScene) {height:auto}
+  #bulletin .fateArt ~ small {font-size:12px;padding:1px 8px}
+  #bulletin .fateArt ~ b, #bulletin b, #bulletin h2,
+  #bulletin:has(.visitReceipt) h2, #receipt h2, #intro h2 {
+    font-size:18px;
+    line-height:1.25;
+    margin:4px 0;
+    text-wrap:balance;
+  }
+  #bulletin .fateArt ~ b {padding:0 10px}
+  #bulletin p,#bulletin details,#bulletin .visitReceipt p,#intro p,#receipt p {
+    margin:5px 0;
+    padding:0;
+    font-size:15px;
+    line-height:1.4;
+  }
+  #bulletin .fateArt ~ p {padding-inline:12px}
+  #bulletin .fateArt ~ .resultNote, #bulletin .fateArt ~ strong {margin-inline:10px}
+  #bulletin strong,#bulletin .resultNote,#bulletin .serviceResult,
+  #bulletin .visitReceipt .paid,#receipt .detail {
+    padding:6px 9px;
+    margin:6px 0 0;
+    font-size:15px;
+    line-height:1.4;
+    border-radius:9px;
+  }
+  #bulletin .charged {padding:0}
+  #bulletin .charged span {font-size:clamp(40px,7dvh,52px)}
+  #bulletin .venuePic {height:clamp(56px,10dvh,80px);width:auto;margin-bottom:2px}
+  #bulletin .hotelMeal {height:clamp(88px,16dvh,130px);width:min(100%,258px);margin-bottom:5px}
+  #bulletin .hotelMeal i {height:96%}
+  #bulletin .hotelMeal + h2 {margin-bottom:2px}
+  #bulletin .tollRows {padding:4px 9px;margin:6px 0}
+  #bulletin .tollRows > div {padding:3px 0;gap:6px;text-align:left;font-size:14px}
+  #bulletin .tollRows b {font-size:15px;white-space:nowrap}
+  .rentTicket {padding:5px 8px;gap:2px 6px;grid-template-columns:30px minmax(0,1fr) auto;font-size:14px}
+  .rentTicket canvas {width:30px}
+  .rentTicket strong {font-size:17px}
+  #tolls div {padding:4px 6px;font-size:13px}
+  #intro[open],#receipt[open] {width:min(405px,92vw)}
+  #intro .paperKicker,.paper .paperKicker {margin:4px 0;padding-bottom:4px;font-size:13px;letter-spacing:0}
+  #intro .auctionClock {font-size:13px;padding:2px 5px}
+  #intro .deed {padding:4px 7px;gap:7px;margin:5px 0}
+  #intro .lotPicture,#intro .lotPicture canvas {height:52px;width:66px}
+  #intro .deed b,#receipt b {font-size:16px}
+  #intro .panorama,#receipt .panorama,#dialog:is([data-page=paper],[data-page=news]) .paper .panorama {
+    height:clamp(72px,14dvh,116px);
+    width:100%;
+    margin:0 auto 6px;
+    border-radius:10px;
+  }
+  .deckView #dialog:is([data-page=paper],[data-page=news])[open] {
+    --noticePad:10px;
+    width:min(482px,95vw);
+  }
+  #dialog:is([data-page=paper],[data-page=news]) {
+    .head {top:-10px;margin:-10px -10px 8px;padding:6px 11px}
+    .head h2 {font-size:18px;margin:0}
+    .paper .aid {padding:5px 8px;gap:1px 5px;flex-wrap:wrap;margin-top:5px;font-size:14px}
+    .paper .aid b {font-size:15px}
+    .paper .aid span {font-size:13px}
+    .paper p,.feed p {font-size:14px;line-height:1.4;margin:4px 0;padding-bottom:3px}
+    .paper h3 {font-size:16px;margin:8px 0 4px}
+    .paper .figures {margin:6px 0 3px;gap:5px;grid-template-columns:1fr 1fr}
+    .paper .figures > div {padding:5px;font-size:13px}
+    .paper .figures strong {font-size:16px}
+    .feed {max-height:none;overflow:visible}
+  }
+  .deckView dialog .continueHint {font-size:13px;margin-top:7px;line-height:1.35}
+  #dialog:is([data-page=paper],[data-page=news]) > .continueHint {
+    position:static;
+    margin:6px -10px -10px;
+    padding:6px;
+  }
+  /* Desktop tooltips become an explicit, inline disclosure on phones. */
+  :is(#bulletin,#dialog) .resultNote {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center}
+  :is(#bulletin,#dialog) .resultValue {line-height:1.4;text-decoration:none;cursor:pointer}
+  :is(#bulletin,#dialog) .resultNote .noteToggle {
+    display:block;
+    position:static;
+    width:auto;
+    height:auto;
+    min-width:46px;
+    min-height:40px;
+    padding:3px 6px;
+    font-size:14px;
+    border:1px solid #88cec9;
+    border-radius:9px;
+    background:#245770;
+    color:#fff;
+    box-shadow:none;
+  }
+  :is(#bulletin,#dialog) .resultNote .resultInfo {
+    display:none;
+    position:static;
+    grid-column:1/-1;
+    padding:7px 9px;
+    border:none;
+    box-shadow:none;
+    font-size:14px;
+    line-height:1.4;
+  }
+  :is(#bulletin,#dialog) .resultNote .noteToggle[aria-expanded=true] + .resultInfo {display:grid;scroll-margin-bottom:44px}
+}
+@media (max-height:540px) and (min-width:540px) {
+  #bulletin[open]:has(.fateArt), #bulletin[open]:has(.visitReceipt),#bulletin[open]:has(.charged) {width:min(470px,88vw)}
+  #bulletin .fateArt:has(.storyScene) {height:clamp(82px,26dvh,119px);overflow:hidden}
+  #bulletin .storyScene {position:absolute;top:50%;translate:0 -50%;width:100%}
+  #bulletin .hotelMeal {float:left;width:32%;height:104px;margin:0 10px 5px 0}
+  #bulletin .hotelMeal ~ .visitReceipt {clear:both}
+  #bulletin .hotelMeal ~ strong {overflow:hidden}
+  #bulletin .hotelMeal:before {bottom:-16%}
+  #intro[open],#receipt[open] {width:min(560px,92vw)}
+  #intro .panorama,#receipt .panorama {float:left;width:36%;height:auto;margin:0 10px 5px 0}
+  #intro .deed {clear:both}
+  #receipt .detail {overflow:hidden}
+  #receipt .continueHint {clear:both}
 }

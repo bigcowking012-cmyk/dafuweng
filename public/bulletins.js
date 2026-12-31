@@ -35,7 +35,20 @@ function summary(c, esc) {
     return c.title && c.level
       ? `<div class="serviceResult">${result}</div>`
       : "<strong>" + result + "</strong>";
-  return `<span class="resultNote"><span class="resultValue" tabindex="0">${result}</span><span class="resultInfo" role="tooltip">${lines.map((x) => "<span>" + esc(x) + "</span>").join("")}</span></span>`;
+  return `<span class="resultNote"><span class="resultValue" tabindex="0">${result}</span><button class="noteToggle" type="button" aria-expanded="false">详情</button><span class="resultInfo" role="tooltip">${lines.map((x) => "<span>" + esc(x) + "</span>").join("")}</span></span>`;
+}
+// Keep secondary explanations readable on touch without dismissing the receipt.
+for (const el of document.querySelectorAll("#bulletin,#dialog")) {
+  el.addEventListener("click", (e) => {
+    const toggle = e.target.closest(".noteToggle");
+    if (!toggle && !e.target.closest(".noteToggle[aria-expanded=true] + .resultInfo")) return;
+    e.stopImmediatePropagation();
+    if (!toggle) return;
+    const open = toggle.getAttribute("aria-expanded") !== "true";
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = open ? "收起" : "详情";
+    if (open) toggle.nextElementSibling.scrollIntoView({block:"nearest"});
+  });
 }
 const box = document.querySelector("#bulletin");
 let pending = [],
