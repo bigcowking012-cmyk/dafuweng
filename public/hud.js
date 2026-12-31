@@ -10,7 +10,14 @@ import { tuning } from "./industry.js";
 import { deck } from "./deck.js";
 export const $ = (s) => document.querySelector(s);
 // Preserve the same wallet, avatars and buttons on unrelated room snapshots.
-const staticRows = new Set(["#wallet", "#ranks", "#friends", "#mode"]);
+const staticRows = new Set([
+  "#wallet",
+  "#ranks",
+  "#friends",
+  "#mode",
+  "#crew",
+  "#rankKey",
+]);
 const lastRow = new WeakMap();
 export const html = (s, x) => {
   const node = $(s);
@@ -32,6 +39,7 @@ export const esc = (x) =>
 export const fmt = (x) => x.toLocaleString("en-US");
 export const money = (x) => "¥ " + fmt(x);
 const paths = {
+  health: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
   lock: "M5 10H19V21H5ZM8 10V7A4 4 0 0 1 16 7V10M12 14V17",
   bed: "M3 5v15m0-4h18v4M3 13h18v3M8 13V9h10a3 3 0 0 1 3 3v1M4 9h2v2H4z",
   pin: "M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
@@ -72,9 +80,6 @@ export const btn = (text, cmd, cls = "", off = false) =>
   "</button>";
 const avatar = (i) => '<canvas data-art="hero' + i + '"></canvas>';
 
-const fold = (id, title) =>
-  `<button class="fold" data-cmd="fold:${id}" aria-label="展开或收起${title}" aria-expanded="${!$("#" + id).classList.contains("folded")}">${icon("down")}</button>`;
-
 export function calendar(g, p) {
   const current = ((g.round - 1) % tuning.week) + 1;
   const left = tuning.week - current + 1;
@@ -87,7 +92,7 @@ export function calendar(g, p) {
     "#dayStats",
     `<span class="week" tabindex="0" data-tip="第 ${g.round + left - 1} 天结束时，银行按本周日均存款发利息，工厂按当天开始时持有的份数分红。第 ${g.round + left} 天开始时展示周报。">
  <i>${Array.from({ length: tuning.week }, (_, j) => '<i class="' + (j < current ? "on" : "") + '"></i>').join("")}</i>${left === 1 ? "明日周报" : left + " 天后周报"}</span>
- <span>${icon("clock")}<b id="clock"></b></span>
+ <span>第 ${Math.ceil(g.round / tuning.week)} 周 · 第 ${g.round + left - 1} 天结束后结算</span>
  ${p.cover >= g.round ? `<span tabindex="0" data-tip="人身保险 · ${insuranceStatus(g.round, p.cover)}">保险剩 ${insuredDays(g.round, p.cover)} 天</span>` : ""}`,
   );
 }
@@ -160,28 +165,82 @@ function auctionStatus(g) {
     },
   };
 }
-export function dashboard(g, p, code, seats) {
+let previousFeed = [];
+export function dashboard(g, p, code, seats, fresh) {
   const bids = auctionStatus(g);
   const sorted = [...g.players].sort((a, b) => worth(g, b) - worth(g, a));
   const lead = Math.max(1, worth(g, sorted[0]));
   html(
     "#wallet",
     `
- <div class="profile" style="--color:${colors[p.role]}">
+<button class="floatKey" id="funds" data-panel="account" style="--color:${colors[p.role]}">
  ${avatar(p.role)}
- <button class="summary" data-summary="${p.id}" data-cmd="portfolio:${p.id}">
- <small>我的净资产 ${icon("info")}</small><strong>${money(worth(g, p))}</strong></button>
- ${fold("wallet", "资产")}
- </div>
- <div class="balances"><div>${icon("cash")} 随身现金<b>${money(p.cash)}</b></div><div>${icon("bank")} 银行存款<b>${money(p.bank)}</b></div></div>
+ <span class="balances"><span>${icon("cash")}现金<b>${fmt(p.cash)}</b></span><span>${icon("bank")}存款<b>${fmt(p.bank)}</b></span></span>${icon("down")}
+ </button>
  <div role="status" id="tolls"></div>
+ <section class="panel sheet" id="account" hidden>
+ <div class="profile" style="--color:${colors[p.role]}">${avatar(p.role)}
+ <button class="summary" data-cmd="portfolio:${p.id}"><small>${esc(p.name)} · 净资产 ${icon("info")}</small><strong>${money(worth(g, p))}</strong></button></div>
+ ${breakdown(g, p)}
+ <div class="personalState">${degrees[p.degree || 0]} · 学习进度 ${p.study || 0} 点<br>${insuranceStatus(g.round, p.cover)}${p.loan ? "<br>第 " + p.loan.due + " 天还款 " + money(p.loan.amount) : ""}</div>
  <div class="walletActions">
  ${btn(icon("factory") + "工厂" + (g.firms.some((f) => f.stage && p.hold[f.id]) ? " ⚠" : ""), "market")}${btn(icon("chart") + "股票", "stock")}${btn(icon("bank") + "银行", "bank")}
- </div>`,
+ </div>
+ <div class="links">${btn("资产明细", "portfolio:" + p.id, "link")}${btn("资金流水", "flow", "link")}</div>
+ </section>`,
   );
+  const ready = sorted.filter((q) => q.ready).length;
+  html(
+    "#rankKey",
+    icon("trophy") + "<span>" + ready + "/" + sorted.length + "</span>",
+  );
+  $("#rankKey").title = "财富排行 · 已结束 " + ready + "/" + sorted.length;
+  html(
+    "#crew",
+    g.players
+      .map((q) => {
+        const away = code && !seats[q.id]?.online;
+        const state = away
+          ? "离线"
+          : q.stay
+            ? stateName(q)
+            : q.ready
+              ? "已结束"
+              : q.roll
+                ? "已掷骰"
+                : "待行动";
+        const badge = away
+          ? "离"
+          : q.stay
+            ? icon(
+                q.stay.type === "hotel"
+                  ? "bed"
+                  : q.stay.type === "hospital"
+                    ? "health"
+                    : "lock",
+              )
+            : q.ready
+              ? icon("check")
+              : "";
+        return `<button class="seat ${q === p ? "self" : ""}" data-cmd="focus:${q.id}" title="${esc(q.name)} · ${state} · 点击定位" aria-label="定位${esc(q.name)}" style="--color:${colors[q.role]}" data-state="${state}"><i class="rankFace">${avatar(q.role)}${bids.status(q.id)}</i>${badge ? "<b>" + badge + "</b>" : ""}</button>`;
+      })
+      .join(""),
+  );
+  const feed = [...g.live, ...(p.report || []), ...g.log].slice(0, 12),
+    badge = $("#feedKey b");
+  const overlap = feed.findIndex((_, i) =>
+    feed.slice(i).every((x, j) => x === previousFeed[j]),
+  );
+  const count =
+    fresh || !$("#news").hidden
+      ? 0
+      : Number(badge.textContent) + (overlap < 0 ? feed.length : overlap);
+  badge.hidden = !count;
+  badge.textContent = String(Math.min(99, count));
+  previousFeed = feed;
   html(
     "#ranks",
-    `<div class="line"><b>${icon("trophy")}财富排行</b><small>${bids.summary && $("#ranks").classList.contains("folded") ? bids.summary : "已结束 " + sorted.filter((q) => q.ready).length + "/" + sorted.length}</small>${fold("ranks", "排行")}</div><div class="list">` +
+    `<div class="line"><b>${icon("trophy")}财富排行</b><small>${bids.summary || "已结束 " + ready + "/" + sorted.length}</small></div><div class="list">` +
       sorted
         .map((q, i) => {
           const score = worth(g, q);
@@ -200,7 +259,7 @@ export function dashboard(g, p, code, seats) {
                         : q.roll + " 点"
                     : "";
           return `<div class="rank ${q === p ? "self" : ""}" style="--color:${colors[q.role]};--score:${Math.max(0, score / lead) * 100}%">
- <button class="follow" data-summary="${q.id}" data-cmd="focus:${q.id}" aria-label="定位${esc(q.name)}"><em>${i === 0 ? icon("crown") : i + 1}</em><i class="rankFace">${avatar(q.role)}${bids.status(q.id)}</i><span>${esc(q.name)}${q === p ? " <small>我</small>" : ""}</span></button>
+ <button class="follow" data-summary="${q.id}" data-cmd="focus:${q.id}" aria-label="定位${esc(q.name)}"><em>${i === 0 ? icon("crown") : i + 1}</em><i class="rankFace">${avatar(q.role)}${bids.status(q.id)}</i></button><button class="rankName" data-cmd="portfolio:${q.id}">${esc(q.name)}${q === p ? " <small>我</small>" : ""}</button>
  <small title="${q.stay ? "第 " + q.stay.until + " 天恢复移动" : state}">${state}</small><button class="net" data-summary="${q.id}" data-cmd="portfolio:${q.id}" aria-label="${esc(q.name)}的资产明细">${fmt(score)}</button></div>`;
         })
         .join("") +
@@ -209,7 +268,7 @@ export function dashboard(g, p, code, seats) {
   const scroll = $("#news .feed")?.scrollTop || 0;
   html(
     "#news",
-    `<div class="line"><b>${icon("news")}${g.paper ? "海湾周报" : "海湾快讯"}</b>${btn("全部 ›", "news", "link")}</div><div class="feed">${report(g, p, false)}</div>`,
+    `<div class="line"><b>${icon("news")}海湾快讯</b>${btn("全部 ›", "news", "link")}</div><div class="feed">${report(g, p, false)}</div>`,
   );
   $("#news .feed").scrollTop = scroll;
   const hints = {

@@ -1,3 +1,4 @@
+import { dismissOnMap } from "./drawers.js";
 import { ferryEdge } from "./river.js";
 import { canal, ferryBoat, pier, riverWater } from "./canal.js";
 import { cityFor, displayCity } from "./city.js";
@@ -77,7 +78,7 @@ export function playerPoint(who = id) {
   if (pos && pos.x > 0 && pos.y > 0 && pos.x < b.width && pos.y < b.height)
     return { x: b.left + pos.x, y: b.top + pos.y };
   const face = document
-    .querySelector('#ranks [data-cmd="focus:' + who + '"] canvas')
+    .querySelector('#crew [data-cmd="focus:' + who + '"] canvas')
     ?.getBoundingClientRect();
   if (face?.width)
     return { x: face.x + face.width / 2, y: face.y + face.height / 2 };
@@ -1212,8 +1213,10 @@ function draw(ambient = false) {
     center = points[tv.follow(g.players, id, points)];
   } else tv.hide(!stay);
   unit = overview
-    ? Math.min(w / width, h / height)
-    : Math.min(w / (w < 540 ? 5.2 : 8.7), h / 6.4) * (watching ? 1.22 : zoom);
+    ? Math.min((w - 135) / width, (h - 110) / height)
+    : watching
+      ? Math.min(w / 8.7, h / 6.4) * 1.22
+      : Math.min(w / 12.8, h / 8.2) * zoom;
   if (!watching && focusId != null) center = { ...points[focusId] };
   if (overview) center = { x: world.width / 2, y: world.height / 2 };
   let returned = false;
@@ -1703,6 +1706,7 @@ function draw(ambient = false) {
     exitButton(c, arrow(me.pos, i), i === preview, pulse);
     c.restore();
   }
+  const seats = document.getElementById("crew").children;
   const groups = landingGroups(g.players, points, anim, ts);
   for (const group of groups.values())
     group
@@ -1711,6 +1715,7 @@ function draw(ambient = false) {
         const p = g.players[i],
           q = points[i],
           n = group.length;
+        seats[i]?.classList.toggle("walking", !!q.moving);
 
         const s = Math.max(
           overview ? 16 : 26,
@@ -2178,6 +2183,9 @@ document.addEventListener("keydown", (e) => {
     camera("focus");
   }
 });
+export function refreshMap() {
+  draw();
+}
 export function camera(cmd, n) {
   if (cmd === "warp") {
     warping = true;
@@ -2193,12 +2201,6 @@ export function camera(cmd, n) {
   if (cmd === "labels") {
     savedMode = null;
     setLayer([2, 0, 1][infoMode]);
-  }
-  if (cmd === "radar") {
-    mini.hidden = !mini.hidden;
-    document
-      .querySelector("#radar")
-      .setAttribute("aria-expanded", String(!mini.hidden));
   }
   hover = -1;
   pointedExit = null;
@@ -2455,17 +2457,35 @@ function showPreview(t, p, X, Y, w, h) {
     dy = (a.h || 0.8) * unit * 0.5 + 12;
   const cw = card.offsetWidth,
     ch = card.offsetHeight;
-  let left = x + dx,
-    top = y - ch / 2;
-  if (left + cw > w - 8) {
-    if (x - dx - cw >= 8) left = x - dx - cw;
-    else {
-      left = x - cw / 2;
-      top = y < h / 2 ? y + dy : y - dy - ch;
+  // Place the card alongside its building, avoiding open sheets and floating controls.
+  const obstacles = [
+    ...document.querySelectorAll(
+      ".sheet:not([hidden]),#wallet,#bar,#mode,#menuKey,#camera,#rail,#spotKey,.turnBar",
+    ),
+  ].map((e) => e.getBoundingClientRect());
+  const candidates = [
+    [x + dx, y - ch / 2],
+    [x - dx - cw, y - ch / 2],
+    [x - cw / 2, y + dy],
+    [x - cw / 2, y - dy - ch],
+  ];
+  let best = Infinity;
+  for (const [cx, cy] of candidates) {
+    const left = Math.max(8, Math.min(w - cw - 8, cx)),
+      top = Math.max(8, Math.min(h - ch - 8, cy));
+    let cost = (Math.abs(cx - left) + Math.abs(cy - top)) * 3;
+    for (const r of obstacles) {
+      cost +=
+        Math.max(0, Math.min(left + cw, r.right) - Math.max(left, r.left)) *
+        Math.max(0, Math.min(top + ch, r.bottom) - Math.max(top, r.top));
     }
+    if (cost < best) {
+      best = cost;
+      card.style.left = left + "px";
+      card.style.top = top + "px";
+    }
+    if (!cost) break;
   }
-  card.style.left = Math.max(8, Math.min(w - cw - 8, left)) + "px";
-  card.style.top = Math.max(8, Math.min(h - ch - 8, top)) + "px";
 }
 map.onwheel = (e) => {
   e.preventDefault();
@@ -2524,6 +2544,10 @@ map.onpointercancel = () => (drag = null);
 map.onpointerup = (e) => {
   if (e.button !== 0 || !drag) return;
   if (g.sale) return;
+  if (!drag.moved && dismissOnMap()) {
+    drag = null;
+    return;
+  }
   if (warping && !drag.moved) {
     const r = map.getBoundingClientRect();
     const x = (e.clientX - r.left - r.width / 2) / unit + center.x,

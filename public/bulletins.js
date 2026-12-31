@@ -463,15 +463,11 @@ export function eventBar(g, p, esc) {
       p.postcard,
       "下次停在公园时，你会多领 350 元现金。只能领一次。",
     );
-  const content = g.sale
-    ? ""
-    : chips.slice(0, 2).join("") +
-      (chips.length > 2
-        ? `<div tabindex="0">另有 ${chips.length - 2} 项<section>${chips.slice(2).join("")}</section></div>`
-        : "");
+  const content = g.sale ? "" : chips.join("");
   if (lastChips !== content) {
     lastChips = content;
     bar.innerHTML = content;
+    document.querySelector("#bar").classList.toggle("hasNotices", !!content);
   }
   swap.hidden = !s?.ids.includes(p.id) || g.sale || p.ready;
   if (swap.hidden) return;

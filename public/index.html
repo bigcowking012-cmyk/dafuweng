@@ -4,13 +4,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>海湾大亨 · 晴港市</title>
   <link rel="stylesheet" href="style.css" />
-  <body>
+  <body class="deckView">
     <canvas id="sea"></canvas>
     <header>
       <div class="top">
-        <h1><canvas data-art="logo"></canvas>海湾大亨</h1>
+        <div id="wallet"></div>
         <button id="mode"></button>
-        <div id="bar">
+        <button id="bar" class="floatKey" data-panel="agenda" aria-label="日期与城市动态">
           <span id="today">
             <svg class="harborSky" viewBox="0 0 68 42" aria-hidden="true">
               <rect width="68" height="42" class="skyFill"/>
@@ -33,9 +33,16 @@
             </svg>
             第 <strong id="dayNumber"></strong> <b id="dayLimit"></b> 天
           </span>
-          <div id="dayStats"></div>
-        </div>
-        <div class="utilities">
+          <span id="clock"></span>
+          <svg viewBox="0 0 24 24" class="caret"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <section id="agenda" class="sheet panel" hidden>
+          <strong>本周日程</strong><div id="dayStats"></div>
+          <div id="eventBar"></div>
+        </section>
+        <button id="menuKey" class="floatKey" data-panel="system"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>菜单</button>
+        <div class="utilities sheet" id="system" hidden>
+          <h1><canvas data-art="logo"></canvas>海湾大亨</h1>
           <button id="saves">存档</button>
           <input hidden type="file" id="saveFile" accept="application/json,.json">
           <button
@@ -81,17 +88,18 @@
             </span>
           </button>
           <label id="tvTuner" hidden>频道<select aria-label="选择电视直播对象"></select></label>
-          <div id="eventBar"></div>
           <section id="proposal" hidden></section>
           <button id="viewRoom" hidden>查看地图</button>
           <div id="mapCard" hidden role="tooltip"></div>
           <section id="publicSale" hidden></section>
           <div id="dice" role="status" hidden></div>
           <section id="offer" aria-label="购地提示" hidden></section>
-          <button id="labels" aria-pressed="false"></button>
-          <button id="radar" aria-expanded="true" aria-controls="mini"></button>
-          <canvas id="mini" aria-label="小地图"></canvas>
+          <div id="chart" class="sheet" hidden>
+            <canvas id="mini" hidden aria-label="小地图"></canvas>
+            <button id="labels" aria-pressed="false"></button>
+          </div>
           <div id="camera">
+            <button id="radar" data-panel="chart"></button>
             <button data-cmd="zoom:0.14" title="放大">＋</button
             ><button data-cmd="zoom:-0.14" title="缩小">−</button
             ><button data-cmd="overview">全图</button
@@ -101,9 +109,13 @@
         <div id="controls"></div>
       </section>
       <aside>
-        <div id="wallet" class="panel"></div>
-        <div id="ranks" class="panel"></div>
-        <div id="news" class="panel"></div>
+        <div id="rail">
+          <button id="rankKey" data-panel="ranks" aria-label="财富排行"></button>
+          <div id="crew"></div>
+          <button id="feedKey" data-panel="news" aria-label="海湾快讯"></button>
+        </div>
+        <div id="ranks" class="sheet panel" hidden></div>
+        <div id="news" class="sheet panel" hidden></div>
       </aside>
     </main>
     <dialog id="intro" aria-label="竞拍开场公告"></dialog>

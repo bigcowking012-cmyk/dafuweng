@@ -6262,3 +6262,811 @@ html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
 #ranks:has(.rank:nth-child(7)) .rank canvas {width:30px;height:30px;}
 #ranks:has(.rank:nth-child(7)) {max-height:49svh;overflow:auto;}
 #dialog .kinds:has(.kindTile:nth-child(7)) {grid-template-columns:repeat(4,minmax(0,1fr));}
+
+/* Desktop trial — keep the map's box independent of every folding panel. */
+body.deckView {
+  overflow: hidden;
+  --edgeGap: clamp(12px, 1.35vw, 26px);
+  --hud: #103951;
+  --pad: 15px;
+  --rail: clamp(42px, 6.2svh, 58px);
+}
+.deckView main,
+.deckView #board,
+.deckView #viewport {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: block;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  container-type: normal;
+  isolation: auto;
+}
+.deckView main {
+  position: fixed;
+  inset: 0;
+}
+.deckView #board {
+  background: none;
+}
+.deckView #sea {
+  display: none;
+}
+.deckView > header,
+.deckView .top,
+.deckView aside {
+  display: contents;
+}
+.deckView .sheet[hidden],
+.deckView #controls [hidden],
+.deckView #mini[hidden],
+.deckView button[hidden],
+.deckView #rail b[hidden] {
+  display: none !important;
+}
+.deckView .floatKey,
+.deckView #mode,
+.deckView #rail,
+.deckView #camera,
+.deckView #chart,
+.deckView #system {
+  color: #f4fbff;
+  background: linear-gradient(165deg, #1c5168, #10344b 74%);
+  border: 2px solid #092d44;
+  box-shadow:
+    inset 0 0 0 1px #78c7d37a,
+    0 3px 0 #082b3f,
+    0 6px 10px #082a4330;
+  border-radius: 18px;
+}
+.deckView .floatKey,
+.deckView #mode {
+  padding: 8px 14px;
+  gap: 9px;
+  min-height: 46px;
+  translate: none;
+}
+.deckView .floatKey:hover,
+.deckView #mode:enabled:hover {
+  filter: brightness(1.15);
+}
+.deckView [data-panel][aria-expanded="true"] {
+  outline: 3px solid #ffda65;
+  outline-offset: 1px;
+}
+.deckView .sheet {
+  position: absolute;
+  z-index: 12;
+  overflow: auto;
+  max-height: calc(100svh - 120px);
+  scrollbar-width: thin;
+  color: var(--ink);
+  --dy: -7px;
+  --dx: 0px;
+}
+html:not(.calm) .deckView .sheet:not([hidden]) {
+  animation: openHud 0.16s ease-out;
+}
+@keyframes openHud {
+  from {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.deckView #wallet,
+.deckView #bar,
+.deckView #mode,
+.deckView #menuKey,
+.deckView #rail,
+.deckView #camera,
+.deckView #controls {
+  position: fixed;
+  z-index: 7;
+}
+.deckView #wallet,
+.deckView #mode,
+.deckView #menuKey,
+.deckView #bar {
+  top: var(--edgeGap);
+}
+.deckView #wallet {
+  left: var(--edgeGap);
+  overflow: visible;
+  z-index: 9;
+  max-width: none;
+}
+#funds {
+  padding: 6px 11px 6px 7px;
+  gap: 12px;
+}
+#funds canvas,
+.seat canvas {
+  background: var(--color);
+  border: 2px solid #ffeaba;
+  border-radius: 13px;
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+}
+#funds .balances {
+  gap: 14px;
+  padding: 0;
+  text-align: left;
+  color: #bce2ec;
+  font-size: 12px;
+  line-height: 1.2;
+}
+#funds .balances > span {
+  min-width: 70px;
+}
+#funds .balances > span + span {
+  border-left: 1px solid #ffffff33;
+  padding-left: 14px;
+}
+#funds .balances svg {
+  color: #7bedd8;
+  margin-right: 5px;
+}
+#funds .balances > span:first-child svg,
+#funds .balances > span:first-child b {
+  color: #ffdc74;
+}
+#funds b {
+  margin-top: 3px;
+  color: white;
+  font: 800 clamp(18px, 1.5vw, 24px)/1 Arial;
+}
+#funds > svg,
+.deckView #bar .caret {
+  color: #a4d6e6;
+  width: 16px;
+}
+#funds[aria-expanded="true"] > svg,
+#bar[aria-expanded="true"] .caret {
+  rotate: 180deg;
+}
+.deckView #wallet[data-payment="income"] .balances > span:last-child b {
+  color: #7bffbc;
+}
+.deckView #wallet[data-payment="outgoing"] .balances > span:first-child b {
+  color: #ff9f92;
+}
+#account {
+  top: calc(100% + 12px);
+  left: 0;
+  width: 340px;
+  padding: 0;
+}
+#account .split {
+  margin: 12px 14px;
+}
+#account .personalState {
+  padding: 0 15px 12px;
+  line-height: 1.7;
+  color: #3b5a70;
+  font-size: 14px;
+}
+#account .links {
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+#account .links button {
+  color: #076c74;
+}
+.deckView #tolls {
+  position: absolute;
+  top: calc(100% + 10px);
+  width: 100%;
+  pointer-events: none;
+}
+.deckView #bar {
+  left: 50%;
+  translate: -50% 0;
+  min-height: 54px;
+  margin: 0;
+  gap: 10px;
+  padding: 5px 12px 5px 6px;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.deckView #bar #clock {
+  padding-left: 12px;
+  color: #abeddf;
+  display: inline-flex;
+  font-size: 14px;
+}
+.deckView #bar.hasNotices:after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 100%;
+  background: #ff775a;
+  border: 2px solid white;
+}
+.deckView #agenda {
+  top: calc(var(--edgeGap) + 68px);
+  left: 50%;
+  translate: -50% 0;
+  width: 320px;
+}
+#agenda #dayStats {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+#agenda .week {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  color: #07686e;
+}
+#agenda #eventBar {
+  position: static;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  transform: none;
+  max-width: none;
+  width: auto;
+  text-align: left;
+}
+#agenda #eventBar:empty:after {
+  content: "今天没有全城活动";
+  font-size: 14px;
+  color: #517282;
+  margin-top: 8px;
+}
+#agenda #eventBar span {
+  display: block;
+  white-space: normal;
+  margin-top: 6px;
+  padding: 9px;
+  background: #194758;
+  color: #ffe789;
+  max-width: none;
+}
+#agenda #eventBar span em {
+  display: block;
+  position: static;
+  white-space: normal;
+  background: none;
+  box-shadow: none;
+  color: #e7fcff;
+  line-height: 1.45;
+  font-weight: 500;
+  font-size: 13px;
+  padding: 5px 0 0;
+  width: auto;
+  border: none;
+}
+.deckView #menuKey {
+  right: var(--edgeGap);
+}
+.deckView #mode {
+  right: calc(var(--edgeGap) + 110px);
+  display: flex;
+  opacity: 1;
+  font-size: 14px;
+  color: #a3f5dd;
+}
+.deckView #system {
+  position: fixed;
+  right: var(--edgeGap);
+  top: calc(var(--edgeGap) + 60px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 305px;
+  gap: 12px;
+  padding: 16px;
+}
+#system h1 {
+  grid-column: 1/-1;
+  font-size: 21px;
+  display: flex;
+  justify-content: center;
+}
+#system button {
+  padding: 6px 8px;
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+  color: white;
+  background: #235772;
+  border: 1px solid #538497;
+  box-shadow: 0 2px #08263b;
+}
+#system #friends {
+  background: #087e78;
+}
+#system #saves[hidden] ~ #friends {
+  grid-column: 1/-1;
+}
+#system button:hover {
+  filter: brightness(1.2);
+}
+/* Fixed seating order, with the asset order inside the separate list. */
+#rail {
+  right: var(--edgeGap);
+  top: 50%;
+  translate: 0 -50%;
+  padding: 6px;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+#crew {
+  display: grid;
+  gap: clamp(5px, 1svh, 12px);
+}
+#rail button {
+  position: relative;
+  background: none;
+  padding: 0;
+  color: #fff;
+  box-shadow: none;
+  border: 0;
+  width: var(--rail);
+  height: var(--rail);
+  border-radius: 12px;
+  translate: none;
+}
+#rail button:hover {
+  background: #417182;
+  filter: brightness(1.15);
+}
+#rail .seat canvas {
+  width: var(--rail);
+  height: var(--rail);
+  border-color: var(--color);
+  background: color-mix(in srgb, var(--color) 70%, #fff);
+  image-rendering: auto;
+}
+#rail .seat.self canvas {
+  border-color: #fff5c3;
+  outline: 2px solid #ffbe28;
+}
+#rail .seat[data-state="离线"] canvas {
+  filter: grayscale(1);
+}
+#rail button > b {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  background: #00846f;
+  color: white;
+  border: 2px solid white;
+  border-radius: 15px;
+  min-width: 20px;
+  font-size: 12px;
+  padding: 1px;
+  line-height: 14px;
+}
+#rail button > b svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+#rail #rankKey,
+#rail #feedKey {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+  line-height: 16px;
+}
+#rail #rankKey svg,
+#rail #feedKey svg {
+  width: 21px;
+  height: 21px;
+  color: #ffd670;
+}
+#rail #feedKey svg {
+  color: #88efd9;
+}
+#rail #feedKey b {
+  top: -4px;
+  bottom: auto;
+  background: #d74a38;
+  font-size: 11px;
+  right: -4px;
+}
+#rail .bidFloat {
+  white-space: nowrap;
+  bottom: 72%;
+}
+.deckView aside .sheet {
+  position: fixed;
+  top: 50%;
+  right: calc(var(--edgeGap) + var(--rail) + 30px);
+  translate: 0 -50%;
+  --dx: 8px;
+  --dy: 0px;
+  width: 365px;
+  max-height: calc(100svh - 176px);
+}
+.deckView #news .feed {
+  max-height: 48svh;
+  overflow: auto;
+}
+.deckView #ranks .rank {
+  height: auto;
+  min-height: 44px;
+}
+.deckView #ranks .follow,
+.deckView .list .rank .follow {
+  flex: none;
+  gap: 6px;
+}
+.deckView .rank .rankName {
+  font-size: 14px;
+  flex: 1;
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  white-space: nowrap;
+}
+.deckView .rank .rankName:hover {
+  text-decoration: underline;
+}
+/* Floating camera and action keys */
+.deckView #chart {
+  bottom: calc(var(--edgeGap) + 72px);
+  top: auto;
+  left: var(--edgeGap);
+  padding: 5px;
+  --dy: 8px;
+}
+.deckView #mini {
+  display: block;
+  position: static;
+  inset: auto;
+  width: 264px;
+  height: 206px;
+  border-radius: 14px;
+  box-shadow: none;
+  border: none;
+}
+.deckView #chart #labels {
+  position: static;
+  width: 100%;
+  justify-content: center;
+  margin-top: 4px;
+  box-shadow: none;
+}
+.deckView #camera {
+  top: auto;
+  left: var(--edgeGap);
+  right: auto;
+  bottom: calc(var(--edgeGap) + 4px);
+  gap: 3px;
+  padding: 5px;
+}
+.deckView #camera button {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: white;
+  min-width: 36px;
+  width: auto;
+  min-height: 38px;
+  height: auto;
+  font-weight: 700;
+  font-size: 15px;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 5px 9px;
+  translate: none;
+  border-radius: 10px;
+}
+.deckView
+  #camera
+  button:is(:hover, [aria-pressed="true"], [aria-expanded="true"]) {
+  background: #277581;
+  outline: none;
+}
+.deckView #camera button[data-cmd^="zoom"] {
+  font: 700 20px Arial;
+  padding-inline: 4px;
+}
+.deckView #camera #radar svg:last-child {
+  transform: rotate(180deg);
+}
+.deckView #camera #radar[aria-expanded="true"] svg:last-child {
+  transform: none;
+}
+.deckView #viewport.indoors :is(#camera, #chart) {
+  display: none;
+}
+.deckView #controls {
+  display: contents;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: none;
+}
+.deckView #controls .turnBar,
+.deckView #controls .turnBar:has(.driveSlot) {
+  position: fixed;
+  z-index: 8;
+  right: var(--edgeGap);
+  bottom: var(--edgeGap);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: nowrap;
+  background: #10354bf5;
+  padding: 7px;
+  border: 2px solid #0b2a42;
+  box-shadow:
+    0 3px #092536,
+    inset 0 0 0 1px #6896a9,
+    0 6px 12px #0a293e45;
+  border-radius: 21px;
+}
+.deckView #controls .turnBar .primary {
+  width: clamp(168px, 13.2vw, 218px);
+}
+.deckView #controls .primary > button {
+  font-size: 21px;
+  line-height: 1.1;
+}
+.deckView #controls .primary > button[data-cmd="busy"] {
+  font-size: 15px;
+}
+.deckView #controls .turnBar button {
+  height: 52px;
+  translate: none;
+  border-radius: 13px;
+}
+.deckView #controls .turnBar .paperButton {
+  width: 86px;
+}
+.deckView #controls .turnBar .driveSlot {
+  width: 100px;
+  height: 52px;
+}
+.deckView #controls .turnBar [data-cmd="items"] {
+  font-size: 18px;
+  width: 124px;
+}
+.deckView #controls .actionHint {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  right: 0;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: bold;
+  color: #fff6d8;
+  background: #15394ef7;
+  border: 2px solid var(--edge);
+  padding: 7px 13px;
+  border-radius: 12px;
+  box-shadow: 0 3px #10233345;
+  max-height: 74px;
+  overflow: auto;
+}
+.deckView #controls > section {
+  position: fixed;
+  bottom: calc(var(--edgeGap) + 5px);
+  left: 46%;
+  translate: -50% 0;
+  overflow: visible;
+  z-index: 8;
+  max-width: 25vw;
+}
+.deckView #controls #spotKey {
+  min-height: 48px;
+  font-size: 16px;
+  max-width: 100%;
+  overflow: hidden;
+}
+.deckView #spotKey svg:first-child {
+  color: #ffb263;
+  margin: 0;
+}
+.deckView #spotKey svg:last-child {
+  color: #b4e9ea;
+  width: 15px;
+  rotate: 180deg;
+  margin: 0;
+}
+.deckView #spotKey[aria-expanded="true"] svg:last-child {
+  rotate: 0deg;
+}
+.deckView #controls #spot {
+  display: block;
+  bottom: calc(100% + 12px);
+  width: 288px;
+  left: 50%;
+  translate: -50% 0;
+  --dy: 8px;
+  line-height: 1.4;
+}
+.deckView #controls #spot .extras {
+  justify-content: start;
+  max-width: 100%;
+  gap: 6px;
+  margin-top: 8px;
+}
+.deckView #controls #spot .extras button {
+  min-height: 38px;
+}
+.deckView #controls #spot .link {
+  padding: 0;
+  color: #136c6c;
+  min-height: 30px;
+  margin-top: 6px;
+}
+.deckView #controls #spot small {
+  font-size: 14px;
+}
+.deckView #noticeDay.dawn {
+  top: calc(var(--edgeGap) + 70px);
+}
+.deckView #publicSale {
+  max-height: calc(100svh - 184px);
+}
+.deckView #toast {
+  bottom: 108px;
+  z-index: 14;
+}
+.deckView #mapCard {
+  z-index: 6;
+}
+.deckView:has(#roomTV[aria-expanded="true"]) #rail {
+  display: none;
+}
+.deckView #bar:has(#clock:empty) #clock {
+  display: none;
+}
+@media (max-width: 1250px) {
+  .deckView #controls > section {
+    left: 40%;
+  }
+  .deckView #camera button[data-cmd^="zoom"] {
+    display: none;
+  }
+  .deckView #controls .turnBar .driveSlot {
+    width: 82px;
+  }
+  .deckView #controls .turnBar .paperButton {
+    width: 70px;
+  }
+  .deckView #controls .turnBar [data-cmd="items"] {
+    width: 108px;
+  }
+  .deckView #controls .turnBar .primary {
+    width: 158px;
+  }
+  .deckView #controls .turnBar {
+    gap: 5px;
+  }
+}
+@media (max-height: 720px) {
+  body.deckView {
+    --rail: clamp(32px, 5.75svh, 42px);
+  }
+  .deckView #crew {
+    gap: 5px;
+  }
+  .deckView #rail button {
+    gap: 0;
+  }
+}
+.deckView #system {
+  right: calc(var(--edgeGap) + var(--rail) + 30px);
+}
+.deckView #roomTV[aria-expanded="true"] {
+  left: 50%;
+  width: 90vw;
+  height: calc(100% - 182px);
+  top: 49%;
+}
+.deckView #roomTV[aria-expanded="true"] + #tvTuner {
+  left: 50%;
+  top: calc(var(--edgeGap) + 72px);
+}
+.deckView #board:has(#roomTV[aria-expanded="true"]) {
+  z-index: auto;
+}
+.deckView #viewport.indoors #viewRoom {
+  bottom: calc(var(--edgeGap) + 4px);
+}
+.deckView #controls .turnBar .actionHint {
+  right: calc(var(--rail) + 26px);
+  width: max-content;
+  max-width: 86%;
+}
+.deckView #agenda #dayStats .week {
+  cursor: default;
+}
+.deckView #controls #spot {
+  left: auto;
+  right: calc(100% - 20px);
+  translate: none;
+}
+.deckView #spotKey > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.deckView #rail .seat.walking {
+  box-shadow:
+    0 0 0 3px #fcf996,
+    0 0 12px #ffe054;
+}
+.deckView #rail .seat[data-state="已结束"]:not(.walking) canvas {
+  filter: saturate(0.6);
+}
+.deckView #wallet:has(#account:not([hidden])) #tolls {
+  top: auto;
+  bottom: 0;
+  translate: calc(100% + 4px);
+  width: 210px;
+}
+.deckView #controls .turnBar .driveSlot button {
+  font-size: 15px;
+}
+.deckView #controls .primary button:not(.roll):not([data-cmd="ready"]) {
+  font-size: 16px;
+}
+.deckView #agenda {
+  max-height: calc(50svh - 140px);
+}
+@media (max-width: 1150px) {
+  .deckView #controls > section {
+    left: 36%;
+    max-width: 22vw;
+  }
+  .deckView #controls #spot {
+    right: 0;
+  }
+  .deckView #camera button {
+    padding: 4px 6px;
+    font-size: 13px;
+  }
+  .deckView #camera #radar svg:last-child {
+    display: none;
+  }
+  .deckView #mode {
+    font-size: 12px;
+    right: calc(var(--edgeGap) + 98px);
+  }
+}
+.deckView #controls .turnBar:has(.driveSlot) .driveSlot [role="tooltip"] {
+  z-index: 9;
+}
+.deckView:has(#roomTV[aria-expanded="true"]) #controls .actionHint {
+  display: none;
+}
+.deckView #bar.hasNotices {
+  border-color: #f7cd73;
+}
+.deckView #wallet .personalState {
+  overflow-wrap: anywhere;
+}
+.deckView #offer:not([hidden]) {
+  z-index: 10;
+}

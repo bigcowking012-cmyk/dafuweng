@@ -247,7 +247,9 @@ test("immediate stock fees at home, passing and landing; private quotes reject r
     const bank = p.bank;
     // Isolate the already booked trade. A timeout roll to a fate square can
     // independently debit 3% of the investment or trigger another award.
-    g.checked = g.round;
+    // settle opens the next day. A cash-to-bank story on that day would
+    // obscure the balance check even with a deterministic destination.
+    g.checked = g.round + 1;
     for (const a of g.players) {
       if (!a.roll) {
         a.direction = 4;

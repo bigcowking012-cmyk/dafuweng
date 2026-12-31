@@ -39,6 +39,7 @@ const server = http.createServer(async (req, res) => {
     ![
       "index.html",
       "app.js",
+      "drawers.js",
       "snapshot.js",
       "saves.js",
       "bulletins.js",
