@@ -280,10 +280,14 @@ export function announce(g, p, esc, blocked = false) {
           ? 1450 / fx.speed
           : 0,
       tone: 2,
-      building: s,
-      html: `<canvas class="venuePic" width="264" height="174"></canvas>
+      building: s.dish ? null : s,
+      html: `${
+        s.dish
+          ? `<div class="hotelMeal" style="--scene:${(s.level - 1) * 20}%;--food:${(s.die - 1) * 20}%"><i></i></div><h2>${esc(s.dish)}</h2>`
+          : '<canvas class="venuePic" width="264" height="174"></canvas>'
+      }
         <small>${esc(s.name)} · ${s.level} 级${esc(s.title)}${s.die ? " · 掷出 " + s.die + " 点" : ""}</small>
-        <h2>${esc(s.headline)}</h2>
+        ${s.dish ? `<strong>${esc(s.headline)}</strong>` : `<h2>${esc(s.headline)}</h2>`}
         <section class="visitReceipt">${summary(s, esc)}<p class="paid">${esc(s.payment)}</p></section>${continueHint}`,
     });
   }

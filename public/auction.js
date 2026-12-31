@@ -54,7 +54,8 @@ export function enqueue(
       };
     }),
   );
-  const message = targets.map((t) => t.name).join("、") + " 将在今天结束时公开拍卖";
+  const message =
+    targets.map((t) => t.name).join("、") + " 将在今天结束时公开拍卖";
   g.saleNotice = {
     id: g.lotId,
     day: g.round,
@@ -138,8 +139,7 @@ export function beginSale(g, now) {
     if (s.seized && !s.paid) {
       const t = g.board[s.site],
         owner = g.players[s.owner];
-      const why =
-        s.source === "debt_purchase" ? "市里收购地产" : "征收补偿";
+      const why = s.source === "debt_purchase" ? "市里收购地产" : "征收补偿";
       post(g, owner, 0, s.base, t.name + " · " + why, "地产");
       delete t.acquired;
       delete t.changed;
@@ -208,7 +208,9 @@ export function tickSale(g, now) {
     " · 三次落槌 · " +
     (buyer
       ? `${buyer.name} 花了 ${s.high} 元现金买下这块地，` +
-        (s.seized || !seller ? "拍卖款归市里" : `钱已存入 ${seller.name} 的银行账户`)
+        (s.seized || !seller
+          ? "拍卖款归市里"
+          : `钱已存入 ${seller.name} 的银行账户`)
       : "流拍，" +
         (!seller
           ? "仍为无主地"
@@ -237,6 +239,8 @@ export function tickSale(g, now) {
           : "未中标 · ") + result,
     );
   g.saleResult = {
+    site: s.site,
+    amount: s.high,
     source: s.source,
     id: s.id,
     leader: s.leader,

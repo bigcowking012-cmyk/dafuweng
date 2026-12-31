@@ -4715,7 +4715,7 @@ html.guides .bidFloat {
   color: #fff2a5;
   border-radius: 9px;
 }
-#bulletin button {
+#bulletin button:not(.receiptContinue) {
   position: absolute;
   right: 10px;
   top: 10px;
@@ -7036,4 +7036,50 @@ html:not(.calm) .deckView .sheet:not([hidden]) {
 }
 .deckView #offer:not([hidden]) {
   z-index: 10;
+}
+/* Room and dish are separate cells of the same 6 × 6 sprite sheet. */
+.hotelMeal {
+  width: min(100%, 330px);
+  height: clamp(100px, 25vh, 198px);
+  margin: 0 auto 10px;
+  border-radius: 16px;
+  overflow: hidden;
+  position: relative;
+  border: 3px solid var(--ink);
+  background-color: #ffdb8a;
+}
+.hotelMeal::before, .hotelMeal i {
+  content: "";
+  position: absolute;
+  background-image: var(--dining);
+  background-size: 600% 600%;
+  aspect-ratio: 1;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.hotelMeal { --dining: url("hotel.webp"); }
+.hotelMeal::before {
+  width: 100%;
+  bottom: -13%;
+  background-position: var(--scene) 100%;
+}
+.hotelMeal i {
+  height: 85%;
+  bottom: -4%;
+  background-position: var(--food) var(--scene);
+  filter: drop-shadow(0 5px 3px #37180570);
+}
+#viewport #publicSale.sold:not([hidden]) {
+  position: absolute;
+  inset: auto auto 5% 50%;
+  transform: translateX(-50%);
+  translate: none;
+  width: max-content;
+  max-width: 92%;
+  background: var(--ink);
+  color: #fff1bf;
+  font-weight: 800;
+  text-align: center;
+  padding: 8px 14px;
+  pointer-events: none;
 }

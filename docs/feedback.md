@@ -1,8 +1,8 @@
-# 现行操作与动态反馈（0.32.0-beta.2）
+# 现行操作与动态反馈（0.32.0-beta.3）
 
 当前规则来源 [app.js](../public/app.js)、[feedback.js](../public/feedback.js)、[notices.js](../public/notices.js)、[bulletins.js](../public/bulletins.js)、[hud.js](../public/hud.js)、[sound.js](../public/sound.js)。以下是现行目标与已接入表现；观察到的缺陷集中见 [待办](backlog.md)，不视为已修。
 
-本次桌面试玩的面板布局及交互见 [B52](backlog.md)，操作和验收记录见[试玩说明](release-0.32-beta.2.md)。
+本次桌面和安卓试玩的面板布局及交互见 [B52](backlog.md)，操作和验收记录见[试玩说明](release-0.32-beta.3.md)。
 
 ## 反馈分层与事件
 - 投保提示区分本次买了几天、还剩几天和哪天到期。例如第 11 天免费领保单，显示「人身保险从今天起保 10 天，保到第 20 天（免费）」。同日再掷出 1 点，显示「掷出 1 点，已付 150 元现金。人身保险续保 5 天，保到第 25 天」。状态栏显示「保险剩 15 天」，悬停列出到期日。投保、地图、银行和个人记录共用[保险说明](../public/insurance.js)。

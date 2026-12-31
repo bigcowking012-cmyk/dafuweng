@@ -1,3 +1,4 @@
+import { buildCost } from "./game.js";
 import { factorySellRate } from "./ledger.js";
 import { insuranceStatus } from "./insurance.js";
 import { landmarkId } from "./landmarks.js";
@@ -22,6 +23,7 @@ import {
   fee,
   rent,
   salePrice,
+  hotelDish,
   contributors,
   parcel,
 } from "./city.js";
@@ -39,7 +41,7 @@ const art = (t, lv = t.lv) =>
 const name = (t, lv = t.lv) =>
   lv
     ? t.big
-      ? businesses[t.kind][0]
+      ? businesses[t.kind][0] + " " + lv + " 级"
       : levels[lv]
     : t.big
       ? "大型地皮"
@@ -197,7 +199,23 @@ function profile(g, t, p) {
     t.boom && "租金 +50% 至第 " + st.raise[t.owner] + " 天",
     st.sale >= g.round && "地价减半至第 " + st.sale + " 天",
     t.ask && "买下后保留原建筑和等级，卖出前不收过路费",
-    own && t.changed === g.round && "今天不能再升级",
+    own && t.lv < 5 && t.changed === g.round && "今天不能再升级",
+    own &&
+      t.big &&
+      t.lv < 5 &&
+      t.changed !== g.round &&
+      p.managed &&
+      "今天已办理过地产",
+    own &&
+      t.big &&
+      t.lv < 5 &&
+      t.changed !== g.round &&
+      !p.managed &&
+      t.acquired !== g.round &&
+      !t.queued &&
+      !t.sealed &&
+      p.cash < buildCost(p, t) &&
+      `${t.lv ? "升级" : "首次建设"}还差 ${money(buildCost(p, t) - p.cash)} 现金`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -379,7 +397,9 @@ function commerce(t) {
             (t.kind === 6
               ? "学习进度 +" + trainingPoints(t.lv, d) + " 点"
               : t.kind === 0
-                ? ["钟点房", "住 1 天", "住 2 天"][Math.floor(j / 2)]
+                ? hotelDish(t.lv, d) +
+                  " · " +
+                  ["钟点房", "住 1 天", "住 2 天"][Math.floor(j / 2)]
                 : d <= 4
                   ? "精装 60 天"
                   : q.wait + " 天后升级");
