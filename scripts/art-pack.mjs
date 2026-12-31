@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { cuts, neighborhoods } from "../public/atlas.js";
 import { scenes } from "../public/event-art.js";
+import { hotelDish } from "../public/city.js";
 import { deck } from "../public/deck.js";
 import { pictogram } from "../public/icons.js";
 const target = process.argv[2];
@@ -22,6 +23,7 @@ const names =
 const index = [];
 const panels = [];
 for (const sub of [
+  "hotel",
   "scenes",
   "items",
   "source",
@@ -90,6 +92,22 @@ if (!target) {
     const file = folder + "/" + name + ".png";
     run("convert", [source, "-crop", crop, "+repage", join(dir, file)]);
     extras.push({ name, file, source, crop });
+  }
+  copyFileSync("assets/hotel-source.png", join(dir, "source/hotel-source.png"));
+  for (let l = 1; l <= 5; l++) {
+    for (let d = 1; d <= 6; d++)
+      sprite(
+        "hotel",
+        l + "-" + d + "-" + hotelDish(l, d),
+        "public/hotel.webp",
+        [(d - 1) * 224, (l - 1) * 224, 224, 224],
+      );
+    sprite("hotel", "scene-" + l, "public/hotel.webp", [
+      (l - 1) * 224,
+      1120,
+      224,
+      224,
+    ]);
   }
   for (const [d, row] of neighborhoods.entries()) {
     for (const [i, rect] of row.slice(0, 5).entries()) {

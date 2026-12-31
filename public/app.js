@@ -494,6 +494,7 @@ document.addEventListener("receiptChange", () => {
     controls(player(), g.board[parcel(player().pos, player())]);
 });
 function action(op, n, k, quote) {
+  if (showcase) return;
   if (op === "ready" && receiptPending()) return;
   const a = { op, n, k, round: g?.round, ...quote };
   if (code) {
@@ -665,6 +666,7 @@ function join(id, key) {
     }
     history.replaceState(null, "", "?room=" + code);
     if (!m.g) {
+      showcase = null;
       clearTimeout(timer);
       resetMap = true;
       open("lobby");
@@ -1039,6 +1041,31 @@ function controls(p, t) {
       else if (p.declined && !p.managed) hint = "已跳过，仍可从底栏办理";
     }
   }
+  if (
+    t.big &&
+    t.owner === p.id &&
+    p.roll &&
+    !waiting &&
+    !p.ready &&
+    !p.remaining &&
+    !g.sale &&
+    !g.over &&
+    !blocked
+  ) {
+    const need = buildCost(p, t) - p.cash;
+    if (t.lv === 5) hint = "已升到最高的 5 级";
+    else if (t.acquired === g.round) hint = "今天刚买下，下次停在这里再建设";
+    else if (t.queued) hint = "正在拍卖，暂时不能升级";
+    else if (t.sealed) hint = "查封期间不能升级";
+    else if (p.managed || t.changed === g.round)
+      hint = "今天已办理过地产，下次停在这里再升级";
+    else if (need > 0 && upgradeOpen(g, p))
+      hint =
+        (t.lv ? `升到 ${t.lv + 1} 级` : "首次建设") +
+        "还差 " +
+        money(need) +
+        " 现金";
+  }
   if (p.net && p.roll && !waiting && !p.ready && !p.remaining)
     extras += btn("撤网", "unnet");
   if (p.planned && !p.ready && !waiting && !g.over && !p.choice) {
@@ -1320,8 +1347,54 @@ receipt.oncancel = (e) => {
   acknowledge();
 };
 
+// Only hold the presentation. Server deadlines, balances and saves use the real game.
+let showcase = null;
+function showTransfer(fresh) {
+  const el = $("#publicSale"),
+    r = g.saleResult;
+  if (fresh) {
+    seenResult = r?.id ?? 0;
+    showcase = null;
+    el.classList.remove("sold");
+  }
+  if (showcase) return true;
+  if (
+    !r ||
+    r.id === seenResult ||
+    r.leader == null ||
+    (!r.seized && r.owner === r.leader) ||
+    g.board[r.site]?.owner !== r.leader
+  )
+    return false;
+  showcase = r;
+  seenResult = r.id;
+  play("hammer");
+  close();
+  document.body.classList.add("selling");
+  el.classList.remove("preparing");
+  el.classList.add("sold");
+  el.hidden = false;
+  el.textContent = `${g.players[r.leader].name} · ${money(r.amount)} 拍下${g.board[r.site].name}`;
+  // Keep the sale camera on the settled parcel even if a second lot is queued.
+  updateMap({ ...g, sale: r }, me, false);
+  let start;
+  function visibleFrame(now) {
+    if (showcase !== r) return;
+    if (document.hidden || document.querySelector("dialog[open]"))
+      start = undefined;
+    else start ??= now;
+    if (start == null || now - start < 1000)
+      return requestAnimationFrame(visibleFrame);
+    showcase = null;
+    el.classList.remove("sold");
+    render();
+  }
+  requestAnimationFrame(() => requestAnimationFrame(visibleFrame));
+  return true;
+}
 function render(initial) {
   if (!code && !initial) autoSave(true);
+  if (showTransfer(resetMap)) return;
   $("#saves").hidden = !!code;
   let p = player(),
     t = g.board[parcel(p.pos, p)];
@@ -1527,6 +1600,7 @@ setInterval(() => {
   if (
     !g ||
     !player() ||
+    showcase ||
     (code && !ws) ||
     inMotion() ||
     player().rentDue ||

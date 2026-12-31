@@ -59,6 +59,7 @@ const server = http.createServer(async (req, res) => {
       "event-art.js",
       "events.webp",
       "stories.webp",
+      "hotel.webp",
       "landmarks.js",
       "ledger.js",
       "insurance.js",

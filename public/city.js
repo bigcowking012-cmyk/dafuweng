@@ -15,11 +15,23 @@ export const graduated = (p) => p.degree === degrees.length - 1;
 export const trainingPoints = (level, die) => (die * (5 + level)) / 5;
 export const addStudy = (p, points) =>
   Math.round(((p.study || 0) + points) * 5) / 5;
+// The hotel art atlas uses the same row (level) and column (service die).
+const menu = [
+  "葱油拌面 紫菜鸡蛋汤 码头卤肉饭 蛤蜊蒸蛋 家常红烧肉 海港炒饭".split(" "),
+  "虾仁馄饨 葱油芋艿 萝卜炖牛腩 清蒸鲈鱼 梅干菜扣肉 海鲜砂锅".split(" "),
+  "蟹粉豆腐 盐焗鸡 雪菜黄鱼 酱烧牛肋条 葱烧海参 渔家大拼盘".split(" "),
+  "桂花糖藕 瑶柱上汤娃娃菜 茶香熏鸭 姜葱焗蟹 黑椒牛排 花雕醉大虾".split(" "),
+  "海盐焦糖布丁 松露菌菇烩饭 蟹粉狮子头 秘制烤乳鸽 香煎银鳕鱼 海湾龙虾焗伊面".split(
+    " ",
+  ),
+];
+export const hotelDish = (level, die) => menu[level - 1][die - 1];
+
 export const businesses = [
   [
     "大酒店",
     null,
-    "1～2 点开钟点房，3～4 点住 1 天，5～6 点住 2 天。业主不用住店。",
+    "餐费已含在房费里。1～2 点开钟点房，3～4 点住 1 天，5～6 点住 2 天。业主不用住店。",
   ],
   [
     "大商场",
@@ -813,12 +825,14 @@ function visit(g, p, t) {
   const noOrder = k === 2 && (die <= 4 ? !home : !buildSites(g, p).length);
   let prizeCard;
   function outcome(headline, result, payment, extra = "", paid = 0) {
-    const text = [die ? `掷出 ${die} 点。` : "", result, payment]
+    const dish = k === 0 ? hotelDish(t.lv, die) : undefined;
+    const text = [dish, die ? `掷出 ${die} 点。` : "", result, payment]
       .filter(Boolean)
       .join("　");
     p.serviceNotice = {
       day: g.round,
       level: t.lv,
+      dish,
       die,
       paid,
       cost: noOrder ? 0 : cost,
@@ -893,6 +907,8 @@ function visit(g, p, t) {
       result = `从明天起住 ${nights} 天，期间不能移动。第 ${p.stay.until} 天从酒店门口出发。`;
       extra = "住店期间仍能收租、交易股票和使用非移动道具。";
     }
+    extra =
+      "房费已含餐费。1～2 点开钟点房，3～4 点住 1 天，5～6 点住 2 天。" + extra;
   } else if (k === 1 || k === 3) {
     const tier = k === 1 ? rarity(common, rare) : rarity(fail, labRare);
     if (k === 3 && !tier) {

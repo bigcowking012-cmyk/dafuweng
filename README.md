@@ -1,6 +1,6 @@
 # 海湾大亨 · dafuweng
 
-电脑浏览器里的好友地产桌游，当前 **0.31.0 试玩版**。私人学习和朋友开黑，不商用。晴港和枫桥都能存档。单人可导出游戏文件，好友房可暂停后续玩。[查看素材目录与跨项目导出方法](docs/assets.md)。
+电脑浏览器里的好友地产桌游，当前 **0.31.1 试玩版**。私人学习和朋友开黑，不商用。晴港和枫桥都能存档。单人可导出游戏文件，好友房可暂停后续玩。[查看素材目录与跨项目导出方法](docs/assets.md)。
 
 ## 启动
 Node.js 22 或更新，在仓库根目录：
@@ -8,7 +8,7 @@ Node.js 22 或更新，在仓库根目录：
 npm ci
 npm start
 ```
-浏览器访问 http://localhost:3000 。PORT 可配置。单人包解压直接打开 `solo-0.31.0.html`；从源代码可用 `ESBUILD=/path/to/esbuild node scripts/solo.mjs solo-0.31.0.html` 生成。联机2～8人使用同一可访问服务，局域网先用主机LAN地址打开再分享邀请链接；localhost或个人云预览地址不能用于异地好友。房主开局，默认300天可续50天或不限时。当前未自动部署。
+浏览器访问 http://localhost:3000 。PORT 可配置。单人包解压直接打开 `solo-0.31.1.html`；从源代码可用 `ESBUILD=/path/to/esbuild node scripts/solo.mjs solo-0.31.1.html` 生成。联机2～8人使用同一可访问服务，局域网先用主机LAN地址打开再分享邀请链接；localhost或个人云预览地址不能用于异地好友。房主开局，默认300天可续50天或不限时。当前未自动部署。
 
 ## 存档和继续
 
@@ -33,7 +33,7 @@ npm start
 ## 设计与开发入口
 - **[现行设计总览与专题索引](docs/design.md)**：当前有效规则与源代码映射。
 - **[下一版待办](docs/backlog.md)**：后续评审与素材候选。
-- [协作约定](AGENTS.md) · [当前版本试玩/验证](docs/release-0.31.md) · [所有历史稿和版本记录](docs/archive/README.md)。
+- [协作约定](AGENTS.md) · [当前版本试玩/验证](docs/release-0.31.1.md) · [所有历史稿和版本记录](docs/archive/README.md)。
 - [滨海美术样板](docs/seaside-sample.md) 与原 [历史版本0.14 Release](https://github.com/bigcowking012-cmyk/dafuweng/releases/tag/v0.14.0) 仅供对照。
 
-采用原生 ES 模块、Canvas、Node.js 和 ws，单人复用联机规则。验证范围见[版本记录](docs/release-0.31.md)。
+采用原生 ES 模块、Canvas、Node.js 和 ws，单人复用联机规则。验证范围见[版本记录](docs/release-0.31.1.md)。

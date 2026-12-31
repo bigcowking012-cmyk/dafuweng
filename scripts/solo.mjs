@@ -27,7 +27,7 @@ const bundle = execFileSync(
   ["public/app.js", "--bundle", "--minify"],
   { encoding: "utf8" },
 );
-const atlas = embed(["events", "stories"], "webp", "image/webp");
+const atlas = embed(["events", "stories", "hotel"], "webp", "image/webp");
 const css = read("style.css");
 assert(
   css.includes("events.webp") && css.includes("stories.webp"),
@@ -49,6 +49,7 @@ writeFileSync(
         "<style>" +
         css
           .replaceAll("events.webp", atlas.events)
+          .replaceAll("hotel.webp", atlas.hotel)
           .replaceAll("stories.webp", atlas.stories) +
         "</style>",
     )
