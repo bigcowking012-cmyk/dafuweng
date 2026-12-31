@@ -240,7 +240,7 @@ export function dashboard(g, p, code, seats, fresh) {
   previousFeed = feed;
   html(
     "#ranks",
-    `<div class="line"><b>${icon("trophy")}财富排行</b><small>${bids.summary || "已结束 " + ready + "/" + sorted.length}</small></div><div class="list">` +
+    `<div class="line"><b>${icon("trophy")}财富排行</b><small>${bids.summary || "已结束 " + ready + "/" + sorted.length}</small><button id="foldRanks" data-panel="ranks" aria-label="收起排行榜">收起 ${icon("down")}</button></div><div class="list">` +
       sorted
         .map((q, i) => {
           const score = worth(g, q);

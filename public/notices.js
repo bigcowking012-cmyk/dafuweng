@@ -31,15 +31,6 @@ export const continueHint =
   '<div class="continueHint" aria-live="polite">请稍候</div>';
 export function syncGuard(el) {
   const locked = locks.has(el);
-  for (const b of el.querySelectorAll(
-    'button:is([data-cmd="close"],[data-cmd="introAck"],[data-cmd="ack"],[aria-label="关闭事件"])',
-  ))
-    b.disabled = locked;
-  const proceed = el.querySelector(".receiptContinue");
-  if (proceed) {
-    proceed.disabled = locked;
-    proceed.textContent = locked ? "请稍候" : "继续";
-  }
   const hint = el.querySelector(".continueHint");
   if (hint) hint.textContent = locked ? "请稍候" : "点击任意位置继续";
 }
@@ -110,6 +101,10 @@ export function cause(g, s) {
     ? esc(name) + (s.source === "auction_card" ? " 使用拍卖卡" : " 抽中命运")
     : "周结算 · 市政收购";
 }
+intro.onclick = (e) => {
+  e.stopPropagation();
+  intro.close();
+};
 export function opening(g, p) {
   const s = g.sale,
     a = g.auctions[parcel(p.pos, p)];
@@ -152,7 +147,7 @@ export function opening(g, p) {
     "#intro",
     `${panorama(pub ? "auction" : "sealed")}<div class="paperKicker">${pub ? "公开拍卖" : "秘密报价"}　·　开场公告<span class="auctionClock">开拍倒计时 <b data-time="${pub ? s.next : a.end}"></b></span></div><h2>${title}</h2>${summary ? "<p>" + summary + "</p>" : ""}
  <div class="deed"><div class="lotPicture"><canvas data-art="${art}"></canvas></div><div><small>${districts[t.d]} · ${t.lv ? (t.big ? businesses[t.kind][0] : levels[t.lv]) + " Lv." + t.lv : "地皮"}</small><h3>${t.name}</h3>底价 <b>${money(pub ? s.base : a.price)}</b></div></div>
- <p>${text}</p><strong>${label}</strong>${btn("知道了", "introAck", "ok full")}`,
+ <p>${text}</p><strong>${label}</strong>${continueHint}`,
   );
   if (!intro.open) intro.showModal();
   protect(intro);

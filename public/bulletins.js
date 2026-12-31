@@ -84,8 +84,6 @@ function closeCard() {
 box.onclick = (e) => {
   if (e.defaultPrevented) return;
   e.stopPropagation();
-  if (e.target.closest(".resultInfo")) return;
-  if (active?.explicit && !e.target.closest(".receiptContinue")) return;
   closeCard();
 };
 box.oncancel = (e) => {
@@ -144,12 +142,7 @@ function pump() {
     box.removeAttribute("popover");
     box.className = "tone" + active.tone;
     box.classList.toggle("workReceipt", active.target != null);
-    box.innerHTML = active.explicit
-      ? active.html.replace(
-          continueHint,
-          '<button class="receiptContinue ok" disabled>请稍候</button>',
-        )
-      : active.html;
+    box.innerHTML = active.html;
 
     const c = box.querySelector("canvas");
     if (active.building) {
@@ -224,7 +217,6 @@ export function announce(g, p, esc, blocked = false) {
   (p.eventNotices || []).forEach((msg, i) =>
     push({
       key: `event/${g.round}/${i}`,
-      explicit: true,
       tone: 0,
       html: `<b>街坊来信</b><p>${esc(msg)}</p>${continueHint}`,
     }),
@@ -278,7 +270,6 @@ export function announce(g, p, esc, blocked = false) {
     push({
       key: "visit/" + s.day,
       target: s.target,
-      explicit: s.target == null,
       receipt: true,
       label: ["住宿骰", "购物骰", "施工骰", "研发骰", null, null, "学习骰"][
         s.kind
@@ -301,7 +292,6 @@ export function announce(g, p, esc, blocked = false) {
     push({
       key: "exam/" + p.exam.day,
       receipt: true,
-      explicit: true,
       label: "学习骰",
       die: p.exam.day === restoredExam ? null : die,
       tone: 0,
@@ -349,7 +339,6 @@ export function announce(g, p, esc, blocked = false) {
       continueHint;
     push({
       key: c.key,
-      explicit: true,
       html,
       tone: c.blocked || c.protectedLot || (c.covered && c.player) ? 2 : c.tone,
       role: c.role ?? p.role,
@@ -362,7 +351,6 @@ export function announce(g, p, esc, blocked = false) {
     if (rows.length)
       push({
         key: group + "/" + g.round + "/" + rows.join("|"),
-        explicit: true,
         html:
           `<b>${group === "city" ? "全城公告" : "与你有关的消息"}</b>` +
           rows.map((s) => `<p>${esc(s)}</p>`).join("") +

@@ -929,18 +929,6 @@ function controls(p, t) {
   const finished = g.players.filter((q) => q.ready).length,
     remind = code && !g.over && !p.ready && finished * 2 > g.players.length;
   const canTurn = exits(p).length > 1 && !p.ready && !p.remaining;
-  let label = !p.roll
-    ? districts[t.d] + " · " + t.name
-    : (p.teleported
-        ? "传送"
-        : p.moveId === "stay"
-          ? "停留"
-          : p.dice.join(" + ") +
-            (p.boost ? (p.boost > 0 ? " + " : " − ") + Math.abs(p.boost) : "") +
-            (p.boost || p.dice.length > 1 ? " = " + p.roll : "") +
-            " 点") +
-      " · " +
-      t.name;
   let hint =
     (receiptPending() ? "正在办理，请稍候" : esc(p.effect)) ||
     (!p.roll
@@ -959,7 +947,6 @@ function controls(p, t) {
   else if (a?.phase === "bid" && inside && a.offers[me] == null)
     main = btn("提交暗标", "auction", "gold");
   else if (p.ready) {
-    label = "今日行动结束";
     hint = finished + " / " + g.players.length + " 人已结束";
     main =
       code &&
@@ -988,7 +975,6 @@ function controls(p, t) {
     );
   else if (p.rentDue) main = btn("处理过路费", "rent", "gold");
   else if (p.remaining) {
-    label = (offices[p.visit] || "导航") + " · 还剩 " + p.remaining + " 步";
     if (p.visit === "navigate") main = btn("选择方向", "navigate", "gold");
     else {
       extras = btn("办理业务", p.visit);
@@ -1038,7 +1024,8 @@ function controls(p, t) {
         hint = upgradeOpen(g, p)
           ? "请先建设、升级或取消"
           : "请先购买或取消，再结束回合";
-      else if (p.declined && !p.managed) hint = "已跳过，点击下方地名仍可办理";
+      else if (p.declined && !p.managed)
+        hint = "已取消，结束回合前还可以重新选择";
     }
   }
   if (p.net && p.roll && !waiting && !p.ready && !p.remaining)
@@ -1115,7 +1102,12 @@ function controls(p, t) {
   if (!p.roll && p.vehicle && chargeSteps(g, p) && p.slow)
     hint += " · 充电 +" + chargeSteps(g, p);
   if (p.remaining)
-    hint = mandatory(p, g) ? "请先在银行补足欠款" : "办理或跳过后继续移动";
+    hint = mandatory(p, g)
+      ? "请先在银行补足欠款"
+      : (p.visit === "navigate" ? "选好方向" : "办理或跳过后") +
+        "继续移动，还剩 " +
+        p.remaining +
+        " 步";
   if (!inMotion() && p.reward?.day === g.round)
     hint =
       (p.reward.hidden ? "礼包 · " : "捡到 · ") +
@@ -1123,9 +1115,9 @@ function controls(p, t) {
       " +1　" +
       hint;
   if (hotel && !p.ready) {
-    label = stateName(p) + "中 · 暂停移动";
     hint =
-      "仍可使用非移动道具，第 " +
+      stateName(p) +
+      "中，仍可使用非移动道具，第 " +
       (p.stay?.until ?? g.round + 1) +
       " 天恢复行动";
   }
@@ -1140,24 +1132,8 @@ function controls(p, t) {
       hint;
   html(
     "#controls",
-    '<section><button class="floatKey" id="spotKey" data-panel="spot">' +
-      (hotel ? icon("bed") : icon("pin")) +
-      "<span>" +
-      label +
-      "</span>" +
-      icon("down") +
-      '</button><div class="sheet panel" id="spot" hidden><b>' +
-      label +
-      "</b><small>" +
-      (hint ||
-        (canTurn
-          ? "点击路口箭头选择出发方向。"
-          : "点击地图上的建筑查看详情。")) +
-      '</small><div class="extras">' +
-      extras +
-      "</div>" +
-      btn("查看地点", "tile:" + t.parcel, "link") +
-      '</div></section><div class="turnBar">' +
+    '<div class="turnBar">' +
+      (extras ? '<div class="extras">' + extras + "</div>" : "") +
       (hint &&
       (inside ||
         blocked ||
@@ -1322,7 +1298,7 @@ function showReceipts() {
           " 预付款已全额退回。" +
           (next.coupon ? "购地补贴券已退回道具栏。" : "")) +
       "</div>" +
-      btn("知道了", "ack", "ok full"),
+      continueHint,
   );
   if (!receipt.open) receipt.showModal();
   protect(receipt);
@@ -1336,6 +1312,10 @@ function acknowledge() {
   receipt.close();
   showReceipts();
 }
+receipt.onclick = (e) => {
+  e.stopPropagation();
+  acknowledge();
+};
 receipt.oncancel = (e) => {
   e.preventDefault();
   acknowledge();
@@ -1921,7 +1901,9 @@ function refresh() {
         archive(g, p, esc) +
         '<div class="feed">' +
         report(g, p, true) +
-        "</div>",
+        "</div>" +
+        continueHint,
+      true,
     );
   if (popup === "help")
     panel(
@@ -1932,7 +1914,7 @@ function refresh() {
           : "") +
         `<h3>先走一圈</h3>
 <p>所有人一起行动。一回合就是一天。选好方向，掷骰出发，办完事情点「结束回合」。单人局可以选择 0～7 位电脑对手，好友房可以设倒计时，超时系统会替你掷骰。</p>
-<p>停在岔路口，下次出发前点箭头选路。途中经过岔路，系统随机选路。点击左上角资金看资产和投资，点击日期看城市动态，点击右侧奖杯看排行，点击下方地名看可选操作。再点一次或按 Esc 收起。按 F6 可依次聚焦这些入口。拖动地图看四周，用滚轮缩放，点左下角「回位」或按空格键看自己。点小地图或玩家头像也能定位。</p>
+<p>停在岔路口，下次出发前点箭头选路。途中经过岔路，系统随机选路。点击左上角资金看资产和投资，点击日期看城市动态，点击右侧奖杯看排行。再点一次或按 Esc 收起。按 F6 可依次聚焦这些入口。拖动地图看四周，用滚轮缩放，点左下角「回位」或按空格键看自己。点小地图或玩家头像也能定位。</p>
 <p>${g.roadVersion === 2 ? "从月洞桥起点往右走 3 步到纸伞巷，往左走 3 步到木排巷。南边的乌篷渡免费，两个码头之间只走 1 步，正好停在码头就等下次再过河。" : g.mapId === "maple" ? "从灯市区出发，向上走 2 步就到纸伞巷的银行。向下沿鱼灯巡游路走 5 步，就能在米仓巷路口选择下一次往哪走。" : "想试试买道具？从起点选北岸环路，用遥控骰走 4 步。在银行办完事继续走，就能到道具商城。想试试投资？选北湾近道走 5 步，路上经过工厂交易所，最后停在命运格。"}</p>
 <h3>路过和停下，有什么区别？</h3>
 <p>银行在${g.board
@@ -1945,7 +1927,7 @@ function refresh() {
 <p>点道具看用法。走完后，有些移动道具可以先选好，下次掷骰时自动用，也可以提前取消。移动道具和车辆加成只能选一种。</p>
 <p>住院、被拘留或住酒店时，还能收租、买卖股票和使用不影响移动的道具。墙上的电视会直播其他玩家在棋盘上的行动。点一下放大，再点画面缩小。想自己看别处，点「查看地图」。</p>
 <h3>买地和收租</h3>
-<p>先决定买不买地，才能手动结束回合。普通地先取消，今天还可以点下方地名再买。遇到银行等同格业务，取消后就去办事，这次不能回头买地。</p>
+<p>先决定买不买地，才能手动结束回合。普通地先取消，结束回合前还可以点右下角的购买按钮。遇到银行等同格业务，取消后就去办事，这次不能回头买地。</p>
 <p>点购买先扣底价。${joinSeconds} 秒内有人抢同一块地，就有 ${bidSeconds} 秒各自秘密报价。没买到的人全额退款。即使已点结束回合，也要留意竞价提示。</p>
 <p>产权定下来才开始收租。你停在别人的住宅地上，脚下这块付全租，同一条街上同一位房东的其他住宅各付半租。你付现金，房东收进银行。</p>
 <p>普通住宅地没盖房也收租。大型用地临街占两格，买地时不用选建筑，等下次停在任一格才能开业。开业前不收费，开业后想换生意要用改建卡。两种地产都能升到 5 级。</p>
@@ -2309,10 +2291,6 @@ function click(e) {
     open("bank", null, "history");
     return;
   }
-  if (cmd === "introAck") {
-    $("#intro").close();
-    return;
-  }
   if (cmd === "browse" && popup === "tile") {
     sel = n;
     tilePanel();
@@ -2424,10 +2402,6 @@ function click(e) {
     action(cmd);
     return;
   }
-  if (cmd === "ack") {
-    acknowledge();
-    return;
-  }
   if (cmd === "pass") {
     dismissOffer();
     return;
@@ -2518,7 +2492,8 @@ for (const event of ["pointerover", "focusin", "click"])
 initPanels(refreshMap);
 document.addEventListener("click", click);
 dlg.addEventListener("click", (e) => {
-  if (popup === "paper") {
+  if (reading()) {
+    if (e.target.closest("button, a, summary")) return;
     e.stopPropagation();
     acknowledgePaper();
     if (g.over) open("result");

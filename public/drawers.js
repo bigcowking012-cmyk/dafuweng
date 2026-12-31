@@ -10,6 +10,7 @@ export function syncPanels() {
     key.setAttribute("aria-expanded", String(shown));
     document.getElementById(id).hidden = !shown;
   }
+  document.getElementById("crew").hidden = current !== "ranks";
   document.getElementById("mini").hidden = current !== "chart";
 }
 export function closePanels() {
@@ -28,6 +29,11 @@ export function initPanels(redraw) {
   document.addEventListener("click", (e) => {
     const button = e.target.closest("button");
     if (!button || button.disabled || button.closest("dialog")) return;
+    if (button.id === "foldRanks") {
+      closePanels();
+      opener("ranks").focus({ preventScroll: true });
+      return;
+    }
     const id = button.dataset.panel;
     if (!id) {
       if (!(current === "chart" && button.closest("#camera,#chart")))

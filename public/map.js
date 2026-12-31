@@ -2460,7 +2460,7 @@ function showPreview(t, p, X, Y, w, h) {
   // Place the card alongside its building, avoiding open sheets and floating controls.
   const obstacles = [
     ...document.querySelectorAll(
-      ".sheet:not([hidden]),#wallet,#bar,#mode,#menuKey,#camera,#rail,#spotKey,.turnBar",
+      ".sheet:not([hidden]),#wallet,#bar,#mode,#menuKey,#camera,#rail,.turnBar",
     ),
   ].map((e) => e.getBoundingClientRect());
   const candidates = [

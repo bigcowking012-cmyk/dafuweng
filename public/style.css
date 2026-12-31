@@ -4054,14 +4054,21 @@ dialog[data-guarded] button:disabled,
 [data-guarded] .continueHint {
   color: #687881;
 }
-#bulletin[open],
-#dialog[data-page="paper"] {
+#dialog:is([data-page="news"], [data-page="paper"]) > .continueHint {
+  position: sticky;
+  bottom: -20px;
+  z-index: 1;
+  margin: 12px -20px -20px;
+  padding: 10px;
+  background: #fff9e9;
+  border-top: 1px solid #e1d9c5;
+}
+dialog:is(#intro, #receipt, #bulletin, [data-page="news"], [data-page="paper"])[open] {
   inset: 0;
   margin: auto;
   cursor: pointer;
 }
-#bulletin[data-guarded],
-#dialog[data-page="paper"][data-guarded] {
+dialog[open][data-guarded] {
   cursor: default;
 }
 #bulletin[popover]::backdrop {
@@ -6238,7 +6245,6 @@ html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
   cursor: pointer;
   font-weight: 700;
 }
-#bulletin:has(.receiptContinue) { cursor: default; }
 @media (min-width: 990px) {
   #bulletin.workReceipt[open] {
     width: min(430px, 39vw);
@@ -6246,8 +6252,6 @@ html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
   }
 }
 
-#bulletin .receiptContinue { min-width: 148px; margin: 12px auto 0; display: block; font-size: 17px; }
-#bulletin .receiptContinue:disabled { color:#e9f2f4; background:#738e97; box-shadow:none; border-color:#627c84; }
 .resultNote:hover .resultInfo, .resultValue:focus-visible + .resultInfo { display:grid; }
 .resultNote::before { content:""; position:absolute; inset:-6px 0 100%; }
 #tvTuner:not([hidden]) {
@@ -6335,7 +6339,7 @@ body.deckView {
 .deckView #mode:enabled:hover {
   filter: brightness(1.15);
 }
-.deckView [data-panel][aria-expanded="true"] {
+.deckView [data-panel][aria-expanded="true"]:not(#foldRanks) {
   outline: 3px solid #ffda65;
   outline-offset: 1px;
 }
@@ -6385,45 +6389,56 @@ html:not(.calm) .deckView .sheet:not([hidden]) {
   max-width: none;
 }
 #funds {
-  padding: 6px 11px 6px 7px;
-  gap: 12px;
+  padding: 8px 10px;
+  gap: 11px;
+  font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
 }
 #funds canvas,
 .seat canvas {
   background: var(--color);
   border: 2px solid #ffeaba;
   border-radius: 13px;
-  width: 44px;
-  height: 44px;
+  width: 54px;
+  height: 54px;
   padding: 2px;
 }
 #funds .balances {
-  gap: 14px;
+  display: grid;
   padding: 0;
-  text-align: left;
-  color: #bce2ec;
-  font-size: 12px;
-  line-height: 1.2;
+  gap: 4px;
+  color: #d9eef6;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
 }
 #funds .balances > span {
-  min-width: 70px;
+  display: flex;
+  align-items: center;
+  min-width: 138px;
+  gap: 6px;
 }
 #funds .balances > span + span {
-  border-left: 1px solid #ffffff33;
-  padding-left: 14px;
+  border-top: 1px solid #ffffff30;
+  padding-top: 4px;
 }
 #funds .balances svg {
   color: #7bedd8;
-  margin-right: 5px;
+  width: 18px;
+  height: 18px;
 }
 #funds .balances > span:first-child svg,
 #funds .balances > span:first-child b {
   color: #ffdc74;
 }
 #funds b {
-  margin-top: 3px;
+  margin: 0 0 0 auto;
+  padding-left: 6px;
   color: white;
-  font: 800 clamp(18px, 1.5vw, 24px)/1 Arial;
+  font: inherit;
+  font-size: clamp(19px, 1.45vw, 23px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
 }
 #funds > svg,
 .deckView #bar .caret {
@@ -6609,6 +6624,19 @@ html:not(.calm) .deckView .sheet:not([hidden]) {
   display: grid;
   gap: 6px;
   justify-items: center;
+}
+#crew[hidden] {
+  display: none;
+}
+#foldRanks {
+  font-size: 14px;
+  padding: 4px 9px;
+  gap: 3px;
+  min-height: 33px;
+}
+#foldRanks svg {
+  rotate: -90deg;
+  width: 15px;
 }
 #crew {
   display: grid;
@@ -6867,60 +6895,19 @@ html:not(.calm) .deckView .sheet:not([hidden]) {
   max-height: 74px;
   overflow: auto;
 }
-.deckView #controls > section {
-  position: fixed;
-  bottom: calc(var(--edgeGap) + 5px);
-  left: 46%;
-  translate: -50% 0;
-  overflow: visible;
-  z-index: 8;
-  max-width: 25vw;
+.deckView #controls .turnBar .extras {
+  position: absolute;
+  bottom: 6px;
+  right: calc(100% + 12px);
+  width: max-content;
+  max-width: min(32vw, calc(100vw - 100% - 310px));
+  gap: 8px;
 }
-.deckView #controls #spotKey {
-  min-height: 48px;
-  font-size: 16px;
-  max-width: 100%;
-  overflow: hidden;
-}
-.deckView #spotKey svg:first-child {
-  color: #ffb263;
-  margin: 0;
-}
-.deckView #spotKey svg:last-child {
-  color: #b4e9ea;
-  width: 15px;
-  rotate: 180deg;
-  margin: 0;
-}
-.deckView #spotKey[aria-expanded="true"] svg:last-child {
-  rotate: 0deg;
-}
-.deckView #controls #spot {
-  display: block;
-  bottom: calc(100% + 12px);
-  width: 288px;
-  left: 50%;
-  translate: -50% 0;
-  --dy: 8px;
-  line-height: 1.4;
-}
-.deckView #controls #spot .extras {
-  justify-content: start;
-  max-width: 100%;
-  gap: 6px;
-  margin-top: 8px;
-}
-.deckView #controls #spot .extras button {
-  min-height: 38px;
-}
-.deckView #controls #spot .link {
-  padding: 0;
-  color: #136c6c;
-  min-height: 30px;
-  margin-top: 6px;
-}
-.deckView #controls #spot small {
-  font-size: 14px;
+.deckView #controls .turnBar .extras button {
+  min-height: 46px;
+  width: auto;
+  padding-inline: 14px;
+  white-space: nowrap;
 }
 .deckView #noticeDay.dawn {
   top: calc(var(--edgeGap) + 70px);
@@ -6942,9 +6929,6 @@ html:not(.calm) .deckView .sheet:not([hidden]) {
   display: none;
 }
 @media (max-width: 1250px) {
-  .deckView #controls > section {
-    left: 40%;
-  }
   .deckView #camera button[data-cmd^="zoom"] {
     display: none;
   }
@@ -7002,16 +6986,6 @@ html:not(.calm) .deckView .sheet:not([hidden]) {
 .deckView #agenda #dayStats .week {
   cursor: default;
 }
-.deckView #controls #spot {
-  left: auto;
-  right: calc(100% - 20px);
-  translate: none;
-}
-.deckView #spotKey > span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .deckView #rail .seat.walking {
   box-shadow:
     0 0 0 3px #fcf996,
@@ -7036,13 +7010,6 @@ html:not(.calm) .deckView .sheet:not([hidden]) {
   max-height: calc(50svh - 140px);
 }
 @media (max-width: 1150px) {
-  .deckView #controls > section {
-    left: 36%;
-    max-width: 22vw;
-  }
-  .deckView #controls #spot {
-    right: 0;
-  }
   .deckView #camera button {
     padding: 4px 6px;
     font-size: 13px;
