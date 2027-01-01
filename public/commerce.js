@@ -1,54 +1,109 @@
-// Source pixels in commerce-source.png / commerce.webp, indexed by business ID
-// and level - 1. Each row grows in width, so the cells are not a regular grid.
+// Pixel bounds in commerce-source.png and commerce.webp. Rows use business
+// IDs. A tower and its wider successor need independent trims.
 export const commercialCuts = [
   [
-    [37, 62, 139, 113],
-    [231, 50, 176, 126],
-    [456, 32, 201, 144],
-    [688, 21, 245, 155],
-    [959, 5, 292, 171],
+    [51, 125, 94, 79],
+    [224, 70, 147, 131],
+    [405, 79, 245, 126],
+    [688, 9, 177, 192],
+    [902, 4, 344, 195],
   ],
   [
-    [22, 232, 143, 127],
-    [201, 220, 200, 138],
-    [429, 204, 223, 155],
-    [678, 198, 248, 161],
-    [943, 188, 311, 171],
+    [51, 300, 86, 90],
+    [217, 246, 134, 142],
+    [397, 281, 249, 108],
+    [670, 223, 199, 164],
+    [892, 230, 356, 155],
   ],
   [
-    [14, 405, 162, 143],
-    [206, 398, 205, 150],
-    [432, 384, 225, 164],
-    [677, 377, 250, 171],
-    [944, 368, 306, 179],
+    [20, 503, 143, 80],
+    [196, 458, 188, 121],
+    [404, 436, 229, 141],
+    [671, 398, 208, 178],
+    [899, 391, 343, 186],
   ],
   [
-    [20, 606, 146, 118],
-    [205, 593, 191, 131],
-    [425, 576, 223, 148],
-    [669, 571, 255, 153],
-    [937, 555, 314, 169],
+    [32, 660, 109, 98],
+    [193, 641, 181, 116],
+    [422, 613, 190, 145],
+    [657, 578, 198, 180],
+    [886, 580, 362, 177],
   ],
   [
-    [17, 767, 155, 119],
-    [207, 754, 199, 132],
-    [430, 748, 219, 138],
-    [676, 741, 245, 144],
-    [941, 730, 306, 155],
+    [34, 830, 109, 99],
+    [208, 803, 139, 127],
+    [391, 773, 224, 151],
+    [630, 773, 232, 152],
+    [876, 757, 372, 168],
   ],
   [
-    [19, 914, 156, 134],
-    [205, 913, 196, 134],
-    [427, 902, 224, 146],
-    [668, 892, 261, 156],
-    [943, 885, 307, 163],
+    [25, 991, 104, 107],
+    [192, 972, 169, 118],
+    [379, 979, 246, 109],
+    [646, 929, 193, 159],
+    [866, 928, 388, 159],
   ],
   [
-    [17, 1111, 145, 132],
-    [192, 1098, 196, 145],
-    [408, 1083, 214, 160],
-    [638, 1074, 287, 169],
-    [933, 1057, 318, 186],
+    [4, 1141, 127, 106],
+    [181, 1124, 166, 124],
+    [375, 1116, 248, 132],
+    [636, 1088, 224, 162],
+    [868, 1093, 379, 157],
+  ],
+];
+
+// Width, height and (for asymmetric facades) walkway position in the 176×116
+// landmark frame. A low, wide arcade can follow a tall tower. Grow footprint
+// area from tier to tier without forcing all businesses into one silhouette.
+export const commercialFrames = [
+  [
+    [72, 60],
+    [88, 78],
+    [130, 68],
+    [96, 100],
+    [166, 96],
+  ],
+  [
+    [60, 63],
+    [74, 78, 75],
+    [136, 65, 81],
+    [118, 98, 77],
+    [166, 84],
+  ],
+  [
+    [88, 51, 80],
+    [106, 70, 76],
+    [122, 77, 78],
+    [119, 100, 75],
+    [166, 93],
+  ],
+  [
+    [68, 61, 96],
+    [104, 68],
+    [110, 84],
+    [112, 100],
+    [166, 84],
+  ],
+  [
+    [68, 62, 82],
+    [86, 78],
+    [119, 81],
+    [136, 90, 69],
+    [166, 84],
+  ],
+  [
+    [61, 63],
+    [100, 72],
+    [136, 65],
+    [119, 98],
+    [166, 83],
+  ],
+  [
+    [74, 62, 97],
+    [99, 74],
+    [129, 70],
+    [128, 94],
+    [166, 84],
   ],
 ];
 
@@ -70,13 +125,7 @@ export function loadCommerce(
 export function drawCommerce(c, kind, level) {
   const cut = commercialCuts[kind]?.[level - 1];
   if (!sheet || !cut) return false;
-  const [, , sw, sh] = cut;
-  const scale = Math.min(
-    [102, 116, 131, 147, 166][level - 1] / sw,
-    [78, 83, 89, 94, 99][level - 1] / sh,
-  );
-  const w = sw * scale,
-    h = sh * scale;
+  const [w, h, entrance = 88] = commercialFrames[kind][level - 1];
   c.imageSmoothingQuality = "high";
   c.fillStyle = "#152c503d";
   c.beginPath();
@@ -96,7 +145,18 @@ export function drawCommerce(c, kind, level) {
     c.stroke();
   }
   c.fillStyle = "#fff8df";
-  c.fillRect(73, 99, 30, 8);
+  c.fillRect(entrance - 12, 99, 24, 8);
+  c.fillStyle = "#cd9359";
+  c.fillRect(entrance - 12, 104, 24, 1.5);
   c.drawImage(sheet, ...cut, 88 - w / 2, 102 - h, w, h);
+  // Extend the banquet hall's entrance across the narrow canal.
+  if (kind === 5 && level === 5) {
+    c.fillStyle = "#243751";
+    c.fillRect(80, 95, 16, 8);
+    c.fillStyle = "#fff8df";
+    c.fillRect(82, 95, 12, 8);
+    c.fillStyle = "#cd9359";
+    c.fillRect(82, 99, 12, 1.5);
+  }
   return true;
 }
