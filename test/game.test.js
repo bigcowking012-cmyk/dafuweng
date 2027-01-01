@@ -28,6 +28,7 @@ const action = (g, i, op, n, k = 0) =>
 function arrive(g, i) {
   assert(action(g, i, "direction", roads[4].path[1]));
   assert(action(g, i, "roll", 2));
+  assert(action(g, i, "decline", 0, g.players[i].pos));
 }
 test("last factory request is refused in full when all shares are sold", (ctx) => {
   ctx.mock.method(Math, "random", () => 0.5);
@@ -76,7 +77,7 @@ test("one roll per round, confirmed trades are final and stale requests are igno
   assert(!action(g, 0, "factoryTrade", 5));
   assert(action(g, 0, "factoryTrade", 4));
   assert(!action(g, 0, "transfer", -10000));
-  assert(action(g, 0, "decline", 0, g.players[0].pos));
+  assert(action(g, 0, "leaveExchange", g.players[0].pos, "market"));
   assert(action(g, 0, "ready"));
   assert(!action(g, 0, "factoryTrade", 0));
   settle(g);

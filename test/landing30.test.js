@@ -8,7 +8,7 @@ import {
   expire,
   nextDay,
   view,
-  propertyPending,
+  upgradeOpen,
 } from "../public/game.js";
 import {
   service,
@@ -98,7 +98,7 @@ test("both five-tier item tables normalize at every face, preserve the exact mea
       );
     }
 });
-test("own commercial receipt follows upgrade, decline, opening, timeout and bot decisions", (ctx) => {
+test("own commercial receipt precedes upgrade, decline, opening, timeout and bot decisions", (ctx) => {
   ctx.mock.method(Math, "random", () => 0.5);
   for (const decision of [
     "build",
@@ -127,28 +127,37 @@ test("own commercial receipt follows upgrade, decline, opening, timeout and bot 
       assert(p.ready);
       p.auto = false;
     } else approach(p, lot);
-    if (!["short", "max", "bot"].includes(decision)) {
-      assert.equal(p.bonus, 0);
+    if (decision === "open") {
       assert(!send(p, "ready"));
+      assert(send(p, "build", 0, 5));
       assert(!p.serviceNotice);
-      assert(!send(p, "build", 0, 99));
-      assert(!p.serviceNotice);
-      const saved = reload(g);
-      assert(propertyPending(saved, saved.players[0], 100));
-      if (decision === "grace") {
-        autoFinish(g, p, 150, true);
-        assert(!p.serviceNotice);
-      }
-      if (decision === "timeout") autoFinish(g, p, 200);
-      else if (decision === "decline") assert(send(p, "decline", 0, p.pos));
-      else assert(send(p, "build", 0, decision === "open" ? 5 : null));
+      assert.equal(p.bonus, 0);
+      continue;
     }
-    const expected =
-      { open: 1, max: 5, short: 2, timeout: 2, decline: 2 }[decision] ?? 3;
-    assert.equal(p.serviceNotice.level, expected, decision);
-    if (decision === "decline") assert(send(p, "build"));
+    const level = decision === "max" ? 5 : 2;
+    assert.equal(p.serviceNotice.level, level, decision);
+    if (decision !== "bot") {
+      const key = p.landingReceipt;
+      assert(key);
+      assert(!send(p, "ready"));
+      assert(!send(p, "build"));
+      assert(!send(p, "readLanding", "stale"));
+      const saved = reload(g);
+      assert.equal(saved.players[0].landingReceipt, key);
+      assert(!upgradeOpen(saved, saved.players[0]));
+      if (decision === "grace") autoFinish(g, p, 150, true);
+      if (decision === "timeout") {
+        autoFinish(g, p, 200);
+        assert(!p.landingReceipt);
+      } else {
+        assert(send(p, "readLanding", key));
+        assert(!send(p, "readLanding", key));
+        if (decision === "decline") assert(send(p, "decline", 0, p.pos));
+        assert.equal(send(p, "build"), !["max", "short"].includes(decision));
+      }
+    }
     expire(g, 5000);
-    assert.equal(p.bonus, [2, 2, 3, 3, 4][expected - 1]);
+    assert.equal(p.bonus, level === 5 ? 4 : 2);
     assert.equal(reload(g).players[0].bonus, p.bonus);
   }
 });
@@ -173,7 +182,7 @@ test("insurance waits for each buyer, owner or tenant and never requires a secon
     if (path === "short") p.cash = 0;
     const start = p.cash;
     approach(p, ins);
-    if (path !== "short") {
+    if (!["short", "pass", "build"].includes(path)) {
       assert(!send(p, "insure"));
       assert(!send(p, "ready"));
       assert(!p.policy);
@@ -185,6 +194,11 @@ test("insurance waits for each buyer, owner or tenant and never requires a secon
         assert(send(p, "decline", 0, p.pos));
       else assert(send(p, path));
     }
+    assert(!send(p, "ready"));
+    assert(!send(p, "build"));
+    assert(send(p, "readLanding", p.landingReceipt));
+    if (path === "build") assert(send(p, "build"));
+    if (path === "pass") assert(send(p, "decline", 0, p.pos));
     assert.equal(p.policy.premium, 600);
     assert.equal(
       p.cash,
@@ -318,7 +332,8 @@ test("car preference changes during a stop or after ready affect only a future r
   assert.equal(p.remaining, 6);
   assert.equal(reload(g).players[0].drive, false);
   assert(send(p, "resume", p.pos));
-  if (propertyPending(g, p) || !p.managed) send(p, "decline", 0, p.pos);
+  if (p.landingReceipt) assert(send(p, "readLanding", p.landingReceipt));
+  if (!p.managed) send(p, "decline", 0, p.pos);
   assert(send(p, "ready"));
   assert(send(p, "drive", 1));
   assert.equal(p.roll, 8);
@@ -339,4 +354,22 @@ test("only the bidder sees their own subsidy and insurance cannot invalidate a p
   expire(g, 16000);
   assert(act(g, p, { op: "bid", n: ins.price, round: 1 }, 16001));
   assert(!act(g, p, { op: "bid", n: ins.price, round: 1 }, 16002));
+});
+
+test("close an exchange before upgrading the house, including after reload", () => {
+  for (const office of ["market", "stock"]) {
+    const { g, p, send, approach } = setup();
+    const t = g.board.find((t) => t.office === office);
+    t.owner = p.id;
+    approach(p, t);
+    assert(!send(p, "ready"));
+    assert(!send(p, "build"));
+    assert(!send(p, "leaveExchange", p.pos + 1, office));
+    assert(send(p, "leaveExchange", p.pos, office));
+    const saved = reload(g);
+    assert(upgradeOpen(saved, saved.players[0]));
+    assert(!send(p, "leaveExchange", p.pos, office));
+    assert(send(p, "build"));
+    assert(send(p, "ready"));
+  }
 });

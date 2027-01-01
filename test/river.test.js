@@ -154,6 +154,7 @@ test("insurance receipt follows one actual debit and extension, private even wit
   q.roll = 1;
   assert(!act(g, q, { op: "ready", round: 1 }));
   assert(act(g, q, { op: "decline", k: q.pos, round: 1 }));
+  assert(act(g, q, { op: "readLanding", n: q.landingReceipt, round: 1 }));
   assert(act(g, q, { op: "ready", round: 1 }));
   assert.equal(q.policy.days, 15);
 });

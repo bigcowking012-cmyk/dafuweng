@@ -52,6 +52,7 @@ export function refill(g) {
 const pools = [0, 1, 2].map((tier) => deck.filter((c) => c.tier === tier));
 export function enterOffice(p, office) {
   p.visit = office;
+  delete p.officeDone;
   if (office === "bank") {
     p.bankSerial = (p.bankSerial || 0) + 1;
     p.bankRevision = 0;
@@ -187,6 +188,7 @@ export function insure(g, p) {
   g.insurance.premiums += premium;
   p.visit = null;
   const message = `掷出 ${die} 点，已付 ${premium} 元现金。${coverage}`;
+  if (!p.auto) p.landingReceipt = "insurance/" + g.round;
   p.policy = {
     day: g.round,
     die,

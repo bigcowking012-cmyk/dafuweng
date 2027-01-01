@@ -52,7 +52,7 @@ export function resetCards(g, p, room, read = []) {
   active = null;
   pending = [];
   restoredPolicy = p.policy?.day;
-  restoredService = p.serviceNotice?.day;
+  restoredService = p.serviceNotice?.key;
   restoredExam = p.exam?.day;
   storage = scope;
   seen = new Set(
@@ -277,23 +277,19 @@ export function announce(g, p, esc, blocked = false) {
   if (p.serviceNotice?.day >= g.round - 1) {
     const s = p.serviceNotice;
     push({
-      key: "visit/" + s.day,
+      key: s.key,
       target: s.target,
       explicit: s.target == null,
       receipt: true,
       label: ["住宿骰", "购物骰", "施工骰", "研发骰", null, null, "学习骰"][
         s.kind
       ],
-      die: s.day === restoredService ? null : s.die,
-      delay:
-        !quiet() && s.day !== restoredService && p.deal?.day === s.day
-          ? 1450 / fx.speed
-          : 0,
+      die: s.key === restoredService ? null : s.die,
       tone: 2,
       building: s.dish ? null : s,
       html: `${
         s.dish
-          ? `<div class="hotelMeal" style="--scene:${(s.level - 1) * 20}%;--food:${(s.die - 1) * 20}%"><i></i></div><h2>${esc(s.dish)}</h2>`
+          ? `<div class="hotelMeal" role="img" aria-label="${esc(s.dish)}" style="--scene:${(s.level - 1) * 20}%;--food:${(s.die - 1) * 20}%"><i></i></div><h2>${esc(s.dish)}</h2>`
           : '<canvas class="venuePic" width="264" height="174"></canvas>'
       }
         <small>${esc(s.name)} · ${s.level} 级${esc(s.title)}${s.die ? " · 掷出 " + s.die + " 点" : ""}</small>

@@ -829,7 +829,13 @@ function visit(g, p, t) {
     const text = [dish, die ? `掷出 ${die} 点。` : "", result, payment]
       .filter(Boolean)
       .join("　");
+    const seq = (p.serviceNotice?.seq ?? 0) + 1;
+    const key = "visit/" + g.round + "/" + t.parcel + "/" + seq;
+    if (p.roll && !p.auto) p.landingReceipt = key;
     p.serviceNotice = {
+      site: t.parcel,
+      key,
+      seq,
       day: g.round,
       level: t.lv,
       dish,
@@ -977,27 +983,12 @@ function visit(g, p, t) {
   }
   outcome(headline, result, payment, extra, price);
 }
-export function finishService(g, p) {
-  const site = p.pendingService;
-  delete p.pendingService;
-  const t = g.board[site];
-  if (t?.lv && t.owner === p.id) visit(g, p, t);
-}
 export function land(g, p) {
   const t = g.board[parcel(p.pos, p)];
   if (t.price) {
     if (t.owner < 0) return;
     if (t.big) {
-      if (
-        t.owner === p.id &&
-        canImprove(g, t) &&
-        t.acquired !== g.round &&
-        !p.managed &&
-        !(p.moveId === "stay" && !t.lv)
-      ) {
-        p.pendingService = t.parcel;
-        return;
-      }
+      // Capture the level on arrival. Construction is a later, separate action.
       if (t.lv) visit(g, p, t);
       return;
     }

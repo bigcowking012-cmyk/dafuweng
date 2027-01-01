@@ -290,13 +290,15 @@ test("owner pays for research, cannot directly rebuild, cannot place a lab on re
     p = g.players[0];
   Object.assign(g.board[mall], { kind: 3, owner: 0, lv: 1 });
   send(g, 0, "roll", 5);
-  assert.equal(p.bank, 12000);
+  assert.equal(p.bank, 12000 - 40 * p.serviceNotice.die);
+  assert(!send(g, 0, "build"));
+  assert(send(g, 0, "readLanding", p.landingReceipt));
   assert(!send(g, 0, "build", 0, 4));
   assert(!send(g, 0, "build", 0, 5));
   assert.equal(g.board[mall].kind, 3);
   assert(send(g, 0, "build"));
   assert.equal(g.board[mall].lv, 2);
-  assert.equal(p.bank, 12000 - 80 * p.serviceNotice.die);
+  assert.equal(p.bank, 12000 - 40 * p.serviceNotice.die);
   const q = g.players[1];
   g.board[east].owner = 1;
   send(g, 1, "roll", 1);

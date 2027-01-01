@@ -16,7 +16,6 @@ import {
 } from "./auction.js";
 import {
   canImprove,
-  finishService,
   deliver,
   improve,
   resolveRent,
@@ -337,6 +336,14 @@ export function purchaseOpen(g, p, now = Date.now()) {
     (!a || (a.phase === "join" && now < a.end && !a.members.includes(p.id)))
   );
 }
+// A completed exchange can be reopened without granting a fresh trading quota.
+export function officePending(p) {
+  return (
+    !p.remaining &&
+    !p.officeDone &&
+    ["bank", "market", "stock", "insurance"].includes(p.visit)
+  );
+}
 export function upgradeOpen(g, p) {
   const t = g.board[parcel(p.pos, p)];
   return !!(
@@ -346,6 +353,10 @@ export function upgradeOpen(g, p) {
     !g.over &&
     !p.ready &&
     !p.managed &&
+    !p.choice &&
+    !p.rentDue &&
+    !p.landingReceipt &&
+    !officePending(p) &&
     t.owner === p.id &&
     t.acquired !== g.round &&
     !(t.big && !t.lv && p.moveId === "stay") &&
@@ -356,8 +367,7 @@ export function bankPending(g, p, now = Date.now()) {
   return (
     p.visit === "bank" &&
     !p.remaining &&
-    (!!p.rentDue ||
-      (!p.declined && (purchaseOpen(g, p, now) || upgradeOpen(g, p))))
+    (!!p.rentDue || (!p.declined && purchaseOpen(g, p, now)))
   );
 }
 // A hotel guest can regain their move after sunset. The calendar must not
@@ -374,29 +384,21 @@ export function nightReached(g) {
 
 export const buildCost = (p, t) =>
   p.cards[cards.building_coupon] && !p.active ? discount(cost(t)) : cost(t);
+// Only ownership or rent can delay a facility. A pending bid already counts
+// as a decision. Insurance is automatic, including for a cash-poor buyer.
 export function propertyPending(g, p, now = Date.now()) {
-  if (p.pendingService == null && p.visit !== "insurance") return false;
+  if (!officePending(p)) return false;
   if (p.rentDue) return true;
-  if (p.declined) return false;
-  const t = g.board[parcel(p.pos, p)];
+  if (p.declined || !purchaseOpen(g, p, now)) return false;
   return (
-    (purchaseOpen(g, p, now) && p.cash >= salePrice(g, t)) ||
-    (upgradeOpen(g, p) && p.cash >= buildCost(p, t))
+    p.visit !== "insurance" || p.cash >= salePrice(g, g.board[parcel(p.pos, p)])
   );
 }
-// Only a real arrival creates a pending service. Consume it once, independent of display timing.
 export function finishLanding(g, p, now, force = false) {
-  if (
-    p.remaining ||
-    p.rentDue ||
-    (p.pendingService == null && p.visit !== "insurance")
-  )
-    return;
+  if (p.remaining || p.rentDue || p.visit !== "insurance") return;
   if (!force && propertyPending(g, p, now)) return;
-  if (!p.declined && (purchaseOpen(g, p, now) || upgradeOpen(g, p)))
-    p.declined = true;
-  if (p.pendingService != null) finishService(g, p);
-  if (p.visit === "insurance") insure(g, p);
+  if (purchaseOpen(g, p, now)) p.declined = p.managed = true;
+  insure(g, p);
 }
 export function act(g, p, a, now = Date.now()) {
   const ok = applyAction(g, p, a, now);
@@ -411,6 +413,12 @@ function applyAction(g, p, a, now) {
     return true;
   }
   if (g.sale) return bidPublic(g, p, a, now);
+  if (op === "readLanding") {
+    if (!p.landingReceipt || n !== p.landingReceipt) return false;
+    delete p.landingReceipt;
+    return true;
+  }
+  if (p.landingReceipt && op !== "bid") return false;
   if (p.choice)
     return (
       op === "choose" &&
@@ -430,8 +438,7 @@ function applyAction(g, p, a, now) {
     }
   }
   const pending = bankPending(g, p, now) || propertyPending(g, p, now);
-  if (pending && !["buy", "build", "decline", "rent", "bid"].includes(op))
-    return false;
+  if (pending && !["buy", "decline", "rent", "bid"].includes(op)) return false;
   if (!p.ready && !p.remaining && op === "unnet" && p.net) {
     if (p.netDay === g.round) p.active = false;
     p.net = false;
@@ -455,6 +462,17 @@ function applyAction(g, p, a, now) {
 
   if (op === "swap") return answerSwap(g, p, n, k, now);
   if (
+    op === "leaveExchange" &&
+    officePending(p) &&
+    !p.ready &&
+    (p.visit === "market" || p.visit === "stock") &&
+    n === p.pos &&
+    k === p.visit
+  ) {
+    p.officeDone = true;
+    return true;
+  }
+  if (
     op === "leaveBank" &&
     p.visit === "bank" &&
     !p.remaining &&
@@ -470,10 +488,15 @@ function applyAction(g, p, a, now) {
   ) {
     if (p.declined) return false;
     p.declined = true;
-    if (p.visit === "bank") p.managed = true;
+    if (officePending(p)) p.managed = true;
     return true;
   }
-  if (op === "ready" && purchaseOpen(g, p, now) && !p.declined) return false;
+  if (
+    op === "ready" &&
+    (officePending(p) ||
+      (!p.declined && (purchaseOpen(g, p, now) || upgradeOpen(g, p))))
+  )
+    return false;
   if (resting(g, p) && op === "ready" && !p.ready) {
     p.ready = true;
     return true;
@@ -664,6 +687,7 @@ export function autoFinish(g, p, now = Date.now(), allowGrace = false) {
   delete p.navEnd;
   if (allowGrace && propertyPending(g, p, now)) return;
   finishLanding(g, p, now, true);
+  if (!allowGrace) delete p.landingReceipt;
   p.visit = null;
 }
 export function bot(g, p, now = Date.now()) {
@@ -697,6 +721,10 @@ export function bot(g, p, now = Date.now()) {
       play("transfer", -Math.min(3000, spendable(g, p)))
     )
       continue;
+    if (!p.remaining) {
+      if (p.rentDue) play("rent", Number(p.rentDue.amount >= 500));
+      if (purchaseOpen(g, p, now) && !play("buy")) play("decline", 0, p.pos);
+    }
     if (p.visit === "market" && g.firms.length) {
       const f = g.firms[random(g.firms.length)];
       act(
@@ -738,23 +766,21 @@ export function bot(g, p, now = Date.now()) {
     if (p.visit === "navigate") play("navigate", exits(p)[0], p.pos);
     else play("resume", p.pos);
   } while (true);
-  if (p.rentDue) play("rent", Number(p.rentDue.amount >= 500));
   p.route = route;
   p.segmentStart = start;
-  const t = g.board[parcel(p.pos, p)];
-  if (t.price && t.owner < 0) play("buy");
-  if (t.owner === p.id)
-    play("build", 0, t.big && !t.lv ? random(businesses.length) : null);
-  if (
-    purchaseOpen(g, p, now) ||
-    bankPending(g, p, now) ||
-    propertyPending(g, p, now)
-  )
-    play("decline", 0, p.pos);
   if (p.visit === "bank") {
     if (needsCorrection(p)) coverDebt(g, p, locked(g, p));
     else if (p.cash < 6000) play("transfer", -Math.min(3000, spendable(g, p)));
+    if (p.visit === "bank") play("leaveBank", p.bankSerial);
+  } else if (p.visit === "market" || p.visit === "stock") {
+    play("leaveExchange", p.pos, p.visit);
   }
+  const t = g.board[parcel(p.pos, p)];
+  if (
+    upgradeOpen(g, p) &&
+    !play("build", 0, t.big && !t.lv ? random(businesses.length) : null)
+  )
+    play("decline", 0, p.pos);
   play("ready");
 }
 export function view(g, id) {
@@ -805,6 +831,7 @@ export function view(g, id) {
         policy,
         eventNotices,
         serviceNotice,
+        landingReceipt,
         workReport,
         choice,
         stockSerial,
@@ -1015,6 +1042,8 @@ function finalize(g, log) {
     p.opening = worth(g, p);
     p.notes = [];
     delete p.shelf;
+    delete p.landingReceipt;
+    delete p.officeDone;
     p.declined = false;
     p.managed = false;
     p.effect = "";
