@@ -679,9 +679,10 @@ body[data-ui=small] {--hudSize:.81;--panelSize:.87}
   #bulletin .charged {padding:0}
   #bulletin .charged span {font-size:clamp(40px,7dvh,52px)}
   #bulletin .venuePic {height:clamp(56px,10dvh,80px);width:auto;margin-bottom:2px}
-  #bulletin .hotelMeal {height:clamp(88px,16dvh,130px);width:min(100%,258px);margin-bottom:5px}
-  #bulletin .hotelMeal i {height:96%}
-  #bulletin .hotelMeal + h2 {margin-bottom:2px}
+  #bulletin .hotelArt {width:min(100%,258px,29dvh);margin-bottom:5px}
+  #bulletin .mealArt {height:clamp(88px,16dvh,130px);width:min(100%,258px);margin-bottom:5px}
+  #bulletin .mealArt i {height:96%}
+  #bulletin :is(.mealArt,.hotelArt) ~ h2 {margin-bottom:2px}
   #bulletin .tollRows {padding:4px 9px;margin:6px 0}
   #bulletin .tollRows > div {padding:3px 0;gap:6px;text-align:left;font-size:14px}
   #bulletin .tollRows b {font-size:15px;white-space:nowrap}
@@ -758,10 +759,11 @@ body[data-ui=small] {--hudSize:.81;--panelSize:.87}
   #bulletin[open]:has(.fateArt), #bulletin[open]:has(.visitReceipt),#bulletin[open]:has(.charged) {width:min(470px,88vw)}
   #bulletin .fateArt:has(.storyScene) {height:clamp(82px,26dvh,119px);overflow:hidden}
   #bulletin .storyScene {position:absolute;top:50%;translate:0 -50%;width:100%}
-  #bulletin .hotelMeal {float:left;width:32%;height:104px;margin:0 10px 5px 0}
-  #bulletin .hotelMeal ~ .visitReceipt {clear:both}
-  #bulletin .hotelMeal ~ strong {overflow:hidden}
-  #bulletin .hotelMeal:before {bottom:-16%}
+  #bulletin .hotelArt {float:left;width:40%;margin:0 10px 5px 0}
+  #bulletin .mealArt {float:left;width:32%;height:104px;margin:0 10px 5px 0}
+  #bulletin :is(.mealArt,.hotelArt) ~ .visitReceipt {clear:both}
+  #bulletin :is(.mealArt,.hotelArt) ~ h2 {overflow:hidden}
+  #bulletin .mealArt:before {bottom:-16%}
   #intro[open],#receipt[open] {width:min(560px,92vw)}
   #intro .panorama,#receipt .panorama {float:left;width:36%;height:auto;margin:0 10px 5px 0}
   #intro .deed {clear:both}

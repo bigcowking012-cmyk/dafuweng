@@ -15,7 +15,7 @@ export const graduated = (p) => p.degree === degrees.length - 1;
 export const trainingPoints = (level, die) => (die * (5 + level)) / 5;
 export const addStudy = (p, points) =>
   Math.round(((p.study || 0) + points) * 5) / 5;
-// The hotel art atlas uses the same row (level) and column (service die).
+// The dining art atlas uses the same row (level) and column (service die).
 const menu = [
   "葱油拌面 紫菜鸡蛋汤 码头卤肉饭 蛤蜊蒸蛋 家常红烧肉 海港炒饭".split(" "),
   "虾仁馄饨 葱油芋艿 萝卜炖牛腩 清蒸鲈鱼 梅干菜扣肉 海鲜砂锅".split(" "),
@@ -25,13 +25,22 @@ const menu = [
     " ",
   ),
 ];
-export const hotelDish = (level, die) => menu[level - 1][die - 1];
+export const menuDish = (level, die) => menu[level - 1][die - 1];
 
+export const serviceDiceNames = [
+  "住宿骰",
+  "购物骰",
+  "施工骰",
+  "研发骰",
+  null,
+  "用餐骰",
+  "学习骰",
+];
 export const businesses = [
   [
     "大酒店",
     null,
-    "餐费已含在房费里。1～2 点开钟点房，3～4 点住 1 天，5～6 点住 2 天。业主不用住店。",
+    "1～2 点开钟点房，3～4 点住 1 天，5～6 点住 2 天。业主不用住店。",
   ],
   [
     "大商场",
@@ -53,7 +62,11 @@ export const businesses = [
     [650, 900, 1200, 1550, 1950],
     "访客抽奖，奖金由业主支付，也可能没中奖。",
   ],
-  ["美食城", [500, 750, 1000, 1300, 1600], "下次掷普通骰子时多走几步。"],
+  [
+    "美食城",
+    [500, 750, 1000, 1300, 1600],
+    "用餐骰决定上哪道菜。餐费和下次普通掷骰多走的步数由美食城等级决定。",
+  ],
   [
     "培训机构",
     null,
@@ -816,17 +829,24 @@ function visit(g, p, t) {
   if (k === 0 && self) return;
   const graduate = k === 6 && graduated(p);
   const die =
-    (k < 4 || (k === 6 && !graduate)) && (k !== 2 || hasContract(g, p))
+    serviceDiceNames[k] && !graduate && (k !== 2 || hasContract(g, p))
       ? 1 + random(6)
       : 0;
   const { cost, bonus, unit, wait, common, rare, labRare, fail, odds } =
     service(k, t.lv, die);
   const home = k === 2 && die > 0 && die <= 4 ? choose(homes(g, p)) : null;
   const noOrder = k === 2 && (die <= 4 ? !home : !buildSites(g, p).length);
+  // Freeze the illustration with the transaction, before any upgrade or reconnect.
+  const dish = k === 5 ? menuDish(t.lv, die) : undefined;
+  const hotelScene = k === 0 ? (random(2) ? "room" : "lobby") : undefined;
   let prizeCard;
   function outcome(headline, result, payment, extra = "", paid = 0) {
-    const dish = k === 0 ? hotelDish(t.lv, die) : undefined;
-    const text = [dish, die ? `掷出 ${die} 点。` : "", result, payment]
+    const text = [
+      die ? `${serviceDiceNames[k]} ${die} 点。` : "",
+      dish,
+      result,
+      payment,
+    ]
       .filter(Boolean)
       .join("　");
     const seq = (p.serviceNotice?.seq ?? 0) + 1;
@@ -839,6 +859,7 @@ function visit(g, p, t) {
       day: g.round,
       level: t.lv,
       dish,
+      hotelScene,
       die,
       paid,
       cost: noOrder ? 0 : cost,
@@ -913,8 +934,7 @@ function visit(g, p, t) {
       result = `从明天起住 ${nights} 天，期间不能移动。第 ${p.stay.until} 天从酒店门口出发。`;
       extra = "住店期间仍能收租、交易股票和使用非移动道具。";
     }
-    extra =
-      "房费已含餐费。1～2 点开钟点房，3～4 点住 1 天，5～6 点住 2 天。" + extra;
+    extra = "1～2 点开钟点房，3～4 点住 1 天，5～6 点住 2 天。" + extra;
   } else if (k === 1 || k === 3) {
     const tier = k === 1 ? rarity(common, rare) : rarity(fail, labRare);
     if (k === 3 && !tier) {
@@ -966,7 +986,7 @@ function visit(g, p, t) {
     result = "已累计 " + p.study + " 点。去夜校就能参加升学考试。";
   } else if (k === 5) {
     p.bonus += bonus;
-    headline = "吃饱了，走得更远了";
+    headline = dish;
     result = `下次掷普通骰子，多走 ${bonus} 步。`;
     extra = "先用遥控骰不会消耗这次奖励。";
   }

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { cuts, neighborhoods } from "../public/atlas.js";
 import { scenes } from "../public/event-art.js";
 import { commercialCuts } from "../public/commerce.js";
-import { businesses, hotelDish } from "../public/city.js";
+import { businesses, menuDish } from "../public/city.js";
 import { deck } from "../public/deck.js";
 import { pictogram } from "../public/icons.js";
 const target = process.argv[2];
@@ -24,6 +24,7 @@ const names =
 const index = [];
 const panels = [];
 for (const sub of [
+  "dining",
   "hotel",
   "scenes",
   "items",
@@ -95,16 +96,29 @@ if (!target) {
     run("convert", [source, "-crop", crop, "+repage", join(dir, file)]);
     extras.push({ name, file, source, crop });
   }
-  copyFileSync("assets/hotel-source.png", join(dir, "source/hotel-source.png"));
+  for (const name of ["dining", "checkin"]) {
+    copyFileSync(
+      `assets/${name}-source.png`,
+      join(dir, `source/${name}-source.png`),
+    );
+    copyFileSync(`public/${name}.webp`, join(dir, `code/${name}.webp`));
+  }
   for (let l = 1; l <= 5; l++) {
+    for (const [col, scene] of ["lobby", "room"].entries())
+      sprite("hotel", l + "-" + scene, "public/checkin.webp", [
+        col * 500,
+        (l - 1) * 300,
+        500,
+        300,
+      ]);
     for (let d = 1; d <= 6; d++)
       sprite(
-        "hotel",
-        l + "-" + d + "-" + hotelDish(l, d),
-        "public/hotel.webp",
+        "dining",
+        l + "-" + d + "-" + menuDish(l, d),
+        "public/dining.webp",
         [(d - 1) * 224, (l - 1) * 224, 224, 224],
       );
-    sprite("hotel", "scene-" + l, "public/hotel.webp", [
+    sprite("dining", "scene-" + l, "public/dining.webp", [
       (l - 1) * 224,
       1120,
       224,

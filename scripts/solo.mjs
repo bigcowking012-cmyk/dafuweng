@@ -30,10 +30,14 @@ const bundle = execFileSync(
   ["public/app.js", "--bundle", "--minify"],
   { encoding: "utf8" },
 );
-const atlas = embed(["events", "stories", "hotel"], "webp", "image/webp");
+const atlas = embed(
+  ["events", "stories", "dining", "checkin"],
+  "webp",
+  "image/webp",
+);
 const css = read("style.css") + "\n" + read("touch.css");
 assert(
-  css.includes("events.webp") && css.includes("stories.webp"),
+  Object.keys(atlas).every((name) => css.includes(name + ".webp")),
   "Update notification atlas path",
 );
 const style = '<link rel="stylesheet" href="style.css" />';
@@ -55,7 +59,8 @@ writeFileSync(
         "<style>" +
         css
           .replaceAll("events.webp", atlas.events)
-          .replaceAll("hotel.webp", atlas.hotel)
+          .replaceAll("dining.webp", atlas.dining)
+          .replaceAll("checkin.webp", atlas.checkin)
           .replaceAll("stories.webp", atlas.stories) +
         "</style>",
     )

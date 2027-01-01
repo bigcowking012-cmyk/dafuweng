@@ -233,6 +233,7 @@ test("hotel faces, coupons and consecutive indoor days survive reloading", (ctx)
     const saved = reload(g),
       guest = saved.players[1];
     assert.equal(guest.serviceNotice.die, d);
+    assert.equal(guest.serviceNotice.hotelScene, q.serviceNotice.hotelScene);
     if (!nights) assert(!guest.stay);
     guest.roll = 0;
     for (let i = 1; i <= nights; i++) {
@@ -372,4 +373,22 @@ test("close an exchange before upgrading the house, including after reload", () 
     assert(send(p, "build"));
     assert(send(p, "ready"));
   }
+});
+
+test("food court dish persists through restore and upgrade, coupon halves only the guest bill", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.58);
+  const { g, p, q, lot, approach, send } = setup(5, 2);
+  give(q, cards.consumption_coupon);
+  approach(q, lot);
+  assert.equal(q.serviceNotice.paid, 375);
+  approach(p, lot);
+  assert.equal(p.serviceNotice.dish, "清蒸鲈鱼");
+  const saved = reload(g).players[0];
+  assert.equal(saved.serviceNotice.dish, p.serviceNotice.dish);
+  assert.equal(saved.landingReceipt, p.serviceNotice.key);
+  assert(send(p, "readLanding", p.landingReceipt));
+  assert(send(p, "build"));
+  assert.equal(lot.lv, 3);
+  assert.equal(p.serviceNotice.dish, "清蒸鲈鱼");
+  assert.equal(p.bonus, 2);
 });

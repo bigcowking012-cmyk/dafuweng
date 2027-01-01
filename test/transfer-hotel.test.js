@@ -5,7 +5,7 @@ import {
   businesses,
   tiles,
   neighbors,
-  hotelDish,
+  menuDish,
   land,
   serviceFee,
 } from "../public/city.js";
@@ -57,10 +57,10 @@ test("both entrances, all seven venues: service once at arrival level before upg
       assert.equal(client.board[t.parcel].lv, lv + 1);
     }
 });
-test("hotel uses one service die, one payment and the right meal on every face", (ctx) => {
+test("hotel shows its lobby or room, charges once and never serves a meal", (ctx) => {
   let face;
   ctx.mock.method(Math, "random", () => (face - 0.5) / 6);
-  const dishes = new Set();
+  const scenes = new Set();
   for (let lv = 1; lv <= 5; lv++)
     for (face = 1; face <= 6; face++) {
       const { g, t, owner, guest } = fixture(0, lv);
@@ -71,8 +71,10 @@ test("hotel uses one service die, one payment and the right meal on every face",
       assert(!owner.serviceNotice);
       land(g, guest);
       const s = guest.serviceNotice;
-      assert.equal(s.dish, hotelDish(lv, face));
-      dishes.add(s.dish);
+      assert.equal(s.dish, undefined);
+      assert.doesNotMatch(s.text + s.extra, /餐费|用餐/);
+      assert.equal(s.hotelScene, face <= 3 ? "lobby" : "room");
+      scenes.add(s.level + s.hotelScene);
       assert.equal(s.die, face);
       assert.equal(s.paid, 100 + 50 * face * lv);
       assert.equal(cash - guest.cash, s.paid);
@@ -83,7 +85,48 @@ test("hotel uses one service die, one payment and the right meal on every face",
       );
       assert.equal(serviceFee(t, face), s.paid);
     }
+  assert.equal(scenes.size, 10);
+});
+test("food court rolls once per diner, maps all 30 dishes and keeps the level price and bonus", (ctx) => {
+  const dishes = new Set();
+  let face = 1,
+    rolls = 0;
+  ctx.mock.method(Math, "random", () => {
+    rolls++;
+    return (face - 0.5) / 6;
+  });
+  for (let lv = 1; lv <= 5; lv++)
+    for (face = 1; face <= 6; face++) {
+      const { g, t, owner, guest } = fixture(5, lv);
+      const bank = owner.bank;
+      for (const p of [owner, guest]) {
+        p.pos = t.parcel;
+        const cash = p.cash;
+        rolls = 0;
+        land(g, p);
+        const s = p.serviceNotice;
+        assert.equal(rolls, 1);
+        assert.equal(s.die, face);
+        assert.equal(s.level, lv);
+        assert.equal(s.dish, menuDish(lv, face));
+        assert.equal(s.headline, s.dish);
+        assert(s.text.includes(s.dish));
+        assert.equal(s.hotelScene, undefined);
+        assert.equal(
+          s.paid,
+          p === owner ? 0 : [500, 750, 1000, 1300, 1600][lv - 1],
+        );
+        assert.equal(cash - p.cash, s.paid);
+        assert.equal(p.bonus, [2, 2, 3, 3, 4][lv - 1]);
+        assert(!p.stay);
+        dishes.add(s.dish);
+      }
+      assert.equal(owner.bank - bank, guest.serviceNotice.paid);
+      assert.equal(g.payments.length, 1);
+    }
   assert.equal(dishes.size, 30);
+  assert.equal(menuDish(1, 1), "葱油拌面");
+  assert.equal(menuDish(5, 6), "海湾龙虾焗伊面");
 });
 test("back-to-back public sales publish settled parcels, no duplicate charges", () => {
   const { g, t, guest } = fixture(),
