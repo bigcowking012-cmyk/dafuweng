@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ImageMagick 7. Hand-checked cell edges on the 1254px master.
 set -eu
-src=assets/hotel-source.png
+src=assets/dining-source.png
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 for r in {0..4}; do
@@ -13,4 +13,4 @@ for r in {0..4}; do
   convert "$src" -crop "202x202+$((209*r+4))+1049" +repage -resize 224x224 "$tmp/5-$r.png"
 done
 convert -size 224x224 xc:none "$tmp/5-5.png"
-montage "$tmp"/*.png -geometry +0+0 -tile 6x6 -background none -quality 92 public/hotel.webp
+montage "$tmp"/*.png -geometry +0+0 -tile 6x6 -background none -quality 92 public/dining.webp

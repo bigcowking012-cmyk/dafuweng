@@ -1,7 +1,7 @@
 import { pictogram, rarityNames } from "./icons.js";
 import { landmark, landmarkId } from "./landmarks.js";
 import { deck, cards } from "./deck.js";
-import { cityFor, tiles } from "./city.js";
+import { cityFor, tiles, serviceDiceNames } from "./city.js";
 import { protect, release, continueHint } from "./notices.js";
 import {
   fateArt,
@@ -36,6 +36,15 @@ function summary(c, esc) {
       ? `<div class="serviceResult">${result}</div>`
       : "<strong>" + result + "</strong>";
   return `<span class="resultNote"><span class="resultValue" tabindex="0">${result}</span><span class="resultInfo" role="tooltip">${lines.map((x) => "<span>" + esc(x) + "</span>").join("")}</span></span>`;
+}
+function serviceArt(s, esc) {
+  if (s.dish)
+    return `<div class="mealArt" role="img" aria-label="${esc(s.dish)}" style="--scene:${(s.level - 1) * 20}%;--food:${(s.die - 1) * 20}%"><i></i></div>`;
+  if (s.hotelScene) {
+    const room = s.hotelScene === "room";
+    return `<div class="hotelArt" role="img" aria-label="${s.level} 级酒店${room ? "客房" : "大堂"}" style="background-position:${room ? 100 : 0}% ${(s.level - 1) * 25}%"></div>`;
+  }
+  return '<canvas class="venuePic" width="264" height="174"></canvas>';
 }
 const box = document.querySelector("#bulletin");
 let pending = [],
@@ -281,19 +290,13 @@ export function announce(g, p, esc, blocked = false) {
       target: s.target,
       explicit: s.target == null,
       receipt: true,
-      label: ["住宿骰", "购物骰", "施工骰", "研发骰", null, null, "学习骰"][
-        s.kind
-      ],
+      label: serviceDiceNames[s.kind],
       die: s.key === restoredService ? null : s.die,
       tone: 2,
-      building: s.dish ? null : s,
-      html: `${
-        s.dish
-          ? `<div class="hotelMeal" role="img" aria-label="${esc(s.dish)}" style="--scene:${(s.level - 1) * 20}%;--food:${(s.die - 1) * 20}%"><i></i></div><h2>${esc(s.dish)}</h2>`
-          : '<canvas class="venuePic" width="264" height="174"></canvas>'
-      }
-        <small>${esc(s.name)} · ${s.level} 级${esc(s.title)}${s.die ? " · 掷出 " + s.die + " 点" : ""}</small>
-        ${s.dish ? `<strong>${esc(s.headline)}</strong>` : `<h2>${esc(s.headline)}</h2>`}
+      building: s.dish || s.hotelScene ? null : s,
+      html: `${serviceArt(s, esc)}
+        <small>${esc(s.name)} · ${s.level} 级${esc(s.title)}${s.die ? " · " + serviceDiceNames[s.kind] + " " + s.die + " 点" : ""}</small>
+        <h2>${esc(s.headline)}</h2>
         <section class="visitReceipt">${summary(s, esc)}<p class="paid">${esc(s.payment)}</p></section>${continueHint}`,
     });
   }

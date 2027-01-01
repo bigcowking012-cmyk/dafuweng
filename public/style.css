@@ -6263,8 +6263,8 @@ html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
 #ranks:has(.rank:nth-child(7)) {max-height:49svh;overflow:auto;}
 #dialog .kinds:has(.kindTile:nth-child(7)) {grid-template-columns:repeat(4,minmax(0,1fr));}
 
-/* Room and dish are separate cells of the same 6 × 6 sprite sheet. */
-.hotelMeal {
+/* The dining hall and plated dish are separate cells of a 6 × 6 atlas. */
+.hotelArt, .mealArt {
   width: min(100%, 330px);
   height: clamp(100px, 25vh, 198px);
   margin: 0 auto 10px;
@@ -6274,7 +6274,14 @@ html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
   border: 3px solid var(--ink);
   background-color: #ffdb8a;
 }
-.hotelMeal::before, .hotelMeal i {
+.hotelArt {
+  width: min(100%, 330px, 44vh);
+  height: auto;
+  aspect-ratio: 5 / 3;
+  background-image: url("checkin.webp");
+  background-size: 200% 500%;
+}
+.mealArt::before, .mealArt i {
   content: "";
   position: absolute;
   background-image: var(--dining);
@@ -6283,13 +6290,13 @@ html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
   left: 50%;
   transform: translateX(-50%);
 }
-.hotelMeal { --dining: url("hotel.webp"); }
-.hotelMeal::before {
+.mealArt { --dining: url("dining.webp"); }
+.mealArt::before {
   width: 100%;
   bottom: -13%;
   background-position: var(--scene) 100%;
 }
-.hotelMeal i {
+.mealArt i {
   height: 85%;
   bottom: -4%;
   background-position: var(--food) var(--scene);

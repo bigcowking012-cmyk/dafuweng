@@ -23,7 +23,8 @@ import {
   fee,
   rent,
   salePrice,
-  hotelDish,
+  menuDish,
+  serviceDiceNames,
   contributors,
   parcel,
 } from "./city.js";
@@ -387,32 +388,37 @@ function commerce(t) {
   if (!t.lv)
     return `<h3>第一次建设时，你可以选一种建筑</h3><div class="uses">${businesses.map(([k, , desc], i) => `<div>${image(landmarkId(i, 1))}<b>${k} · ¥${feeRange({ ...t, kind: i, lv: 1 })}</b><small>${desc}</small></div>`).join("")}</div>`;
   const s = service(t.kind, t.lv);
-  const rows =
-    t.kind < 4 || t.kind === 6
-      ? Array.from({ length: 6 }, (_, j) => {
-          const d = j + 1,
-            q = service(t.kind, t.lv, d);
-          const effect =
-            q.odds ||
-            (t.kind === 6
-              ? "学习进度 +" + trainingPoints(t.lv, d) + " 点"
+  const rows = serviceDiceNames[t.kind]
+    ? Array.from({ length: 6 }, (_, j) => {
+        const d = j + 1,
+          q = service(t.kind, t.lv, d);
+        const effect =
+          q.odds ||
+          (t.kind === 6
+            ? "学习进度 +" + trainingPoints(t.lv, d) + " 点"
+            : t.kind === 5
+              ? menuDish(t.lv, d)
               : t.kind === 0
-                ? hotelDish(t.lv, d) +
-                  " · " +
-                  ["钟点房", "住 1 天", "住 2 天"][Math.floor(j / 2)]
+                ? ["钟点房", "住 1 天", "住 2 天"][Math.floor(j / 2)]
                 : d <= 4
                   ? "精装 60 天"
                   : q.wait + " 天后升级");
-          return line(
-            d + " 点 · " + serviceFee(t, d) + " 元",
-            effect + (q.cost ? " · 成本 " + q.cost : ""),
-          );
-        }).join("")
-      : "";
+        return line(
+          d + " 点 · " + serviceFee(t, d) + " 元",
+          effect + (q.cost ? " · 成本 " + q.cost : ""),
+        );
+      }).join("")
+    : "";
   return (
     `<h3>停在这里会发生什么？</h3><p>${businesses[t.kind][2]}</p>` +
     line("服务效果", s.info) +
-    (rows ? fold("service", "按骰点查看收费和结果", rows) : "")
+    (rows
+      ? fold(
+          "service",
+          t.kind === 5 ? "按点数查看菜单" : "按骰点查看收费和结果",
+          rows,
+        )
+      : "")
   );
 }
 export function inspect(g, t, p) {
