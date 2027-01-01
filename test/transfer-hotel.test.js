@@ -19,7 +19,7 @@ function fixture(kind = 0, lv = 3) {
   Object.assign(t, { owner: 0, kind, lv });
   return { g, t, owner, guest };
 }
-test("both entrances, all seven venues: roll, decline/reopen, pay once, then use the new tier", () => {
+test("both entrances, all seven venues: service once at arrival level before upgrading", () => {
   for (const kind of businesses.keys())
     for (const lv of [3, 4, 5]) {
       const { g, t, owner: p } = fixture(kind, lv);
@@ -35,19 +35,24 @@ test("both entrances, all seven venues: roll, decline/reopen, pay once, then use
       const cash = p.cash;
       assert(send("roll", 1));
       assert.equal(p.pos, gate);
+      if (kind) {
+        assert.equal(p.serviceNotice.level, lv);
+        assert(!upgradeOpen(g, p));
+        assert(!send("ready"));
+        assert(!send("build", 0));
+        assert(send("readLanding", p.landingReceipt));
+      } else assert(!p.serviceNotice);
       assert.equal(upgradeOpen(g, p), lv < 5);
       if (lv === 5) {
         assert(!send("build", 0));
         continue;
       }
-      assert(!p.serviceNotice);
       if (lv === 4) assert(send("decline", 0, p.pos));
       assert(send("build", 0));
       assert(!send("build", 0));
       assert.equal(t.lv, lv + 1);
       assert.equal(cash - p.cash, lv === 3 ? 6300 : 8400);
-      if (kind && lv === 3) assert.equal(p.serviceNotice.level, 4);
-      if (kind && lv === 4) assert.equal(p.serviceNotice.level, 4); // decline consumed today's visit
+      if (kind) assert.equal(p.serviceNotice.level, lv);
       const client = view(g, 0);
       assert.equal(client.board[t.parcel].lv, lv + 1);
     }

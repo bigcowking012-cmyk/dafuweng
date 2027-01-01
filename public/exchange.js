@@ -9,7 +9,10 @@ export const clearLot = (g, t) =>
   !g.players.some(
     (p) =>
       p.rentDue?.parts.some(([i]) => i === t.parcel) ||
-      p.pendingService === t.parcel,
+      (p.landingReceipt &&
+        t.owner === p.id &&
+        p.serviceNotice?.key === p.landingReceipt &&
+        p.serviceNotice.site === t.parcel),
   );
 
 const mark = (g, t) =>

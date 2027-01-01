@@ -1,4 +1,4 @@
-import { purchaseOpen } from "../public/game.js";
+import { purchaseOpen, upgradeOpen } from "../public/game.js";
 import { resting } from "../public/stays.js";
 import { exits, roads } from "../public/city.js";
 import { spawn } from "node:child_process";
@@ -112,11 +112,24 @@ test(
         );
       }
       for (const c of clients) {
-        const pos = c.data.g.players[c.data.id].pos;
-        if (purchaseOpen(c.data.g, c.data.g.players[c.data.id]))
+        const me = () => c.data.g.players[c.data.id];
+        const { pos } = me();
+        if (purchaseOpen(c.data.g, me())) {
           c.send("decline", { round, k: pos });
-        if (c.data.g.players[c.data.id].rentDue)
+          await until(() => me().declined);
+        }
+        if (me().rentDue) {
           c.send("rent", { round, n: 0 });
+          await until(() => !me().rentDue);
+        }
+        if (me().landingReceipt)
+          c.send("readLanding", { round, n: me().landingReceipt });
+        if (me().visit === "bank")
+          c.send("leaveBank", { round, n: me().bankSerial });
+        if (["market", "stock"].includes(me().visit))
+          c.send("leaveExchange", { round, n: pos, k: me().visit });
+        if (upgradeOpen(c.data.g, me()))
+          c.send("decline", { round, k: pos });
         c.send("ready", { round });
       }
       await until(() =>

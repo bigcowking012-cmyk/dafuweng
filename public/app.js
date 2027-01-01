@@ -103,6 +103,7 @@ import {
   buyRebate,
   nightReached,
   bankPending,
+  officePending,
   buildCost,
   propertyPending,
   purchaseOpen,
@@ -491,9 +492,27 @@ function cue(op, p = player()) {
   if (op === "buyItem" || op === "card" || (op === "roll" && p?.moveId))
     play("item");
 }
+let sentReceipt = "";
+function confirmRead() {
+  const key = player()?.landingReceipt;
+  if (!key) {
+    sentReceipt = "";
+    return;
+  }
+  if (sentReceipt === key || !readCards().includes(key) || g.sale || g.over)
+    return;
+  sentReceipt = key;
+  queueMicrotask(() => {
+    if (player()?.landingReceipt === key && !g.sale && !g.over)
+      action("readLanding", key);
+    else sentReceipt = "";
+  });
+}
 document.addEventListener("receiptChange", () => {
-  if (g && player())
-    controls(player(), g.board[parcel(player().pos, player())]);
+  if (!g || !player()) return;
+  confirmRead();
+  controls(player(), g.board[parcel(player().pos, player())]);
+  if (!receiptPending()) offer();
 });
 function action(op, n, k, quote) {
   if (showcase) return;
@@ -620,6 +639,7 @@ function join(id, key) {
       cue(m.accepted, m.g?.players[m.id]);
     }
     if (m.error) {
+      sentReceipt = "";
       financeAck(null, null, m.error);
       if (financePage(popup)) refresh();
       pendingTurn = "";
@@ -744,6 +764,8 @@ function offer() {
     key = landingKey(),
     building = upgradeOpen(g, p);
   if (
+    p.landingReceipt ||
+    (building && receiptPending()) ||
     (mandatory(p, g) && !bankPending(g, p, serverTime())) ||
     (!building && !purchaseOpen(g, p, serverTime())) ||
     inMotion() ||
@@ -941,6 +963,7 @@ function controls(p, t) {
   const hotel = resting(g, p);
   const waiting = !!pendingTurn || inMotion();
   const blocked = awaitingPurchase(p);
+  const upgradeDue = !p.declined && upgradeOpen(g, p);
   let driveToggle = "";
   let main = "",
     extras = "";
@@ -1020,10 +1043,14 @@ function controls(p, t) {
         icon("check") + "结束回合",
         "ready",
         remind ? "ok pulse" : "ok",
-        blocked || receiptPending(),
+        blocked ||
+          receiptPending() ||
+          !!p.landingReceipt ||
+          officePending(p) ||
+          upgradeDue,
       );
-      if (blocked)
-        hint = upgradeOpen(g, p)
+      if (blocked || upgradeDue)
+        hint = upgradeDue
           ? "请先建设、升级或取消"
           : "请先购买或取消，再结束回合";
       else if (p.declined && !p.managed)
@@ -1413,8 +1440,11 @@ function render(initial) {
   );
   html("#friends", icon("friends") + (code ? "房间信息" : "好友联机"));
   const fresh = resetMap;
-  if (fresh) closePanels();
-  if (fresh) resetCards(g, p, code, initial?.seen);
+  if (fresh) {
+    closePanels();
+    sentReceipt = "";
+    resetCards(g, p, code, initial?.seen);
+  }
   eventBar(g, p, esc);
   updateMap(g, me, resetMap);
   resetMap = false;
@@ -1688,6 +1718,7 @@ function visitPrompt() {
   )
     close();
   announce(g, p, esc, inMotion() || !!p.choice);
+  confirmRead();
   if (inMotion() || p.choice) return;
   if (p.rentDue) {
     if (popup !== "rent") open("rent");
@@ -1701,6 +1732,7 @@ function visitPrompt() {
     interrupted = null;
   if (
     !p.visit ||
+    p.officeDone ||
     p.visit === "insurance" ||
     p.ready ||
     g.over ||
@@ -1998,14 +2030,14 @@ function refresh() {
           .join(
             "和",
           )}。路过银行、证券交易所或工厂交易所时，你会停下来办事，办完再走剩下的步数。存取成功就会离开。想贷款要正好停在银行，先办贷款再存取。现金或存款欠了钱，先用另一个账户里的钱补。</p>
-<p>道具商城要停下才能逛，每次有 3～5 件商品，只收现金。地上的道具和礼包也要停下才能捡。停在${g.board.find((t) => t.office === "insurance").name}的海湾保险，先处理房产，再自动掷骰投保，每点保 ${rules.insuranceDays} 天，花 ${rules.insuranceDays * rules.premium} 元现金。赔款存入银行。</p>
+<p>道具商城要停下才能逛，每次有 3～5 件商品，只收现金。地上的道具和礼包也要停下才能捡。停在${g.board.find((t) => t.office === "insurance").name}的海湾保险，先买地或交租，再自动掷骰投保，每点保 ${rules.insuranceDays} 天，花 ${rules.insuranceDays * rules.premium} 元现金。赔款存入银行。</p>
 <p>点道具看用法。走完后，有些移动道具可以先选好，下次掷骰时自动用，也可以提前取消。移动道具和车辆加成只能选一种。</p>
 <p>住院、被拘留或住酒店时，还能收租、买卖股票和使用不影响移动的道具。墙上的电视会直播其他玩家在棋盘上的行动。点一下放大，再点画面缩小。想自己看别处，点「查看地图」。</p>
 <h3>买地和收租</h3>
 <p>先决定买不买地，才能手动结束回合。普通地先取消，结束回合前还可以点右下角的购买按钮。遇到银行等同格业务，取消后就去办事，这次不能回头买地。</p>
 <p>点购买先扣底价。${joinSeconds} 秒内有人抢同一块地，就有 ${bidSeconds} 秒各自秘密报价。没买到的人全额退款。即使已点结束回合，也要留意竞价提示。</p>
 <p>产权定下来才开始收租。你停在别人的住宅地上，脚下这块付全租，同一条街上同一位房东的其他住宅各付半租。你付现金，房东收进银行。</p>
-<p>普通住宅地没盖房也收租。大型用地临街占两格，买地时不用选建筑，等下次停在任一格才能开业。开业前不收费，开业后想换生意要用改建卡。两种地产都能升到 5 级。</p>
+<p>普通住宅地没盖房也收租。大型用地临街占两格，买地时不用选建筑，等下次停在任一格才能开业。开业前不收费，开业后想换生意要用改建卡。两种地产都能升到 5 级。停在自己的地上，先办业务再升级。新开的店下次停留才提供服务。自家酒店免房费，不掷住宿骰。</p>
 <p>鼠标移到房产或设施上看简要信息，点击看详情。点击左下角「小地图」可切换地图显示方式，按住 Tab 暂看租金，点排行里的金额查资产。</p>
 <h3>公开拍卖</h3>
 <p>拍卖开始前有 5 秒准备时间。每次加价至少 100 元，有人出价就重新叫价。连喊三次没人加价，最高价成交。</p>
@@ -2237,6 +2269,12 @@ function leaveOffice() {
   close();
   if (visiting && p.remaining) action("resume", p.pos);
   else if (visiting && p.visit === "bank") action("leaveBank", p.bankSerial);
+  else if (
+    visiting &&
+    officePending(p) &&
+    ["market", "stock"].includes(p.visit)
+  )
+    action("leaveExchange", p.pos, p.visit);
 }
 dlg.addEventListener("input", ({ target }) => {
   if (
@@ -2500,7 +2538,7 @@ function click(e) {
       refresh();
       return;
     }
-    if (popup === "bank")
+    if (financePage(popup))
       return mandatory(player(), g) ? undefined : leaveOffice();
     if (g.over && ["paper", "news", "saves"].includes(popup)) open("result");
     else close();
@@ -2601,7 +2639,7 @@ dlg.addEventListener("cancel", (e) => {
     e.preventDefault();
     return;
   }
-  if (popup === "bank") {
+  if (financePage(popup)) {
     e.preventDefault();
     return leaveOffice();
   }

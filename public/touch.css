@@ -768,3 +768,157 @@ body[data-ui=small] {--hudSize:.81;--panelSize:.87}
   #receipt .detail {overflow:hidden}
   #receipt .continueHint {clear:both}
 }
+
+/* Spacing controls stay the same size as the player compares settings. */
+#audioControls .uiSizes {padding:0 0 9px;margin:0 0 8px}
+#audioControls .uiSizes .sizeOptions {margin-top:4px;padding:3px}
+#audioControls .uiSizes button {min-height:37px;padding:2px 5px}
+@media (max-height:470px) and (min-width:540px) {
+  #audioControls:popover-open {grid-template-rows:auto auto auto auto auto;gap:4px 12px;padding:9px}
+  #audioControls > .uiSizes {grid-column:1;grid-row:auto;align-self:start;margin:0;padding:0}
+  #audioControls > .uiSizes:nth-child(1) {grid-row:1}
+  #audioControls > .uiSizes:nth-child(2) {grid-row:2}
+  #audioControls > .uiSizes:nth-child(3) {grid-row:3}
+  #audioControls > .uiSizes .sizeOptions {margin:0}
+  #audioControls > #motionButton {margin:3px 0;align-self:center}
+}
+
+/* No zoom here. The scale picker above remains the only source of font scaling. */
+.deckView[data-buttons=tight] {
+  --keyH:44px;
+  --keyGap:4px;
+  --mainW:126px;
+  --navW:94px;
+  --frameH:51px;
+}
+.deckView[data-buttons=mini] {
+  --keyH:40px;
+  --keyGap:2px;
+  --mainW:110px;
+  --navW:86px;
+  --frameH:46px;
+}
+body.deckView[data-ui][data-buttons]:not([data-buttons=normal]) {
+  #funds {padding:2px 5px;gap:var(--keyGap)}
+  #funds .balances {gap:0;line-height:1.1}
+  #funds .balances > span + span {padding-top:1px}
+  #rail {gap:var(--keyGap);padding:2px;border-radius:13px}
+  #rail :is(#rankKey,#feedKey) {min-height:var(--keyH);gap:0}
+  #camera {gap:0;padding:1px;border-radius:12px}
+  #camera button {min-height:var(--keyH);padding:2px 5px}
+  #controls .turnBar, #controls .turnBar:has(.driveSlot) {
+    gap:var(--keyGap);
+    padding:1px 2px 2px;
+    border-radius:14px;
+    height:var(--frameH);
+    button, .driveSlot {height:var(--keyH);min-height:var(--keyH);border-radius:10px}
+    .primary > button {min-height:var(--keyH);padding:1px 3px;gap:3px}
+    .extras {gap:var(--keyGap)}
+    .extras button {padding:2px 7px;min-height:var(--keyH)}
+    .actionHint {padding:3px 7px;line-height:1.25}
+  }
+  :is(#system,#account,#agenda,#offer) button,
+  #dialog :is(.full,.bankNav button,.finTabs button,.shortcut13 button) {
+    padding-block:3px;min-height:var(--keyH);
+  }
+  #dialog .head .x {padding:0;width:var(--keyH);height:var(--keyH);min-height:0}
+  @media (min-width:741px) and (min-height:541px) {
+    #funds canvas {width:var(--keyH);height:var(--keyH)}
+    #menuKey,.top #bar {padding:3px 9px;min-height:var(--keyH)}
+    #controls .turnBar {
+      .primary {width:calc(var(--mainW) + 26px)}
+      button {padding:1px 6px}
+      .paperButton {width:70px}
+      [data-cmd=items] {width:98px}
+    }
+  }
+  @media (max-width:740px), (max-height:540px) {
+    --dock:var(--frameH);
+    #funds,#menuKey,.top #bar {height:calc(var(--keyH) + 3px);min-height:0;padding-block:1px;border-radius:11px}
+    #funds canvas {width:calc(var(--keyH) - 6px);height:calc(var(--keyH) - 6px)}
+    #funds .balances > span {min-width:94px;gap:3px}
+    #menuKey {width:var(--keyH);gap:0;line-height:1.15}
+    .top #bar {right:calc(var(--right) + var(--keyH) + 6px);padding-inline:5px}
+    #rail {--rail:var(--keyH)}
+    .top #bar #today .harborSky {height:22px;width:33px}
+    #camera {height:var(--frameH)}
+    #controls .turnBar {
+      .primary {flex:0 1 var(--mainW);width:var(--mainW)}
+      :is(.paperButton,[data-cmd=items]) {width:var(--keyH);padding:0}
+      .driveSlot {width:64px;flex:none}
+      .driveSlot button {padding:0 1px}
+    }
+  }
+  @media (max-width:740px) and (min-height:541px) {
+    #rail {top:calc(var(--safeTop) + var(--keyH) + 11px)}
+  }
+  @media (max-width:659px) {
+    #camera {
+      bottom:var(--bottom);width:var(--navW);
+      button,#radar,[data-cmd=focus] {flex:1;min-width:0;padding:0}
+      #radar {font-size:0;gap:0}
+      #radar svg:first-child {width:23px;height:23px}
+    }
+    #chart {bottom:calc(var(--bottom) + var(--frameH) + 9px)}
+    #controls .turnBar, #controls .turnBar:has(.driveSlot) {
+      left:auto;
+      width:max-content;
+      max-width:calc(100% - var(--right) - var(--left) - var(--navW) - 6px);
+      .extras,.actionHint {right:0;bottom:calc(100% + 8px);max-width:calc(100% + var(--navW))}
+      &:has(.extras) .actionHint {bottom:calc(100% + var(--keyH) + 14px)}
+    }
+    #viewport.indoors #viewRoom {bottom:var(--bottom);height:var(--frameH);width:var(--navW);padding:2px}
+  }
+  @media (max-width:414px) {
+    #controls .turnBar:has(.driveSlot) .primary :is(svg,.die) {display:none}
+  }
+  @media (max-width:374px) {
+    #controls .turnBar {
+      .driveSlot {width:51px}
+      .driveWord,.primary :is(svg,.die) {display:none}
+    }
+  }
+}
+
+.deckView[data-panels=tight] {--inset:10px;--spacing:7px}
+.deckView[data-panels=mini] {--inset:7px;--spacing:4px}
+.deckView[data-ui]:is([data-panels=tight],[data-panels=mini]) {
+  :is(#account,#system,#ranks,#news,#agenda,#chart,#proposal,#offer) {
+    padding:var(--inset);gap:var(--spacing);border-radius:14px;
+  }
+  :is(#account,#agenda,#system,#offer) :is(.links,.walletActions,.prices,.offerhead,.actions) {gap:var(--spacing);margin-block:var(--spacing)}
+  #dialog[open]:not([data-page=bank],[data-page=stock],[data-page=market]) {
+    padding:var(--inset);
+    > .head {
+      top:calc(-1 * var(--inset));
+      margin:calc(-1 * var(--inset)) calc(-1 * var(--inset)) var(--spacing);
+      padding:var(--spacing) var(--inset);
+    }
+  }
+  #dialog :is(.mapPicker,.roleGrid,.kinds,.bankNav,.quick13,.keep13,.shortcut13,.finTabs,.goodsInfo,.goodsGrid) {gap:var(--spacing)}
+  #dialog :is(.bankNav,.bankBody,.finFoot,.walletPair>div,.mapPicker label,.kindTile) {padding:var(--spacing) var(--inset)}
+  #dialog :is(.quote,.seatPicker,.walletPair,.line13,.figures) {margin-block:var(--spacing)}
+  dialog:is(#bulletin,#intro,#receipt)[open] {--noticePad:var(--inset);padding:var(--noticePad)}
+  :is(#bulletin,#intro,#receipt) :is(p,h2,.visitReceipt,.continueHint) {margin-block:var(--spacing)}
+}
+@media (max-width:370px) {
+  body.deckView[data-ui=standard][data-buttons]:not([data-buttons=normal]):has(.driveSlot) {
+    #camera {bottom:calc(var(--bottom) + var(--frameH) + 9px)}
+    #chart {bottom:calc(var(--bottom) + var(--frameH) * 2 + 18px)}
+    #controls .turnBar:has(.driveSlot) {
+      max-width:calc(100% - var(--right) - var(--left));
+      .extras,.actionHint {max-width:calc(100vw - var(--navW) - 30px)}
+    }
+  }
+}
+/* A single-column ticket needs no blank rail below the order. Let the
+   existing scroll area shrink only when the ticket outgrows the viewport. */
+@media (max-width:709px) and (min-height:541px) {
+  .deckView[data-panels]:not([data-panels=normal]) #dialog[open]:is([data-page=bank],[data-page=stock],[data-page=market]) {
+    height:fit-content;
+    max-height:var(--usable);
+    .bankBody,.exBody {flex:1 1 auto}
+    .exBody,.exMain {gap:var(--spacing)}
+    .ticket .commit13 {margin-bottom:var(--spacing)}
+  }
+}

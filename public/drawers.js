@@ -26,36 +26,47 @@ export function dismissOnMap() {
 // CSS pixels describe available space more reliably than the panel's pixel density.
 // Never zoom the game canvas or its input coordinate system.
 function initSize(redraw) {
-  const sizes = [...document.querySelectorAll(".uiSizes [data-size]")];
   const phone = matchMedia("(max-width: 740px), (max-height: 540px)");
   const narrow = matchMedia("(max-width: 659px)");
   const overview = document.querySelector('#camera [data-cmd="overview"]');
-  const key = "bay-ui-size";
-  let choice;
-  try {
-    const saved = localStorage.getItem(key);
-    if (sizes.some((b) => b.dataset.size === saved)) choice = saved;
-  } catch {}
-
+  // Keep font scale and the two kinds of spacing independent. An unset
+  // preference follows the viewport, including after a rotation.
+  const groups = [
+    ["size", "ui", "compact", "standard"],
+    ["buttons", "buttons", "tight", "normal"],
+    ["panels", "panels", "tight", "normal"],
+  ].map(([key, attr, mobile, desktop]) => {
+    const buttons = [...document.querySelectorAll(`.uiSizes [data-${key}]`)];
+    const storage = "bay-ui-" + key;
+    let choice;
+    try {
+      const saved = localStorage.getItem(storage);
+      if (buttons.some((b) => b.dataset[key] === saved)) choice = saved;
+    } catch {}
+    for (const b of buttons)
+      b.addEventListener("click", () => {
+        choice = b.dataset[key];
+        applySize();
+        try {
+          localStorage.setItem(storage, choice);
+        } catch {}
+      });
+    return () => {
+      const value = choice ?? (phone.matches ? mobile : desktop);
+      document.body.dataset[attr] = value;
+      for (const b of buttons)
+        b.setAttribute("aria-pressed", String(b.dataset[key] === value));
+    };
+  });
   function applySize() {
-    const size = choice ?? (phone.matches ? "compact" : "standard");
-    document.body.dataset.ui = size;
-    for (const b of sizes)
-      b.setAttribute("aria-pressed", String(b.dataset.size === size));
-    if (narrow.matches && size !== "standard")
+    groups.forEach((apply) => apply());
+    const { ui: size, buttons } = document.body.dataset;
+    if (narrow.matches && (size !== "standard" || buttons !== "normal"))
       document.getElementById("labels").before(overview);
     else document.querySelector('#camera [data-cmd="focus"]').before(overview);
     if (current === "chart") redraw();
   }
 
-  for (const button of sizes)
-    button.addEventListener("click", () => {
-      choice = button.dataset.size;
-      applySize();
-      try {
-        localStorage.setItem(key, choice);
-      } catch {}
-    });
   phone.addEventListener("change", applySize);
   narrow.addEventListener("change", applySize);
   applySize();

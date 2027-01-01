@@ -46,6 +46,7 @@ test("bank stop cannot close or borrow until cash is covered, or deposit is exha
     }
     assert.equal(p.cash, bank - 2000);
     assert(p.declined);
+    if (p.visit) assert(send("leaveBank", p.bankSerial));
     assert(send("ready"));
   }
 });
@@ -208,6 +209,7 @@ test("a bank visit covers overdrawn deposits only to the extent positive cash pe
     assert.deepEqual([p.cash, p.bank], [cash - n, n - 800]);
     assert(!send("transfer", -1));
     assert(p.declined);
+    if (p.visit) assert(send("leaveBank", p.bankSerial));
     assert(send("ready"));
   }
 });

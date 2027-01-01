@@ -48,14 +48,17 @@ for (const site of [5, 50]) {
         t.owner = owner;
         if (owner === 1) give(p, cards.free_pass);
         assert(send("roll", 1));
-        assert(bankPending(g, p));
-        assert(!send("transfer", -100));
-        assert(!send("loan"));
-        assert(!send("leaveBank", p.bankSerial));
-        if (owner === 1) assert(send("rent", 1));
-        else assert(send("decline", 0, site));
+        if (owner !== 0) {
+          assert(bankPending(g, p));
+          assert(!send("transfer", -100));
+          assert(!send("loan"));
+          assert(!send("leaveBank", p.bankSerial));
+          if (owner === 1) assert(send("rent", 1));
+          else assert(send("decline", 0, site));
+        } else assert(!send("build", 0));
         assert(!bankPending(g, p));
         assert(send("transfer", 100));
+        if (owner === 0) assert(send("build", 0));
         assert(!send("transfer", -50));
         assert(!send("leaveBank", p.bankSerial + 1));
         assert(!send("leaveBank", p.bankSerial));
@@ -91,9 +94,11 @@ for (const site of [5, 50]) {
         const { p, t, send } = setup(site);
         t.owner = 0;
         assert(send("roll", 1));
+        assert(!send("build", 0));
+        assert(send("loan"));
+        if (p.visit) assert(send("leaveBank", p.bankSerial));
         assert(send("build", 0));
         assert.equal(t.lv, 1);
-        assert(send("loan"));
         assert.equal(p.bankSerial, 1);
       }
       {

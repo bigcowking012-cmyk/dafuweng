@@ -196,7 +196,10 @@ function progress(r, force = false) {
     return;
   }
   if (r.grace && now >= r.grace) {
-    for (const p of g.players) p.ready = true;
+    for (const p of g.players) {
+      if (!p.ready) autoFinish(g, p, now);
+      p.ready = true;
+    }
     r.grace = 0;
   }
   if (force || (r.until && now >= r.until)) {
@@ -426,7 +429,15 @@ wss.on("connection", (ws, req) => {
         progress(r);
       if (
         r.grace &&
-        !["bid", "buy", "build", "ready", "decline", "drive"].includes(a.op)
+        ![
+          "bid",
+          "buy",
+          "build",
+          "ready",
+          "decline",
+          "drive",
+          "readLanding",
+        ].includes(a.op)
       )
         return err("本轮仅可处理落点");
       if (
