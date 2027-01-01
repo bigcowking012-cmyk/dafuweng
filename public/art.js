@@ -231,7 +231,7 @@ export function draw(c) {
     // The first-build cards have less room than a plot. Trim only the sky
     // and side margins here, keeping the scale consistent in upgrade previews.
     if (!isNaN(+k) && +l === 1 && c.closest(".kinds,.uses"))
-      ctx.drawImage(pic, 34, 38, 284, 188, 0, 0, 264, 174);
+      ctx.drawImage(pic, 56, 66, 240, 158, 0, 0, 264, 174);
     else ctx.drawImage(pic, 0, 0, 264, 174);
   } else if (a.startsWith("hero")) {
     use(c, 100, 100);
