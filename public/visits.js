@@ -1,3 +1,4 @@
+import { repay } from "./banking.js";
 import { addCoverage } from "./insurance.js";
 import { charge, shelfItem } from "./gear.js";
 import { take, deck, weightedCard, rarity, give, shopPrices } from "./deck.js";
@@ -20,9 +21,6 @@ export const rules = {
   refill: 2,
   premium: 30,
   insuranceDays: 5,
-  loan: 3000,
-  repayment: 3150,
-  term: 10,
 };
 export function refill(g) {
   const { tiles } = cityFor(g);
@@ -51,6 +49,7 @@ export function refill(g) {
 }
 const pools = [0, 1, 2].map((tier) => deck.filter((c) => c.tier === tier));
 export function enterOffice(p, office) {
+  delete p.privateBank;
   p.visit = office;
   delete p.officeDone;
   if (office === "bank") {
@@ -111,9 +110,17 @@ export function study(g, p) {
       (passed ? "升至" + degrees[p.degree] : "保留 " + points + " 点进度"),
   );
 }
+function pickup(g, p) {
+  if (openBox(g, p, p.pos) && p.net) {
+    take(p, "net");
+    p.net = false;
+    record(g, p, "捞捞网 · 已捞到");
+  }
+}
 export function advance(g, p, now, skip = false) {
   const { tiles } = cityFor(g);
   p.visit = null;
+  delete p.privateBank;
   p.segmentStart = p.pos;
   p.route = [];
   while (p.remaining) {
@@ -134,12 +141,27 @@ export function advance(g, p, now, skip = false) {
       p.remaining = 0;
       record(g, p, "路口刹车 · 明天可选方向");
     }
-    if (p.net && p.remaining && openBox(g, p, p.pos)) {
-      take(p, "net");
-      p.net = false;
-      record(g, p, "捞捞网 · 已收网");
-    }
+    if (p.net && p.remaining) pickup(g, p);
     const office = tiles[p.pos].office;
+    const t = g.board[tiles[p.pos].parcel];
+    if (!skip && t.big && t.kind === 7 && t.lv && t.owner >= 0 && !p.stay) {
+      const next = exits(p);
+      const endsHere =
+        p.remaining === 1 &&
+        next.length === 1 &&
+        tiles[next[0]].parcel === t.parcel;
+      if (!endsHere && p.bankPass !== t.parcel) {
+        enterOffice(p, "bank");
+        p.privateBank = {
+          site: t.parcel,
+          name: t.brand,
+          owner: t.owner,
+          level: t.lv,
+        };
+        p.bankPass = t.parcel;
+        break;
+      }
+    } else delete p.bankPass;
     if (skip && p.nav && p.remaining && exits(p).length > 1) p.nav = false;
     if (skip && p.remaining && office === "bank") coverDebt(g, p);
     if (
@@ -157,19 +179,36 @@ export function advance(g, p, now, skip = false) {
     }
   }
   if (p.remaining) return;
-  if (p.net) {
-    if (p.netDay === g.round) p.active = false;
-    p.net = false;
-    record(g, p, "空网 · 已退回捞捞网");
+  if (p.moveId === "stay") {
+    const t = g.board[tiles[p.pos].parcel];
+    if (t.big && t.kind === 7 && t.lv && t.owner >= 0) {
+      enterOffice(p, "bank");
+      p.privateBank = {
+        site: t.parcel,
+        name: t.brand,
+        owner: t.owner,
+        level: t.lv,
+      };
+    }
   }
+  delete p.bankPass;
   p.landedAt = now;
-  openBox(g, p, p.pos);
+  if (p.moveId !== "stay") pickup(g, p);
   const site = p.pos,
     t = g.board[tiles[site].parcel];
   if (tiles[site].base === "school") study(g, p);
   if (tiles[site].base === "charge") charge(g, p);
   if (tiles[site].base === "fate") fate(g, p, now);
-  else land(g, p);
+  else if (land(g, p)) {
+    fate(g, p, now);
+    const story = p.journal?.find(
+      (c) => c.key === p.fate.key || c.key.startsWith(p.fate.key + "/"),
+    );
+    if (story) {
+      story.bath = true;
+      if (!p.auto) p.landingReceipt = story.key;
+    }
+  }
   progress(g, p, t);
   p.lastTrip = {
     day: g.round,
@@ -201,33 +240,9 @@ export function insure(g, p) {
   record(g, p, message, p.name + "在海湾保险办好了保险。");
   return true;
 }
-export function borrow(g, p) {
-  if (p.visit !== "bank" || p.remaining || p.loan) return false;
-  p.loan = { due: g.round + rules.term, amount: rules.repayment };
-  post(g, p, rules.loan, 0, "银行贷款到账", "贷款");
-  record(
-    g,
-    p,
-    "贷款到账 +" +
-      rules.loan +
-      " · 第 " +
-      p.loan.due +
-      " 天偿还 " +
-      rules.repayment,
-  );
-  return true;
-}
 export function closeDay(g) {
   for (const p of g.players) {
-    if (p.loan?.due === g.round) {
-      post(g, p, -p.loan.amount, 0, "自动偿还贷款", "贷款");
-      record(
-        g,
-        p,
-        "银行已从你的现金中扣除 " + p.loan.amount + " 元，贷款还清了。",
-      );
-      p.loan = null;
-    }
+    if (p.loan?.due === g.round) repay(g, p, 0, true);
     p.injuries = [];
   }
 }

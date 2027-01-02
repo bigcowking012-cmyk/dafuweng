@@ -1,3 +1,4 @@
+import { businessName } from "./city.js";
 import {
   pack,
   unpack,
@@ -152,7 +153,7 @@ let g,
   reconnect,
   name = "",
   grace = false;
-const player = () => g.players[me],
+const player = () => g?.players[me],
   dlg = $("#dialog");
 let notice,
   bagIndex = -1,
@@ -411,6 +412,7 @@ $("#saveFile").onchange = async (e) => {
 };
 
 function solo(limit = defaultDays, mapId = soloMap, saved = null) {
+  $("#startBay")?.remove();
   autoActive = false;
   replaceOnPlay = true;
   pausedDay = 0;
@@ -701,6 +703,7 @@ function join(id, key) {
       if (first || (popup !== "tile" && !reading())) close();
       if (first) resetMap = true;
     }
+    $("#startBay")?.remove();
     g = m.g;
     render();
     if (kept === false) toast("浏览器无法保存座位，请保留此标签页。");
@@ -723,13 +726,55 @@ function join(id, key) {
     }
   };
 }
+function invitation() {
+  if (
+    ["localhost", "[::1]", "0.0.0.0"].includes(location.hostname) ||
+    /^127\./.test(location.hostname)
+  )
+    return "";
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set("room", code);
+  return url.href;
+}
+async function copyInvitation() {
+  const url = invitation(),
+    box = $("#inviteManual");
+  if (!url) {
+    box.textContent =
+      "房间 " +
+      code +
+      " · 当前是本机地址。请用朋友能访问的局域网或公网地址打开，再复制邀请。";
+    return;
+  }
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      toast("已复制邀请链接");
+      return;
+    }
+  } catch {}
+  if (!box.isConnected) return;
+  const field = document.createElement("textarea");
+  field.readOnly = true;
+  field.value = url;
+  field.setAttribute("aria-label", "邀请链接");
+  box.replaceChildren("房间 " + code + " · 请选中链接复制，手机可长按", field);
+  field.focus();
+  field.select();
+  field.setSelectionRange(0, url.length);
+  try {
+    if (document.execCommand("copy")) {
+      box.replaceChildren();
+      toast("已复制邀请链接");
+    }
+  } catch {}
+}
 function leave() {
   clearTimeout(reconnect);
   const old = ws;
   ws = null;
   old?.close(4000);
-  history.replaceState(null, "", location.pathname);
-  solo();
+  location.replace(location.pathname);
 }
 // The instant action stays in the control bar. Only the optional prompt waits
 // for the local pawn, and never interrupts another player's actions.
@@ -777,7 +822,7 @@ function offer() {
   const signature = [
     key,
     salePrice(g, t),
-    p.active,
+    p.net,
     p.cash,
     a?.end,
     t.lv,
@@ -791,20 +836,18 @@ function offer() {
   const initial = building && t.big && !t.lv;
   const next = building && !initial ? upgradeQuote(g, t) : 0;
   const title =
-    building && t.big && !initial
-      ? t.name + " · " + businesses[t.kind][0]
-      : t.name;
+    building && t.big && !initial ? t.name + " · " + businessName(t) : t.name;
   const copy = t.ask
     ? "买下后保留 " +
       t.lv +
       " 级" +
-      (t.big ? (t.lv ? businesses[t.kind][0] : "大型地皮") : levels[t.lv])
+      (t.big ? (t.lv ? businessName(t) : "大型地皮") : levels[t.lv])
     : building
       ? (t.lv === 0
           ? "地皮"
           : t.big
             ? t.lv
-              ? businesses[t.kind][0]
+              ? businessName(t)
               : "大型地皮"
             : levels[t.lv]) +
         " " +
@@ -833,11 +876,19 @@ function offer() {
   const change =
     building && !initial
       ? '<div class="change">' +
-        (t.big ? "访客服务费" : "整街租金") +
+        (t.kind === 7 ? "存取上限" : t.big ? "访客服务费" : "整街租金") +
         " " +
-        (t.big ? feeRange(t) : money(rent(t, g))) +
+        (t.kind === 7
+          ? money(t.lv * 5000)
+          : t.big
+            ? feeRange(t)
+            : money(rent(t, g))) +
         " → " +
-        (t.big ? feeRange({ ...t, lv: t.lv + 1 }) : money(next)) +
+        (t.kind === 7
+          ? money((t.lv + 1) * 5000)
+          : t.big
+            ? feeRange({ ...t, lv: t.lv + 1 })
+            : money(next)) +
         "</div>"
       : "";
   const art =
@@ -988,9 +1039,15 @@ function controls(p, t) {
       code &&
       !seconds &&
       host === me &&
+      seats.some((s, i) => !s.online && !g.players[i].ready) &&
       seats.every((s, i) => !s.online || g.players[i].ready) &&
       !Object.keys(g.auctions).length
-        ? btn("跳过离线玩家", "skip", "gold")
+        ? btn(
+            skipWait() ? "等重连 " + skipWait() + " 秒" : "跳过离线玩家",
+            "skip",
+            "gold",
+            !!skipWait(),
+          )
         : btn(
             (!code || finished === g.players.length
               ? "结算中 · "
@@ -1011,7 +1068,13 @@ function controls(p, t) {
     );
   else if (p.rentDue) main = btn("处理过路费", "rent", "gold");
   else if (p.remaining) {
-    label = (offices[p.visit] || "导航") + " · 还剩 " + p.remaining + " 步";
+    label =
+      ((p.visit === "bank" && p.privateBank?.name) ||
+        offices[p.visit] ||
+        "导航") +
+      " · 还剩 " +
+      p.remaining +
+      " 步";
     if (p.visit === "navigate") main = btn("选择方向", "navigate", "gold");
     else {
       extras = btn("办理业务", p.visit);
@@ -1049,7 +1112,10 @@ function controls(p, t) {
       );
     } else {
       if (p.visit && p.visit !== "insurance" && !blocked)
-        extras += btn(offices[p.visit], p.visit);
+        extras += btn(
+          (p.visit === "bank" && p.privateBank?.name) || offices[p.visit],
+          p.visit,
+        );
       if (!blocked && !hotel) extras += choices(p);
       main = btn(
         icon("check") + "结束回合",
@@ -1580,9 +1646,9 @@ function salePanel() {
     s.source === "vacant_land_auction"
       ? "市里拍卖空地，所有人都能出价。"
       : s.seized
-        ? `市里已按估价的 ${s.source === "debt_purchase" ? 75 : 50}% 给 ${owner} 的银行账户转了 ${money(s.base)}。拍卖款归市里。`
+        ? `市里已按估价的 ${s.pct}% 给 ${owner} 的银行账户转了 ${money(s.base)}。拍卖款归市里。`
         : `拍卖款全部存入业主 ${owner} 的银行账户。`;
-  el.innerHTML = `<small>${cause(g, s)} · ${sources[s.source]}</small><h3>${t.name} · ${t.big ? (t.lv ? businesses[t.kind][0] : "大型地皮") : levels[t.lv]} ${t.lv} 级</h3>
+  el.innerHTML = `<small>${cause(g, s)} · ${sources[s.source]}</small><h3>${t.name} · ${t.big ? (t.lv ? businessName(t) : "大型地皮") : levels[t.lv]} ${t.lv} 级</h3>
  <p>${payment}<br>估值 ${fmt(s.value)} · 起拍 ${fmt(s.base)}</p>
  <div class="high">${s.high ? esc(g.players[s.leader].name) + " 领先" : "还没人出价"}<strong>${money(s.high || s.base)}</strong></div>
  <p>${["等待叫价", "一次", "两次"][s.calls]} · <b data-time="${s.next}"></b> 后${s.calls === 2 ? "三次落槌" : "叫价"}<br>可用现金 ${fmt(cash)} · 最低报价 ${fmt(price)}</p>${bid}`;
@@ -1593,7 +1659,21 @@ function salePanel() {
   clock();
 }
 let warnedRound = "";
+function skipWait() {
+  const end = Math.max(
+    0,
+    ...seats.map((s, i) => (!s.online && !g.players[i].ready ? s.skipAt : 0)),
+  );
+  return Math.max(0, Math.ceil((end - serverTime()) / 1000));
+}
 function clock() {
+  const skip = $('[data-cmd="skip"]');
+  if (skip && g) {
+    const wait = skipWait();
+    skip.disabled = wait > 0;
+    skip.textContent = wait ? "等重连 " + wait + " 秒" : "跳过离线玩家";
+  }
+
   const urgent = !!(
     code &&
     seconds &&
@@ -1817,7 +1897,7 @@ function refresh() {
   if (popup === "saves" && !code) return showSaves();
   welcoming = false;
   let p = player(),
-    off = p?.ready || g.over || (code && grace);
+    off = p?.ready || g?.over || (code && grace);
   if (popup === "construct") buildingPanel(p);
   if (financePage(popup)) financePanel(g, p, off, panel);
   if (popup === "tile") tilePanel();
@@ -1854,6 +1934,9 @@ function refresh() {
     panel(
       "动态效果",
       preferences(!code && !ws && !g.over, diceGranted) +
+        (!code && location.protocol !== "file:"
+          ? btn("返回主菜单", "mainMenu", "full")
+          : "") +
         (!code && !ws && diceGranted && !g.over
           ? btn("单人调试 · 领取第二批道具", "tryGear", "full gold")
           : ""),
@@ -1936,7 +2019,7 @@ function refresh() {
       amount = build ? cost(t) : salePrice(g, t),
       initial = build && payKind.kind != null,
       coupon = cards[build ? "building_coupon" : "buy_coupon"],
-      hasCoupon = !p.active && p.cards[coupon] > 0;
+      hasCoupon = p.cards[coupon] > 0;
     if (build ? !upgradeOpen(g, p) : !purchaseOpen(g, p, serverTime()))
       return close();
     panel(
@@ -2023,9 +2106,9 @@ function refresh() {
           .map((t) => t.name)
           .join(
             "和",
-          )}。路过银行、证券交易所或工厂交易所时，你会停下来办事，办完再走剩下的步数。存取成功就会离开。想贷款要正好停在银行，先办贷款再存取。现金或存款欠了钱，先用另一个账户里的钱补。</p>
+          )}。路过银行、证券交易所或工厂交易所时，你会停下来办事，办完再走剩下的步数。存取成功就会离开。想贷款要正好停在银行，先办贷款再存取。中立银行免费存取，有欠款要先补。私人银行存取另付 2.5%，可以跳过。每人只能借一笔，每 7 天利息 2%，可以提前还清。</p>
 <p>道具商城要停下才能逛，每次有 3～5 件商品，只收现金。地上的道具和礼包也要停下才能捡。停在${g.board.find((t) => t.office === "insurance").name}的海湾保险，先买地或交租，再自动掷骰投保，每点保 ${rules.insuranceDays} 天，花 ${rules.insuranceDays * rules.premium} 元现金。赔款存入银行。</p>
-<p>点道具看用法。走完后，有些移动道具可以先选好，下次掷骰时自动用，也可以提前取消。移动道具和车辆加成只能选一种。</p>
+<p>道具可以连续用，每天只能移动一次。转向卡让你原地掉头，捞捞网挂到捡中为止。走完后，有些移动道具可以先选好，下次掷骰时自动用，也可以提前取消。移动道具和车辆加成只能选一种。</p>
 <p>住院、被拘留或住酒店时，还能收租、买卖股票和使用不影响移动的道具。墙上的电视会直播其他玩家在棋盘上的行动。点一下放大，再点画面缩小。想自己看别处，点「查看地图」。</p>
 <h3>买地和收租</h3>
 <p>先决定买不买地，才能手动结束回合。普通地先取消，今天还可以从底栏再买。遇到银行等同格业务，取消后就去办事，这次不能回头买地。</p>
@@ -2035,14 +2118,14 @@ function refresh() {
 <p>鼠标移到房产或设施上看简要信息，点击看详情。左上角可切换地图显示方式，按住 Tab 暂看租金，点排行里的金额查资产。</p>
 <h3>公开拍卖</h3>
 <p>拍卖开始前有 5 秒准备时间。每次加价至少 100 元，有人出价就重新叫价。连喊三次没人加价，最高价成交。</p>
-<p>闲置空地人人能拍，地款交市里。强制拍卖时原业主不能出价，卖房的钱全归原业主。市里征收房产时，先按估价的一半补偿原业主，拍卖款归市里。</p>
+<p>闲置空地人人能拍，地款交市里。强制拍卖时原业主不能出价，卖房的钱全归原业主。市里征收房产时，先按估价的 90%～110%补偿原业主，拍卖款归市里。</p>
 <h3>投资和周报</h3>
 <p>投资用存款，每份占 5%。工厂买入免手续费，卖出收 ${factorySellRate / 100}%。路过工厂交易所最多交易 ${factoryLimit(true)} 份，停下最多 ${factoryLimit(false)} 份，所有工厂的买入和卖出加在一起算。每 7 天重估一次，按分红当天开始时持有的份数分钱。工厂连续亏损也可能倒闭。</p>
 <p>当天行动结束前，随时可以买卖股票，买卖都收手续费，${stockFeeText}。股票和工厂份额确认后立即成交，不能撤单。每天结束时更新股价。</p>
 <p>每周按日均存款发利息，周利率 ${tuning.bankRate * 100}%。前 12 周每人每周另领 1,000 元现金。从第 13 周起，现金靠后的玩家有机会领现金，净资产靠后的玩家有机会领减租券。</p>
 <p>培训机构能加快学习进度，升学要去夜校免费考试。每升一级，每周多领 100 元，最高博士。</p>
 <p>开局每人有 15,000 元现金和 12,000 元存款，另有 36,000 元现金和 36,000 元存款由所有人平分。最后按净资产排名，未还贷款要扣掉。</p>
-<p>周末结算后，现金加存款仍为负数，市里会随机收购一处符合条件的地产，按估价的 75% 付钱，再公开拍卖。新一周第一天收到周报，点底栏「周报」可以重看。</p>` +
+<p>周末结算后，现金加存款仍为负数，市里会随机收购一处符合条件的地产，按估价的 90%～110% 付钱，再公开拍卖。新一周第一天收到周报，点底栏「周报」可以重看。</p>` +
         btn(
           `重开单人局 · ${defaultDays} 天 / 无限`,
           "restart",
@@ -2204,6 +2287,10 @@ function refresh() {
           .join("") +
         "</div>" +
         btn("复制邀请链接", "copy", "full") +
+        (navigator.share && invitation()
+          ? btn("分享邀请", "inviteShare", "full")
+          : "") +
+        '<div id="inviteManual"></div>' +
         (popup === "info" && host === me && !g.limit
           ? btn("本轮结束后结算", "finish", "full", g.endRequested)
           : "") +
@@ -2294,6 +2381,31 @@ function click(e) {
   const [cmd, arg] = (el.dataset.cmd || el.id).split(":"),
     n = Number(arg);
   hidePeek();
+  if (cmd === "singleGame") {
+    solo();
+    if (slots.some((id) => slot(id))) {
+      welcoming = true;
+      open("saves");
+    } else {
+      selectedTown = soloMap;
+      chosenCount = soloCount;
+      open("characters");
+    }
+    return;
+  }
+  if (cmd === "mainMenu") {
+    autoSave();
+    location.replace(location.pathname);
+    return;
+  }
+  if (cmd === "onlineGame") {
+    open("friends");
+    return;
+  }
+  if (cmd === "inviteShare") {
+    navigator.share({ title: "海湾大亨", url: invitation() }).catch(() => {});
+    return;
+  }
   if (cmd === "busy" || el.disabled) return;
   if (
     [
@@ -2502,7 +2614,6 @@ function click(e) {
   if (
     (cmd === "build" && arg != null) ||
     ((cmd === "build" || cmd === "buy") &&
-      !player().active &&
       player().cards[cards[cmd === "build" ? "building_coupon" : "buy_coupon"]])
   ) {
     payKind = { build: cmd === "build", kind: arg == null ? null : n };
@@ -2547,7 +2658,7 @@ function click(e) {
     }
     if (financePage(popup))
       return mandatory(player(), g) ? undefined : leaveOffice();
-    if (g.over && ["paper", "news", "saves"].includes(popup)) open("result");
+    if (g?.over && ["paper", "news", "saves"].includes(popup)) open("result");
     else close();
   } else if (cmd === "friends")
     open(location.protocol === "file:" ? "offline" : code ? "info" : "friends");
@@ -2563,11 +2674,7 @@ function click(e) {
     const prior = id && seat(id);
     join(id, prior && prior.name === name ? prior.key : undefined);
   } else if (cmd === "leave") leave();
-  else if (cmd === "copy")
-    navigator.clipboard
-      .writeText(location.href)
-      .then(() => toast("已复制邀请链接"))
-      .catch(() => toast("房间号 " + code));
+  else if (cmd === "copy") copyInvitation();
   else if (cmd === "endless" || cmd === "solo") {
     soloCount = +$("#soloCount")?.value || soloCount;
     solo(cmd === "solo" ? defaultDays : 0, town());
@@ -2649,7 +2756,7 @@ dlg.addEventListener("cancel", (e) => {
     return leaveOffice();
   }
   acknowledgePaper();
-  if (g.over && ["paper", "news", "saves"].includes(popup)) {
+  if (g?.over && ["paper", "news", "saves"].includes(popup)) {
     e.preventDefault();
     open("result");
     return;
@@ -2714,16 +2821,23 @@ document.addEventListener("keydown", (e) => {
     camera("focus");
   }
 });
-solo();
-paint();
+const offlineEdition = location.protocol === "file:" || !!window.bayAudio;
 const room = new URLSearchParams(location.search).get("room");
-if (room) {
+if (offlineEdition) solo();
+else {
+  const start = document.createElement("section");
+  start.id = "startBay";
+  start.innerHTML = `<div class="bayTitle"><div class="bayPan">${bay()}<h2>海湾大亨</h2><div>${[2, 1, 0, 3, 4].map((i) => '<canvas data-art="actor' + i + '"></canvas>').join("")}</div></div><nav><button class="gold" data-cmd="singleGame">${icon("compass")}单人游戏</button><button class="ok" data-cmd="onlineGame">${icon("friends")}联机游戏</button></nav></div>`;
+  document.body.append(start);
+}
+paint();
+if (!offlineEdition && /^\d{6}$/.test(room)) {
   let saved = seat(room);
   if (saved) {
     name = saved.name;
     join(room, saved.key);
   } else open("friends");
-} else {
+} else if (offlineEdition) {
   try {
     if (
       slots.some((id) => slot(id)) ||

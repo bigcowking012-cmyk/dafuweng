@@ -104,7 +104,10 @@ export const needsCorrection = (p) =>
   (p.cash < 0 && p.bank > 0) || (p.bank < 0 && p.cash > 0);
 export function bankNeed(g, p, lockedCash = 0) {
   const deposit = p.bank < 0;
-  const gap = Math.max(0, deposit ? -p.bank : -p.cash);
+  const gap =
+    p.visit === "bank" && p.privateBank
+      ? 0
+      : Math.max(0, deposit ? -p.bank : -p.cash);
   const need = Math.min(
     gap,
     Math.max(0, deposit ? p.cash - lockedCash : p.bank),

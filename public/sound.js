@@ -30,7 +30,7 @@ function apply() {
     music.pause();
   else if (music.paused)
     music.play().catch(() => {
-      unlocked = false;
+      button.title = "点击开启声音";
     });
   button.innerHTML =
     '<svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z ' +
@@ -50,15 +50,47 @@ function save() {
   } catch {}
   apply();
 }
-function unlock(e) {
-  enableCues();
-  if (unlocked || e.target.closest("#audioButton")) return;
-  unlocked = true;
-  apply();
+const buffers = new Map();
+function decode(key) {
+  if (!context) return;
+  if (!buffers.has(key)) {
+    const pending = fetch(tracks[key].src)
+      .then((r) => {
+        if (!r.ok) throw Error(r.status);
+        return r.arrayBuffer();
+      })
+      .then((bytes) => context.decodeAudioData(bytes))
+      .catch(() => {
+        buffers.delete(key);
+        return null;
+      });
+    buffers.set(key, pending);
+  }
+  return buffers.get(key);
 }
-document.addEventListener("pointerdown", unlock, true);
-document.addEventListener("keydown", unlock, true);
-document.addEventListener("visibilitychange", apply);
+function unlock() {
+  enableCues();
+  const first = !unlocked;
+  unlocked = true;
+  if (first || (!settings.mute && settings.music && music.paused)) apply();
+  if (first && context)
+    for (const key of Object.keys(tracks)) if (key !== "bay") decode(key);
+}
+for (const event of [
+  "pointerdown",
+  "pointerup",
+  "touchend",
+  "keydown",
+  "click",
+])
+  document.addEventListener(event, unlock, { capture: true, passive: true });
+document.addEventListener("visibilitychange", () => {
+  if (unlocked && !document.hidden) enableCues();
+  apply();
+});
+window.addEventListener("pageshow", () => {
+  if (unlocked) unlock();
+});
 button.addEventListener("click", (e) => e.stopPropagation());
 controls.addEventListener("input", (e) => {
   unlocked = true;
@@ -78,7 +110,7 @@ controls.addEventListener("click", (e) => {
   }
 });
 
-export function play(key) {
+export async function play(key) {
   if (
     !unlocked ||
     settings.mute ||
@@ -87,9 +119,20 @@ export function play(key) {
     !tracks[key]
   )
     return;
+  const buffer = await decode(key);
+  if (settings.mute || !settings.effects || document.hidden) return;
+  if (buffer && context.state === "running") {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(level);
+    source.start();
+    return;
+  }
   const clip = tracks[key];
   clip.currentTime = 0;
-  clip.play().catch(() => {});
+  clip.play().catch(() => {
+    button.title = "再点一下恢复声音";
+  });
 }
 
 const dayCues = [
@@ -134,7 +177,7 @@ function enableCues() {
       level.connect(context.destination);
       cueVolume();
     }
-    if (context.state === "suspended") context.resume().catch(() => {});
+    if (context.state !== "running") context.resume().catch(() => {});
   } catch {
     /* Audio is optional on restricted desktops. */
   }

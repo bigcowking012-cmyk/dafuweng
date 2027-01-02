@@ -242,13 +242,14 @@ test("public transfer: ascending price, reservations, refusal, 3 calls, reconnec
   settle(g, 30001);
   assert.equal(g.round, 2);
 });
-test("whole-city batch pays all first, keeps unsold levels and resells system property at the frozen price", () => {
+test("whole-city batch pays all first, keeps unsold levels and resells system property at the frozen price", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   const { g, a, b, t, send } = setup(3, 5);
   const house = g.board[road[1]];
   house.owner = 1;
   house.lv = 3;
-  const price = Math.floor(valueOfLot(t) / 2),
-    refund = Math.floor(valueOfLot(house) / 2);
+  const price = valueOfLot(t),
+    refund = valueOfLot(house);
   enqueue(g, "citywide_expropriation", a);
   beginSale(g, 0);
   assert.equal(t.owner, -1);
@@ -279,14 +280,15 @@ test("whole-city batch pays all first, keeps unsold levels and resells system pr
   assert.equal(b.cash, 15000 - refund - price);
   assert(!upgradeOpen(g, b));
 });
-test("auction card excludes self, refuses invalid target, bot bids, forced sale can fail", () => {
+test("auction card excludes self, refuses invalid target, bot bids, forced sale can fail", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   const { g, a, b, c, t, send } = setup();
   give(a, cards.auction_card);
   assert(!send(a, "card", cards.auction_card));
   assert.equal(a.cards[cards.auction_card], 1);
   give(b, cards.auction_card);
   assert(send(b, "card", cards.auction_card));
-  assert(b.active);
+  assert(!b.active);
   assert.equal(b.cards[cards.auction_card], 0);
   beginSale(g, 0);
   tickSale(g, 20000);
@@ -332,9 +334,10 @@ test("public participants track actual bids until withdrawal, and sale proceeds 
   assert.equal(a.ledger[0].bank, -c.ledger[0].cash);
   assert.equal(a.ledger[0].cash, 0);
 });
-test("single expropriation compensates the original owner in deposits once", () => {
+test("single expropriation compensates the original owner in deposits once", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   const { g, a, t } = setup();
-  const amount = Math.floor(valueOfLot(t) / 2);
+  const amount = valueOfLot(t);
   enqueue(g, "city_expropriation", a);
   beginSale(g, 0);
   tickSale(g, 20000);

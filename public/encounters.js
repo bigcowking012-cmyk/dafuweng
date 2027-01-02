@@ -1,3 +1,4 @@
+import { claim } from "./insurance.js";
 import { addCoverage } from "./insurance.js";
 import { reserved, loseVehicle } from "./gear.js";
 import { post } from "./ledger.js";
@@ -54,8 +55,8 @@ export function hurt(g, p, type, id, source = "road") {
       result = `${name}，付了 ${value} 元现金。`;
     }
     if (covered) {
-      post(g, p, 0, value, "保险赔付 · " + name);
-      g.insurance.claims += value;
+      claim(g, p, value, name);
+
       result += `保险公司赔了 ${value} 元，已存入银行。`;
     } else if (source === "fate") result += "你没有投保，不能领取赔款。";
   }
@@ -298,7 +299,9 @@ function effects(g, p, key, info, now) {
     pocket_money: withdraw > 0 && transfer(withdraw, -withdraw),
     ordinary_day: () => "今天没有额外的收入或支出。",
     found_item: () => {
-      const fresh = deck.filter((c) => !c.tier && !p.cards[c.index]);
+      const fresh = deck.filter(
+        (c) => c.drawWeight > 0 && !c.tier && !p.cards[c.index],
+      );
       const name = fresh.length
         ? give(p, weightedCard(fresh).index)
         : drawCard(p, 0).name;
@@ -351,6 +354,7 @@ function effects(g, p, key, info, now) {
       const next = weightedCard(
         deck.filter((a) => a.tier === c.tier && a !== c),
       );
+      if (!next) return "摊主没有合适的货，原道具留在手里。";
       take(p, c.id);
       give(p, next.index);
       return `你用「${c.name}」换到了「${next.name}」。`;

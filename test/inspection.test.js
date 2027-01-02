@@ -34,7 +34,9 @@ test("weekly aid is paid in cash to all seats on days 7 and 84, ends before day 
     assert.equal(g.paper.day, day);
     assert.equal(g.paper.week, day / 7);
     const delta = day <= 84 ? 1000 : 0;
-    const expected = cash.map((v,i) => v + delta+(day===91&&i===0?300:0));
+    const expected = cash.map(
+      (v, i) => v + delta + (day === 91 && i === 0 ? 300 : 0),
+    );
     for (const p of g.players) {
       const snapshot = view(g, p.id);
       assert.equal(p.cash, expected[p.id]);
@@ -57,7 +59,8 @@ test("weekly aid is paid in cash to all seats on days 7 and 84, ends before day 
     assert.equal(game(["A", "B"]).paper, undefined);
   }
 });
-test("one public preview per lot, weekly settlement waits for the last call", () => {
+test("one public preview per lot, weekly settlement waits for the last call", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   const g = game(["A", "B"]);
   g.round = 7;
   const t = g.board.find((t) => t.price && !t.big);

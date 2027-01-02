@@ -1,3 +1,8 @@
+import { cashReserve } from "./city.js";
+export function compensation(value) {
+  const pct = 90 + Math.floor(Math.random() * 21);
+  return { pct, base: Math.floor((value * pct) / 100) };
+}
 import { post } from "./ledger.js";
 // Public sales of developed properties run between the ordinary sealed bids and day close.
 import { choose } from "./deck.js";
@@ -50,7 +55,7 @@ export function enqueue(
         owner: t.owner,
         seized,
         value,
-        base: seized ? Math.floor(value / 2) : value,
+        ...(seized ? compensation(value) : { base: value }),
       };
     }),
   );
@@ -88,7 +93,7 @@ export function buyDistressed(g) {
       site: t.parcel,
       owner: p.id,
       value,
-      base: Math.floor(value * 0.75),
+      ...compensation(value),
       id: ++g.lotId,
       seized: true,
     });
@@ -139,7 +144,11 @@ export function beginSale(g, now) {
     if (s.seized && !s.paid) {
       const t = g.board[s.site],
         owner = g.players[s.owner];
-      const why = s.source === "debt_purchase" ? "市里收购地产" : "征收补偿";
+      const why =
+        (s.source === "debt_purchase" ? "市里收购地产" : "征收补偿") +
+        " " +
+        s.pct +
+        "%";
       post(g, owner, 0, s.base, t.name + " · " + why, "地产");
       delete t.acquired;
       delete t.changed;
@@ -150,7 +159,7 @@ export function beginSale(g, now) {
       s.paid = true;
       owner.notes.push(t.name + " " + why + " · 存款 +" + s.base);
       g.live.unshift(
-        `市里收回了${t.name}，补偿款 ${s.base} 元已存入 ${owner.name} 的银行账户`,
+        `市里收回了${t.name}，按估价的 ${s.pct}% 补偿，${s.base} 元已存入 ${owner.name} 的银行账户`,
       );
     }
   const s = batch.shift();
@@ -179,6 +188,7 @@ export function tickSale(g, now) {
     if (!p.auto || !eligible(s, p.id) || p.id === s.leader) continue;
     const n = minimum(s);
     if (
+      n <= p.cash - cashReserve(g, p) &&
       n <= s.value * (1 + 0.05 * ((p.id + s.id) % 4)) &&
       bidPublic(g, p, { op: "raisePublic", n, k: s.id }, now)
     )
@@ -224,7 +234,9 @@ export function tickSale(g, now) {
         t.name +
         " 估值 " +
         s.value +
-        "，按估价的 75% 收购，存款 +" +
+        "，按估价的 " +
+        s.pct +
+        "% 收购，存款 +" +
         s.base +
         " · " +
         result,
@@ -246,6 +258,8 @@ export function tickSale(g, now) {
     leader: s.leader,
     owner: s.owner,
     seized: s.seized,
+    pct: s.pct,
+    base: s.base,
     result,
   };
   g.sale = null;

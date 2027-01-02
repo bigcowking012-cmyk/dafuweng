@@ -62,7 +62,11 @@ test("the item reference matches the timing and description on every card", () =
   assert.equal(rows.length, deck.length);
   for (const card of deck) {
     const row = rows.find((r) => Number(r[1]) === card.no);
-    assert.deepEqual(row.slice(6, 8), [card.timing, card.description], card.id);
+    assert.deepEqual(
+      row.slice(6, 9),
+      [String(card.drawWeight), card.timing, card.description],
+      card.id,
+    );
   }
 });
 

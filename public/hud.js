@@ -88,7 +88,19 @@ export function calendar(g, p) {
     `<span class="week" tabindex="0" data-tip="第 ${g.round + left - 1} 天结束时，银行按本周日均存款发利息，工厂按当天开始时持有的份数分红。第 ${g.round + left} 天开始时展示周报。">
  <i>${Array.from({ length: tuning.week }, (_, j) => '<i class="' + (j < current ? "on" : "") + '"></i>').join("")}</i>${left === 1 ? "明日周报" : left + " 天后周报"}</span>
  <span>${icon("clock")}<b id="clock"></b></span>
- ${p.cover >= g.round ? `<span tabindex="0" data-tip="人身保险 · ${insuranceStatus(g.round, p.cover)}">保险剩 ${insuredDays(g.round, p.cover)} 天</span>` : ""}`,
+ ${
+   p.cover >= g.round
+     ? `<span tabindex="0" data-tip="人身保险 · ${insuranceStatus(g.round, p.cover)}${(
+         p.policies || []
+       )
+         .filter((r) => r.end >= g.round)
+         .map(
+           (r) =>
+             " · 第 " + r.start + "～" + r.end + " 天由" + esc(r.name) + "赔付",
+         )
+         .join("")}">保险剩 ${insuredDays(g.round, p.cover)} 天</span>`
+     : ""
+ }`,
   );
 }
 function breakdown(g, q) {
@@ -105,6 +117,13 @@ export function portfolio(g, q) {
   ].filter(([, k]) => q.hold[k]);
   return `<div class="profile" style="--color:${colors[q.role]}">${avatar(q.role)}<b>${esc(q.name)}</b>净资产 <strong>${money(worth(g, q))}</strong></div>
  ${breakdown(g, q)}<p>夜校 · ${degrees[q.degree || 0]}　进度 ${q.study || 0} 点　周补贴 ${money(100 * (q.degree || 0))}</p>
+ ${(q.policies || [])
+   .filter((r) => r.end >= g.round)
+   .map(
+     (r) =>
+       "<p>第 " + r.start + "～" + r.end + " 天 · " + esc(r.name) + "赔付</p>",
+   )
+   .join("")}
  ${q.loan ? "<p>第 " + q.loan.due + " 天还款 " + money(q.loan.amount) + "</p>" : ""}
  <details open><summary>地产 · ${lots.length} 块</summary>${lots.map((t) => btn(t.name + " · " + (t.lv ? t.lv + " 级" : "地皮"), "tile:" + t.parcel, "asset")).join("") || "<p>暂无地产</p>"}</details>
  <details open><summary>投资 · ${shares.length} 家</summary>${shares.map(([f, k]) => `<p>${f.name} · ${q.hold[k] * 5}%　${money(q.hold[k] * f.price)}</p>`).join("") || "<p>暂无持股</p>"}</details>

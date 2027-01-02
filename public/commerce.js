@@ -50,6 +50,27 @@ export const commercialCuts = [
     [636, 1088, 224, 162],
     [868, 1093, 379, 157],
   ],
+  [
+    [16, 1364, 200, 215],
+    [258, 1339, 222, 242],
+    [502, 1339, 338, 241],
+    [860, 1280, 268, 297],
+    [1148, 1270, 387, 314],
+  ],
+  [
+    [4, 1726, 207, 192],
+    [239, 1666, 244, 254],
+    [499, 1667, 349, 253],
+    [849, 1598, 293, 323],
+    [1144, 1620, 390, 301],
+  ],
+  [
+    [10, 2045, 198, 220],
+    [245, 2032, 234, 233],
+    [500, 2042, 339, 223],
+    [868, 1956, 255, 309],
+    [1154, 1943, 380, 321],
+  ],
 ];
 
 // Width, height and (for asymmetric facades) walkway position in the 176×116
@@ -105,6 +126,27 @@ export const commercialFrames = [
     [128, 94],
     [166, 84],
   ],
+  [
+    [60, 64],
+    [78, 83],
+    [117, 84],
+    [105, 100],
+    [133, 100],
+  ],
+  [
+    [70, 64],
+    [82, 84],
+    [120, 87],
+    [109, 100],
+    [144, 100],
+  ],
+  [
+    [60, 62],
+    [83, 81],
+    [128, 85],
+    [112, 100],
+    [133, 100],
+  ],
 ];
 
 let sheet;
@@ -120,7 +162,7 @@ export function loadCommerce(
   image.src = src;
 }
 
-// Fit the seven silhouettes to the same entrance and baseline as the plot.
+// Fit the silhouettes to the same entrance and baseline as the plot.
 // Draw the pavement separately so the exported PNGs can be reused elsewhere.
 export function drawCommerce(c, kind, level) {
   const cut = commercialCuts[kind]?.[level - 1];

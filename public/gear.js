@@ -1,3 +1,4 @@
+import { claim } from "./insurance.js";
 import {
   deck,
   cards,
@@ -42,8 +43,8 @@ export function loseVehicle(g, p) {
   let result = "你的" + deck[cards[id]].name + "没了，接下来要步行。";
   if (p.cover >= g.round) {
     const price = shopPrices[id];
-    post(g, p, 0, price, "保险赔付 · " + deck[cards[id]].name);
-    g.insurance.claims += price;
+    claim(g, p, price, deck[cards[id]].name);
+
     result += "保险公司按商城价赔了 " + price + " 元，钱已存入银行。";
   }
   return result;
@@ -56,7 +57,10 @@ export function shelfItem() {
   };
 }
 const swappable = (c, k) =>
-  c.id !== "barter" && c.index !== k && c.tier === deck[k].tier;
+  c.drawWeight > 0 &&
+  c.id !== "barter" &&
+  c.index !== k &&
+  c.tier === deck[k].tier;
 export function lots(g, p, empty) {
   return g.board.filter(
     (t) =>
@@ -115,6 +119,7 @@ export function gearTargets(g, p, id) {
       return deck
         .filter(
           (c) =>
+            c.drawWeight > 0 &&
             c.id !== "barter" &&
             p.cards[c.index] - reserved(p, c.id) >= 2 &&
             deck.filter((x) => swappable(x, c.index)).length >= 2,
@@ -153,9 +158,8 @@ export function useGear(g, p, id, k, now, locked) {
       p.drive = true;
       return models[id][k] + " · 掷骰前可关闭加成";
     case "net":
-      p.netDay = g.round;
       p.net = true;
-      return "网已备好，经过第一件道具时自动捞起";
+      return "捞捞网已挂起，捡到道具后自动收网";
     case "bell":
       p.shelf = p.shelf.map((item) => (item.sold ? item : shelfItem()));
       p.shopSerial++;

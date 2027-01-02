@@ -1,3 +1,4 @@
+import { businessName } from "./city.js";
 import { ferryEdge } from "./river.js";
 import { canal, ferryBoat, pier, riverWater } from "./canal.js";
 import { cityFor, displayCity } from "./city.js";
@@ -281,10 +282,7 @@ function syncDoors(reset) {
     if (!births.has(i)) births.set(i, reset ? -Infinity : now);
   for (const p of g.players) {
     const prev = lastStay.get(p.id);
-    const next =
-      p.stay?.type === "hotel" && p.ready && p.stay.until === g.round + 1
-        ? null
-        : p.stay;
+    const next = p.stay;
     if (prev?.entered !== next?.entered) {
       if (p.id === id) touring = false;
       if (!reset && enabled("actors") && (p.id === id || motion.others)) {
@@ -653,7 +651,13 @@ function position(p, ts) {
       };
     }
   }
-  return doorway(p, ts) || tiles[p.pos];
+  const paths = layout.neighbors[p.pos];
+  const dir = paths.includes(p.direction)
+    ? heading(p.pos, p.direction, 0)
+    : paths.includes(p.from)
+      ? heading(p.from, p.pos, 0.99)
+      : "down";
+  return doorway(p, ts) || { ...tiles[p.pos], dir };
 }
 function heading(a, b, t) {
   const v = roadPoint(a, b, Math.min(1, t + 0.01)),
@@ -776,7 +780,7 @@ function drawLot(c, t, size, sale, lit, age) {
       infoMode === 2 && own
         ? g.players[owner].name
         : !vacant
-          ? businesses[t.kind][0]
+          ? businessName(t) + (t.kind === 7 ? " " + t.lv + "级" : "")
           : t.name;
     const line = sale
       ? sale.phase === "join"
@@ -791,7 +795,9 @@ function drawLot(c, t, size, sale, lit, age) {
             : own
               ? vacant
                 ? "地皮 · 免收"
-                : "费" + (t.big ? feeRange(t) : rent(t, g))
+                : t.kind === 7
+                  ? "私人银行"
+                  : "费" + (t.big ? feeRange(t) : rent(t, g))
               : (t.ask ? "市售 " : "¥") + salePrice(g, t);
     const band = 48;
     box(c, -x + 3, y - band - 5, x * 2 - 6, band, 4, "#fff9e3");

@@ -140,7 +140,7 @@ test("small die, junction braking and home skip effects", (t) => {
   assert.equal(g.boxes.length, 1);
   assert.equal(g.traps[4], "mine");
 });
-test("net reserves active slot and only spends for a pass-through pickup", () => {
+test("net consumes once on stopping or passing a pickup", () => {
   for (const block of [true, false]) {
     const { g, p, send, use } = start();
     p.direction = 4;
@@ -151,8 +151,8 @@ test("net reserves active slot and only spends for a pass-through pickup", () =>
     assert(!send("roll", 0, "stay"));
     assert(send("roll", 3));
     if (!block) assert(send("resume", 5));
-    assert.equal(p.cards[cards.net], +block);
-    assert.equal(p.active, !block);
+    assert.equal(p.cards[cards.net], 0);
+    assert(!p.net);
     assert.equal(p.cards[cards.tiny_dice], block ? 1 : 2);
     assert(g.boxes.includes(5));
   }

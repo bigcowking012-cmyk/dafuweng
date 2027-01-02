@@ -3576,7 +3576,6 @@ html:not(.calm) .chart12 polyline {
 }
 #dialog .bankNav,
 .quick13,
-.keep13,
 .amount13,
 .actions13,
 .shortcut13,
@@ -3706,19 +3705,6 @@ html:not(.calm) .chart12 polyline {
   border-color: #95cfc1;
   background: #e5f9f1;
   box-shadow: 0 3px #93c4b8;
-}
-.keep13 {
-  font-weight: 700;
-}
-.keep13 small {
-  margin-left: auto;
-  color: #58707b;
-  font-size: 14px;
-  font-weight: 500;
-}
-#dialog .keep13 button:not(.x) {
-  padding: 5px 22px;
-  font-size: 15px;
 }
 #dialog .commit13 {
   height: 52px;
@@ -4005,9 +3991,6 @@ html:not(.calm) .chart12 polyline {
   }
   #dialog .bankNav {
     padding-top: 10px;
-  }
-  .keep13 {
-    height: 33px;
   }
   .bankBody {
     padding-block: 5px;
@@ -6316,3 +6299,22 @@ html:not(.calm) #bar:not(.newDay) .sunset .sunrise {
   padding: 8px 14px;
   pointer-events: none;
 }
+.privateSign{background:linear-gradient(100deg,#522971,#7840a0);color:#fff0ae;font-weight:800;border-radius:12px;padding:6px 10px;text-align:center}
+#actualFee{text-align:center;color:#744005;font-weight:700}
+.loanOpts{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#startBay{position:fixed;inset:0;z-index:500;display:grid;place-items:center;overflow:auto;padding:14px;background:radial-gradient(ellipse at 50% 45%,#99ecdb77,#12659455)}
+.bayTitle{width:min(600px,94vw,142dvh);border-radius:32px;overflow:hidden;border:4px solid #163659;box-shadow:0 7px #0f4263,0 18px 48px #12475380;background:#fff5d6}
+.bayPan{position:relative;height:min(320px,52vw,56dvh);overflow:hidden;background:linear-gradient(#55c3ff,#beefff 55%,#fffab2)}
+.bayPan svg.stageBay{position:absolute;width:100%;height:100%;inset:0}
+.bayPan h2{position:relative;font-size:min(86px,13vw,15dvh);text-align:center;margin:.1em auto;color:#ffcf3e;-webkit-text-stroke:.077em #112f58;paint-order:stroke fill;text-shadow:0 .055em #e67a32,0 .095em #173459;letter-spacing:.04em;font-weight:1000;transform:rotate(-4deg)}
+.bayPan div{position:absolute;bottom:-6%;display:flex;width:100%;height:66%;align-items:end;justify-content:center}
+.bayPan canvas{width:18%;height:82%;object-fit:contain;object-position:bottom}
+.bayPan canvas:nth-child(3){width:24%;height:100%}
+.bayTitle nav{border-top:4px solid #183656;display:flex;gap:3%;padding:4%}
+#startBay button{display:flex;align-items:center;justify-content:center;flex:1;gap:5%;min-height:48px;height:min(70px,13dvh);font-size:clamp(17px,4.7vw,25px);padding:3px}
+#startBay button svg{width:1em;height:1em}
+#inviteManual textarea{display:block;width:100%;font:16px/1.3 monospace;user-select:text;-webkit-user-select:text;touch-action:auto}
+body:has(#startBay)>:is(header,main,aside,footer){visibility:hidden}
+#startBay{background:radial-gradient(ellipse at 50% 45%,#74e6d5a6,#086b908c)}
+#startBay .stageBay{z-index:0}
+#startBay h2{display:block;width:100%;text-align:center}

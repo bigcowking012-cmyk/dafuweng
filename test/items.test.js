@@ -374,7 +374,10 @@ test("turn follows entry, parity respects slow, acceleration keeps face and turt
   p.from = path[1];
   p.direction = path[3];
   add(p, "turn");
-  assert(send(g, p, "roll", 0, "turn"));
+  assert(!send(g, p, "roll", 0, "turn"));
+  assert(send(g, p, "card", cards.turn));
+  assert(!p.roll);
+  assert(send(g, p, "roll"));
   assert.equal(p.route[0], path[1]);
   q.slow = 2;
   add(q, "parity_dice");
