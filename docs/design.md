@@ -11,13 +11,14 @@
 | [地图、地产与建筑](real-estate.md) | 两岸三渡、地价、租金、建设、十种商业业态 |
 | [购地竞争与公开拍卖](property-auction.md) | 暗标、征收等公开拍卖 |
 | [城市经济、银行和投资](economy.md) | 现金/存款、保险、供需和股票 |
-| [道具总表](items.md) | 全部47件道具，价格、稀有度、使用条件 |
+| [道具总表](items.md) | 全部47件道具，价格、稀有度、抽取权重、使用条件 |
 | [命运与随机事件](fate-events.md) | 51项命运、10项每日奇遇、6项周政策 |
 | [故事集](bay-stories.md) | 晴港原文及 ID，枫桥替换故事见 [maple.js](../public/maple.js) |
 | [医院、警察局与酒店](hospital-and-police.md) | 室内停留、限制与恢复 |
 | [反馈与交互](feedback.md) · [金融界面](finance-ui.md) · [地图信息](map-inspection.md) | 日夜切换、文案分层、交互与界面 |
 | [美术、素材与动画](visual-design.md) · [素材来源与导出](assets.md) | [大型地产图集](visual-design.md#大型地产)、程序角色、载具和地图渲染 |
-| **[待办清单](backlog.md)** | [B61～B78 交付记录](release-0.32-beta.9.md)已交付、B52 试玩、历史交付与后续评审 |
+| **[待办清单](backlog.md)** | 只保留未完成、待验证和待评审项；已交付见[版本记录](release-0.32-beta.9.md) |
+| [B52 独立试玩布局](preview-layout.md) | 0.32.0-beta.9 布局、手机适配及合入待决定 |
 | [晴港、枫桥与街坊](world.md) | 城市来历、角色小传、NPC、节庆和叙事边界 |
 | [历史归档](archive/README.md) | 原稿原样保留、各版施工和验证；默认不用读 |
 
