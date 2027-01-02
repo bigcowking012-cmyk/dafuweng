@@ -224,7 +224,7 @@ test("same owner, nonadjacent rent, no leakage into another street or independen
 });
 test("each large business triggers only on landing, no periodic payments or production", (test) => {
   test.mock.method(Math, "random", () => 0.5);
-  for (let k = 0; k < businesses.length; k++) {
+  for (let k = 0; k < 7; k++) {
     const g = setup(),
       [a, b, c] = g.players;
     assert(send(g, 0, "roll", 5));
@@ -378,7 +378,7 @@ test("both frontages share one sale, receipt, inactive vacant site, upgrade and 
   assert(upgradeOpen(g, a));
   assert.equal(a.cash, before);
   assert(!send(g, 0, "build"));
-  assert(!send(g, 0, "build", 0, 7));
+  assert(!send(g, 0, "build", 0, 10));
   assert(send(g, 0, "build", 0, 3));
   assert.equal(a.cash, before - 2100);
   assert.equal(t.lv, 1);

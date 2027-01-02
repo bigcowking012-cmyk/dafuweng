@@ -192,15 +192,24 @@ test("bank on a residential square: transfers while passing, loan only when stop
   approach(h, "bank");
   assert(!send(h, 0, "loan"));
   assert(send(h, 0, "decline", 0, q.pos));
-  assert(send(h, 0, "loan"));
+  assert(
+    act(h, q, {
+      op: "loan",
+      n: 3000,
+      k: q.bankSerial,
+      term: 7,
+      round: 1,
+      revision: q.bankRevision,
+    }),
+  );
   assert(!send(h, 0, "loan"));
-  assert.equal(worth(h, q), 27000 + rules.loan - rules.repayment);
+  assert.equal(worth(h, q), 27000 - 60);
   h.round = q.loan.due;
   // Isolate the loan debit from unrelated random city transfers on this day.
   h.checked = h.round;
   const cash = q.cash;
   settle(h);
-  assert.equal(q.cash, cash - rules.repayment);
+  assert.equal(q.cash, cash - 3060);
   assert.equal(q.loan, null);
 });
 
@@ -219,6 +228,8 @@ test("immediate stock fees at home, passing and landing; private quotes reject r
     const g = make(),
       [p] = g.players;
     if (steps) approach(g, "stock", steps);
+    if (steps === 1 && purchaseOpen(g, p))
+      assert(send(g, 0, "decline", 0, p.pos));
     const before = p.bank;
     const fee = steps ? 10 : 60;
     const quote = () => ({

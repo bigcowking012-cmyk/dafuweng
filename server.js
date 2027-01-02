@@ -103,6 +103,7 @@ const server = http.createServer(async (req, res) => {
       "style.css",
       "touch.css",
       "city.js",
+      "banking.js",
       "map.js",
     ].includes(file)
   )
@@ -138,6 +139,7 @@ function sync(r) {
     name: p.name,
     role: p.role,
     online: !!p.ws,
+    skipAt: p.ws ? 0 : p.lostAt + 15000,
     ready: p.ready,
   }));
   r.people.forEach((p, i) =>
@@ -245,6 +247,7 @@ function detach(ws, explicit) {
     p = ws.player;
   if (!r || p?.ws !== ws) return;
   p.ws = null;
+  p.lostAt = Date.now();
   ws.room = null;
   if (!r.g) {
     // Reload keeps the same lobby credential, character and ready state.
@@ -302,6 +305,7 @@ wss.on("connection", (ws, req) => {
             );
           }
           if (!r) return err("找不到房间或座位，请用上次参赛的浏览器重连");
+          for (const seat of r.people) seat.lostAt ??= Date.now();
           rooms.set(r.code, r);
         }
       } else {
@@ -345,6 +349,7 @@ wss.on("connection", (ws, req) => {
       ws.room = r;
       ws.player = p;
       p.ws = ws;
+      delete p.lostAt;
       clearTimeout(r.cleanup);
       if (r.host === -1) {
         r.host = r.people.indexOf(p);
@@ -418,7 +423,15 @@ wss.on("connection", (ws, req) => {
         host &&
         a.op === "skip" &&
         !r.seconds &&
-        r.people.every((x, i) => !x.ws || r.g.players[i].ready)
+        !r.g.sale &&
+        !r.g.over &&
+        !Object.keys(r.g.auctions).length &&
+        a.round === r.g.round &&
+        r.people.some((x, i) => !x.ws && !r.g.players[i].ready) &&
+        r.people.every(
+          (x, i) =>
+            r.g.players[i].ready || (!x.ws && Date.now() >= x.lostAt + 15000),
+        )
       )
         return progress(r, true);
       if (
@@ -453,7 +466,7 @@ wss.on("connection", (ws, req) => {
         return sync(r);
       }
       if (
-        a.op === "transfer" &&
+        ["transfer", "repay", "loan"].includes(a.op) &&
         (!Number.isSafeInteger(a.k) || !Number.isSafeInteger(a.revision))
       )
         return err("请用最新的银行窗口重新确认金额");

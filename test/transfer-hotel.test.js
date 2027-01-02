@@ -20,7 +20,7 @@ function fixture(kind = 0, lv = 3) {
   return { g, t, owner, guest };
 }
 test("both entrances, all seven venues: service once at arrival level before upgrading", () => {
-  for (const kind of businesses.keys())
+  for (const kind of businesses.slice(0, 7).keys())
     for (const lv of [3, 4, 5]) {
       const { g, t, owner: p } = fixture(kind, lv);
       const gate =

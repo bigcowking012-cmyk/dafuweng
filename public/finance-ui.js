@@ -1,6 +1,7 @@
 import { factorySellRate } from "./ledger.js";
 import { insuranceStatus } from "./insurance.js";
 import { cards } from "./deck.js";
+import { colors } from "./art.js";
 import { $, btn, esc, fmt, money, icon } from "./hud.js";
 import { badge, purse, factoryScene, sea } from "./finance-art.js";
 
@@ -19,7 +20,13 @@ import {
   goods,
 } from "./economy.js";
 import { capacity, materials, tuning, stages } from "./industry.js";
-import { rules } from "./visits.js";
+import {
+  bankQuote,
+  interest,
+  earlyPrice,
+  terms,
+  loanLimit,
+} from "./banking.js";
 import { locked } from "./game.js";
 import { enabled } from "./motion.js";
 import { coins } from "./feedback.js";
@@ -130,12 +137,12 @@ function paint(typing = false) {
   ui.paint(n, typing);
 }
 function banking(g, p, active) {
-  const { gap, need, transfer, deposit, available } = bankNeed(
-      g,
-      p,
-      locked(g, p),
-    ),
-    cash = Math.max(0, p.cash - locked(g, p));
+  const b = active ? p.privateBank : null,
+    name = b?.name || "中立银行";
+  const limit = bankQuote(p, locked(g, p)),
+    available = active ? limit.withdrawMax : Math.max(0, p.bank);
+  const { gap, need, transfer, deposit } = bankNeed(g, p, locked(g, p)),
+    cash = active ? limit.depositMax : Math.max(0, p.cash - locked(g, p));
   const force = mandatory(p, g),
     day = nextWeek(g);
   const tab = force ? "move" : ui.tab || (active ? "move" : "interest");
@@ -174,12 +181,33 @@ function banking(g, p, active) {
   let body = "";
   if (tab === "history") body = ledger(p);
   else if (tab === "credit") {
-    const loan = p.loan,
-      due = loan?.due ?? g.round + rules.term;
-    body = `<div class="contract"><h3>港口银行 · ${loan ? "还款计划" : "个人贷款合同"}</h3>
- ${stats(metric("借款金额", M(rules.loan)), metric("期限", rules.term + " 天"), metric("原定利息", M(rules.repayment - rules.loan)), metric("到期还款", M(loan?.amount ?? rules.repayment)))}
- ${row("第 " + (due - rules.term) + " 天借款", "第 " + due + " 天自动扣现金")}
- ${loan ? `<progress value="${rules.term - due + g.round}" max="${rules.term}"></progress>` + row("还款倒计时", due === g.round ? "今日还款" : "还剩 " + (due - g.round) + " 天", due - g.round < 3 ? "out" : "") : active && !p.remaining ? btn("确认借款 " + M(rules.loan), "borrowNow", "ok full", ui.pending) : hint("只有正好停在银行，才能申请贷款。")}</div>`;
+    const l = p.loan,
+      max = loanLimit(p),
+      amount = l?.principal ?? Math.min(max, ui.principal || 3000),
+      term = l?.term ?? ui.term ?? 7,
+      fee = l?.interest ?? interest(amount, term),
+      due = l?.due ?? g.round + term;
+    const early = l && earlyPrice(g, l),
+      short = early > Math.max(0, p.cash - locked(g, p));
+    body = `<div class="contract"><h3>${l?.name || name} · ${l ? "还款计划" : "个人贷款"}</h3>
+ ${
+   !l
+     ? '<div class="loanOpts">' +
+       btn("−1000", "principal:" + (amount - 1000), "", amount <= 1000) +
+       btn("+1000", "principal:" + (amount + 1000), "", amount >= max) +
+       btn("最高 " + M(max), "principal:" + max) +
+       "</div>" +
+       tabs(
+         "term",
+         terms.map((d) => [d, d + " 天 · " + (d / 7) * 2 + "%"]),
+         term,
+       )
+     : ""
+ }
+ ${stats(metric(l ? "借款本金" : "现金到账", M(amount)), metric("期限", term + " 天"), metric("合同利息", M(fee)), metric("到期还款", M(l?.amount ?? amount + fee)))}
+ ${row("每 7 天利息 2%", "第 " + due + " 天自动扣现金")}
+ ${l ? row("今天提前还清", M(early)) + (active ? btn(short ? "可用现金不足" : "提前还清 " + M(early), "repayNow", "ok full", ui.pending || short) : hint("到访任意银行可提前还清")) : active && !p.remaining ? btn("确认借款 " + M(amount), "borrowNow:" + amount, "ok full", ui.pending) : hint("只有正好停在银行，才能申请贷款。")}
+ ${hint("提前还款按实际天数计息，至少算 1 天。" + ((l ? l.owner : b?.owner) != null ? "实收利息的一半归出借时的业主。" : ""))}</div>`;
   } else if (tab === "interest") {
     const done = tuning.week - 1 - (day - g.round);
     const estimate = Math.floor(
@@ -224,7 +252,7 @@ function banking(g, p, active) {
     ui.hi = cash;
     body += `<div class="amount13"><b></b><input id="amount12" type="text" autocomplete="off" aria-label="存入填正数，取出填负数" title="存入填正数，取出填负数"><span>元</span></div>
  ${slider()}<div class="quick13">${[-5000, -1000, -500, 0, 500, 1000, 5000].map((n) => btn(n ? sign(n) : "归零", n ? "step:" + n : "units:0", n < 0 ? "minus" : n ? "plus" : "")).join("")}</div>
- ${force ? "" : '<div class="keep13">保留现金' + [3000, 5000, 10000].map((n) => btn(fmt(n), "units:" + (p.cash - n))).join("") + "<small>左取右存 · 可输入正负金额</small></div>"}
+ <div id="actualFee"></div>
  ${btn("请选择存取金额", "confirmCash", "ok commit13", true)}`;
     ui.paint = (n, typing) => {
       const valid = n && n >= ui.lo && n <= ui.hi && !ui.invalid,
@@ -240,9 +268,15 @@ function banking(g, p, active) {
             ? "存入银行"
             : "左取右存";
       $(".flow13").textContent = val < 0 ? "←" : val ? "→" : "⇄";
+      const quote = bankQuote(p, locked(g, p), val);
+      $("#actualFee").textContent = ui.invalid
+        ? "最多可存 " + M(cash) + "，可取 " + M(available)
+        : b
+          ? "手续费 " + M(quote.fee) + " · 单次本金上限 " + M(limit.cap)
+          : "";
       document.querySelectorAll(".walletPair>div").forEach((el, i) => {
         const before = i ? p.bank : p.cash,
-          delta = i ? val : -val;
+          delta = (i ? quote.bank : quote.cash) - before;
         el.querySelector("strong").textContent = M(before + delta);
         el.querySelector("small").textContent = delta
           ? "原有 " + fmt(before) + "　" + sign(delta)
@@ -268,6 +302,9 @@ function banking(g, p, active) {
   }
   return (
     nav +
+    (b
+      ? `<div class="privateSign" style="border-left:8px solid ${colors[g.players[b.owner].role]}">私人银行 · 业主 ${esc(g.players[b.owner].name)} · ${p.id === b.owner ? "自家存取免费" : "存取手续费 2.5% 归业主"}</div>`
+      : "") +
     cards +
     '<div class="bankBody finScroll">' +
     body +
@@ -692,7 +729,9 @@ export function financePanel(g, p, off, panel) {
   const bank = type === "bank",
     stock = type === "stock";
   const title = bank
-    ? "港口银行"
+    ? active && p.privateBank
+      ? p.privateBank.name + " · " + p.privateBank.level + " 级"
+      : "中立银行 · 免费存取"
     : stock
       ? "股票交易"
       : (g.mapId === "maple" ? "枫桥" : "晴港") + "实业投资中心";
@@ -773,7 +812,7 @@ export function financeAck(op, p, error) {
     return;
   }
   ui.flash = tx;
-  ui.message = error;
+  ui.message = error || (op === "repay" ? "贷款已还清" : "");
   if (op === "factoryTrade" || op === "stockTrade") {
     const r = p.fills[0],
       own = p.hold[tx.key] || 0;
@@ -798,8 +837,8 @@ export function financeClick(g, p, cmd, arg, action, refresh, leave) {
     action(
       op,
       amount,
-      op === "transfer" ? p.bankSerial : key,
-      op === "transfer" ? { revision: p.bankRevision } : quote,
+      quote ? key : p.bankSerial,
+      quote || { revision: p.bankRevision, term: ui.term ?? 7 },
     );
   }
   if (
@@ -851,8 +890,17 @@ export function financeClick(g, p, cmd, arg, action, refresh, leave) {
     case "coverCash":
       send("transfer", bankNeed(g, p, locked(g, p)).transfer);
       return true;
+    case "principal":
+      ui.principal = n;
+      break;
+    case "term":
+      ui.term = n;
+      break;
+    case "repayNow":
+      send("repay");
+      return true;
     case "borrowNow":
-      send("loan");
+      send("loan", n);
       return true;
     case "confirmOrder":
       if (ui.paint && ui.draft && ui.draft >= ui.lo && ui.draft <= ui.hi)

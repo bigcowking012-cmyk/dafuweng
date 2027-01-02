@@ -122,7 +122,6 @@
   .deckView #chart {bottom:calc(var(--bottom) + var(--dock) + 68px);z-index:11}
 }
 @media (max-width:374px) {
-  #bar #today .harborSky {display:none}
   #funds .balances > span {min-width:100px}
   .deckView .top #bar {padding-inline:6px}
   .deckView #controls .turnBar:has(.driveSlot) .primary button {font-size:15px}
@@ -138,9 +137,7 @@
   .deckView #controls .turnBar:has(.driveSlot):has(.extras) .actionHint {bottom:calc(100% + 65px)}
   .deckView #bar #today .harborSky {width:44px;height:28px}
 }
-@media (max-width:389px) {
-  #bar #today .harborSky {display:none}
-}
+
 @media (max-width:349px) {
   #funds canvas {display:none}
 }
@@ -271,8 +268,8 @@
   #dialog .walletPair .moneyArt {width:60px;height:53px;right:4px}
   #dialog .flow13 {width:32px;height:32px;font-size:19px}
   #dialog .bankBody {padding:6px 10px}
-  #dialog .bankBody .quick13,#dialog .bankBody .keep13 {gap:6px;flex-wrap:wrap;justify-content:center}
-  #dialog .bankBody .quick13 button,#dialog .bankBody .keep13 button {min-height:39px;font-size:14px;padding-inline:5px;min-width:0}
+  #dialog .bankBody .quick13 {gap:6px;flex-wrap:wrap;justify-content:center}
+  #dialog .bankBody .quick13 button {min-height:39px;font-size:14px;padding-inline:5px;min-width:0}
   #dialog .bankBody .amount13 {gap:6px;font-size:15px}
   #dialog .bankBody #amount12 {min-width:0;width:125px;font-size:20px}
   #dialog .finFoot {padding:6px 9px;font-size:13px}
@@ -330,8 +327,6 @@
   #roomTV[aria-expanded=false] .tvCaption {font-size:12px;justify-content:center}
   .deckView #viewport.indoors .actionHint {max-width:calc(100vw - 32px)}
   #dialog .tip {margin:4px 10px;font-size:14px}
-  #dialog .bankBody .keep13 small {flex-basis:100%;text-align:center}
-  #dialog .bankBody .keep13 {margin-bottom:10px}
   #dialog .supplyBox {display:grid;grid-template-columns:1fr;gap:5px}
   #dialog .supply {gap:8px}
   #dialog .ticket .quota13 {margin:6px 0;justify-content:center}
@@ -357,7 +352,6 @@
   .deckView #controls .turnBar:has(.driveSlot) .driveSlot [role=tooltip] {left:0;right:auto;transform:none;translate:none;max-width:72vw}
 }
 @media (max-width:440px) {
-  #bar:has(#dayNumber.longDay) .harborSky {display:none}
   #bar:has(#dayNumber.longDay) #today {font-size:12px}
   #bar #dayNumber.longDay {font-size:16px}
 }
@@ -371,7 +365,6 @@
   #dialog .bankBody {overflow:visible}
   #dialog .bankBody .quick13 {margin:3px 0 10px}
   #dialog .bankBody .amount13 {margin:0}
-  #dialog .bankBody .keep13 small {display:none}
   #dialog:is([data-page=stock],[data-page=market])>.metrics {display:flex;gap:3px;padding:4px}
   #dialog:is([data-page=stock],[data-page=market])>.metrics>div {display:flex;padding-inline:4px;align-items:center;justify-content:space-evenly}
   #dialog:is([data-page=stock],[data-page=market])>.metrics b {font-size:14px}
@@ -577,7 +570,7 @@ body[data-ui=small] {--hudSize:.81;--panelSize:.87}
 }
 
 @media (max-width: 414px) {
-  .deckView:is([data-ui=compact],[data-ui=small]) #controls .turnBar:has(.driveSlot) .primary :is(svg,.die) {display:none}
+  .deckView:is([data-ui=compact],[data-ui=small]) #controls .turnBar:has(.driveSlot) .primary svg {display:none}
 }
 /* Phone shortcuts keep their accessible names and independent status badges. */
 @media (max-width:740px), (max-height:540px) {
@@ -620,7 +613,7 @@ body[data-ui=small] {--hudSize:.81;--panelSize:.87}
     gap:3px;
     padding-inline:2px;
     .driveSlot {width:52px}
-    .driveWord, .primary :is(svg,.die) {display:none}
+    .driveWord, .primary svg {display:none}
     .primary button {font-size:15px;padding-inline:1px}
     :is(.paperButton,[data-cmd=items]) {width:43px}
   }
@@ -872,12 +865,12 @@ body.deckView[data-ui][data-buttons]:not([data-buttons=normal]) {
     #viewport.indoors #viewRoom {bottom:var(--bottom);height:var(--frameH);width:var(--navW);padding:2px}
   }
   @media (max-width:414px) {
-    #controls .turnBar:has(.driveSlot) .primary :is(svg,.die) {display:none}
+    #controls .turnBar:has(.driveSlot) .primary svg {display:none}
   }
   @media (max-width:374px) {
     #controls .turnBar {
       .driveSlot {width:51px}
-      .driveWord,.primary :is(svg,.die) {display:none}
+      .driveWord,.primary svg {display:none}
     }
   }
 }
@@ -897,7 +890,7 @@ body.deckView[data-ui][data-buttons]:not([data-buttons=normal]) {
       padding:var(--spacing) var(--inset);
     }
   }
-  #dialog :is(.mapPicker,.roleGrid,.kinds,.bankNav,.quick13,.keep13,.shortcut13,.finTabs,.goodsInfo,.goodsGrid) {gap:var(--spacing)}
+  #dialog :is(.mapPicker,.roleGrid,.kinds,.bankNav,.quick13,.shortcut13,.finTabs,.goodsInfo,.goodsGrid) {gap:var(--spacing)}
   #dialog :is(.bankNav,.bankBody,.finFoot,.walletPair>div,.mapPicker label,.kindTile) {padding:var(--spacing) var(--inset)}
   #dialog :is(.quote,.seatPicker,.walletPair,.line13,.figures) {margin-block:var(--spacing)}
   dialog:is(#bulletin,#intro,#receipt)[open] {--noticePad:var(--inset);padding:var(--noticePad)}
@@ -923,4 +916,61 @@ body.deckView[data-ui][data-buttons]:not([data-buttons=normal]) {
     .exBody,.exMain {gap:var(--spacing)}
     .ticket .commit13 {margin-bottom:var(--spacing)}
   }
+}
+
+/* Keep the cue inside the full-sized target, even beside the vehicle switch. */
+@media (max-width:740px), (max-height:540px) {
+  .deckView #controls .turnBar .primary .roll {
+    padding-inline:3px;
+    gap:6px;
+    white-space:nowrap;
+  }
+  .deckView #controls .primary .die {
+    display:grid;
+    flex:none;
+    width:23px;
+    height:23px;
+    padding:2px;
+    box-shadow:0 2px #92552a;
+  }
+  .deckView .top #bar #today .harborSky {
+    display:block;
+    flex:none;
+    width:36px;
+    height:24px;
+    border:1.5px solid #ffdc87;
+    border-radius:7px;
+    background:#ffa44b;
+  }
+  .deckView .top #bar #today.night .harborSky {
+    border-color:#b4bcff;
+    background:#282467;
+  }
+  .deckView .top #bar:has(#today.night) {
+    background:linear-gradient(#414585,#202452);
+    color:#f5f6ff;
+  }
+  .deckView .privateSign {font-size:13px;border-radius:0}
+  .deckView .loanOpts button {font-size:14px;padding:4px 8px}
+}
+@media (max-width:414px) {
+  .deckView #controls .turnBar:has(.driveSlot) .primary .roll {
+    font-size:clamp(13px,3.9vw,16px);
+    gap:4px;
+    padding-inline:1px;
+  }
+  .deckView #controls .turnBar:has(.driveSlot) .primary .die {
+    width:20px;
+    height:20px;
+    border-width:1px;
+  }
+  .deckView .top #bar #today .harborSky {width:30px;height:21px}
+  .deckView #funds:has(.wideAmount) canvas {display:none}
+}
+@media (max-width:414px) {
+  .deckView[data-ui=standard] #funds canvas {display:none}
+  .deckView[data-ui=small] #controls .turnBar:has(.driveSlot) .primary .die {width:23px;height:23px}
+}
+@media (max-width:440px) {
+  .deckView[data-ui=standard]:has(#dayNumber.longDay) #funds canvas {display:none}
 }

@@ -14,6 +14,7 @@ export function admit(g, p, type, days) {
   const until = Math.max(g.round + days + 1, p.stay?.until || 0);
   p.stay = { gate, type, until, entered: g.round };
   p.pos = gate;
+  delete p.forcedTurn;
   p.direction = p.from = p.visit = null;
   p.managed = true;
   p.remaining = 0;

@@ -370,7 +370,7 @@ export function pawn(
 ) {
   const r = roles[p.role],
     walking = point.moving;
-  const dir = walking ? point.dir : "down";
+  const dir = point.dir || "down";
   const blink = now > 0 && (now + 537 * p.id) % 3400 < 140;
   const frame = cast[p.role](
     dir,

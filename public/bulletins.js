@@ -342,7 +342,9 @@ export function announce(g, p, esc, blocked = false) {
           ? " · 续篇"
           : c.trigger != null && c.trigger !== p.id
             ? " · " + esc(g.players[c.trigger].name) + " 触发"
-            : " · 停在命运格") +
+            : c.bath
+              ? " · 大澡堂"
+              : " · 停在命运格") +
       "</small><b>" +
       esc(c.title) +
       "</b>" +
@@ -356,6 +358,7 @@ export function announce(g, p, esc, blocked = false) {
       continueHint;
     push({
       key: c.key,
+      receipt: p.landingReceipt === c.key,
       html,
       tone: c.blocked || c.protectedLot || (c.covered && c.player) ? 2 : c.tone,
       role: c.role ?? p.role,

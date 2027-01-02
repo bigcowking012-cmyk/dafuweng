@@ -1,3 +1,5 @@
+import { setKind, cashReserve } from "./city.js";
+import { bankQuote, borrow, repay, transferFunds } from "./banking.js";
 import { cityEncounter } from "./encounters.js";
 import { openDay, models } from "./gear.js";
 import { newWeek } from "./seasons.js";
@@ -49,14 +51,7 @@ import {
   stocks,
   economy,
 } from "./economy.js";
-import {
-  buyItem,
-  advance,
-  insure,
-  borrow,
-  refill,
-  closeDay,
-} from "./visits.js";
+import { buyItem, advance, insure, refill, closeDay } from "./visits.js";
 export { goods, market, held, factory, capacity };
 import {
   cityFor,
@@ -240,7 +235,7 @@ function commitSale(g, i, a) {
       record(g, q, "你没买到这块地，购地补贴券已退回道具栏。");
     }
   }
-  if (!t.lv) t.kind = -1;
+  if (!t.lv) setKind(g, t, -1);
   winner.managed = true;
   post(g, winner, a.price - best, 0, t.name + " · 竞购补扣", "地产");
   for (const id of a.members)
@@ -309,7 +304,8 @@ export function expire(g, now = Date.now()) {
         const p = g.players[id];
         if (p.auto)
           a.offers[id] =
-            a.price + Math.min(random(6) * 100, Math.max(0, p.cash));
+            a.price +
+            Math.min(random(6) * 100, Math.max(0, p.cash - cashReserve(g, p)));
       }
     }
     if (
@@ -383,7 +379,7 @@ export function nightReached(g) {
 }
 
 export const buildCost = (p, t) =>
-  p.cards[cards.building_coupon] && !p.active ? discount(cost(t)) : cost(t);
+  p.cards[cards.building_coupon] ? discount(cost(t)) : cost(t);
 // Only ownership or rent can delay a facility. A pending bid already counts
 // as a decision. Insurance is automatic, including for a cash-poor buyer.
 export function propertyPending(g, p, now = Date.now()) {
@@ -418,7 +414,7 @@ function applyAction(g, p, a, now) {
     delete p.landingReceipt;
     return true;
   }
-  if (p.landingReceipt && op !== "bid") return false;
+  if (p.landingReceipt && !["bid", "swap", "choose"].includes(op)) return false;
   if (p.choice)
     return (
       op === "choose" &&
@@ -440,7 +436,6 @@ function applyAction(g, p, a, now) {
   const pending = bankPending(g, p, now) || propertyPending(g, p, now);
   if (pending && !["buy", "decline", "rent", "bid"].includes(op)) return false;
   if (!p.ready && !p.remaining && op === "unnet" && p.net) {
-    if (p.netDay === g.round) p.active = false;
     p.net = false;
     return true;
   }
@@ -504,7 +499,7 @@ function applyAction(g, p, a, now) {
   if (resting(g, p) && !["card", "stockTrade"].includes(op)) return false;
   const coupon = n === 1 && (op === "buy" || op === "build");
   const cardId = op === "buy" ? "buy_coupon" : "building_coupon";
-  if (coupon && (p.active || !p.cards[cards[cardId]])) return false;
+  if (coupon && !p.cards[cards[cardId]]) return false;
   const t = g.board[parcel(p.pos, p)],
     sale = g.auctions[parcel(p.pos, p)];
   const first = t.big && !t.lv;
@@ -568,7 +563,13 @@ function applyAction(g, p, a, now) {
   }
   if (op === "buyItem") return buyItem(g, p, n, k, locked(g, p));
 
-  if (op === "loan") return borrow(g, p);
+  if (op === "loan" || op === "repay") {
+    if (k !== p.bankSerial || a.revision !== p.bankRevision) return false;
+    if (!(op === "loan" ? borrow(g, p, n, a.term) : repay(g, p, locked(g, p))))
+      return false;
+    p.bankRevision++;
+    return true;
+  }
   if (p.remaining && !["factoryTrade", "stockTrade", "transfer"].includes(op))
     return false;
   if (op === "direction" && exits(p).length > 1 && exits(p).includes(n)) {
@@ -595,7 +596,7 @@ function applyAction(g, p, a, now) {
     });
     if (coupon) {
       take(p, cardId);
-      p.active = true;
+
       record(g, p, "预留购地补贴券");
       auction.subsidies.push(p.id);
     }
@@ -622,7 +623,7 @@ function applyAction(g, p, a, now) {
   } else if (op === "build" && upgradeOpen(g, p)) {
     const amount = coupon ? discount(cost(t)) : cost(t);
     if (p.cash < amount) return false;
-    if (first) t.kind = k;
+    if (first) setKind(g, t, k);
     const news = t.big
       ? !t.lv
         ? t.name +
@@ -638,7 +639,7 @@ function applyAction(g, p, a, now) {
     if (news) g.live.unshift(news);
     if (coupon) {
       take(p, cardId);
-      p.active = true;
+
       record(g, p, "使用建设券");
     }
     improve(g, t);
@@ -659,12 +660,12 @@ function applyAction(g, p, a, now) {
     op === "transfer" &&
     p.visit === "bank" &&
     n &&
-    (k == null || k === p.bankSerial) &&
-    (a.revision == null || a.revision === p.bankRevision) &&
-    (n > 0 ? p.cash - locked(g, p) >= n : -n <= spendable(g, p))
+    ((k == null && !p.privateBank) || k === p.bankSerial) &&
+    ((a.revision == null && !p.privateBank) || a.revision === p.bankRevision) &&
+    transferFunds(g, p, n, locked(g, p))
   ) {
     p.bankRevision = (p.bankRevision || 0) + 1;
-    post(g, p, -n, n, n > 0 ? "存入银行" : "提取现金", "转账");
+
     if (!bankNeed(g, p, locked(g, p)).need) {
       if (p.remaining) advance(g, p, now);
       else p.visit = null;
@@ -698,6 +699,70 @@ export function bot(g, p, now = Date.now()) {
     return;
   }
   const play = (op, n, k) => act(g, p, { round: g.round, op, n, k }, now);
+  const reserve = cashReserve(g, p),
+    goal = Math.max(12000, 2 * reserve);
+  const accessible = () => p.cash - locked(g, p);
+  function useBank() {
+    const q = bankQuote(p, locked(g, p));
+    const amount =
+      p.bank < 0
+        ? Math.min(-p.bank, q.depositMax)
+        : -Math.min(q.withdrawMax, Math.max(0, goal - p.cash));
+    return (
+      amount &&
+      act(
+        g,
+        p,
+        {
+          round: g.round,
+          op: "transfer",
+          n: amount,
+          k: p.bankSerial,
+          revision: p.bankRevision,
+        },
+        now,
+      )
+    );
+  }
+  function invest(factory) {
+    const pool = factory ? g.firms : g.stocks;
+    const key = (f) => (factory ? f.id : "s" + pool.indexOf(f));
+    const buffer = reserve + Math.max(0, goal - p.cash);
+    const sell = p.bank < 0 || (p.cash < reserve && p.bank < buffer);
+    const candidates = pool.filter((f) =>
+      sell
+        ? p.hold[key(f)] > 0
+        : p.cash >= reserve && p.bank - buffer >= Math.ceil(f.price * 1.03),
+    );
+    if (!candidates.length) return;
+    const f = candidates[random(candidates.length)];
+    act(
+      g,
+      p,
+      {
+        round: g.round,
+        op: factory ? "factoryTrade" : "stockTrade",
+        k: key(f),
+        n: sell ? -1 : 1,
+        ...(factory ? factoryQuote(p, f) : stockQuote(g, p, f)),
+      },
+      now,
+    );
+  }
+  if (p.cash < reserve && exits(p).length > 1) {
+    const { tiles, neighbors } = cityFor(p);
+    const way = exits(p).find((i) => {
+      let prev = p.pos;
+      for (let d = 0; d < 5; d++) {
+        if (tiles[i].office === "bank") return true;
+        const path = neighbors[i].filter((j) => j !== prev);
+        if (path.length !== 1) break;
+        prev = i;
+        i = path[0];
+      }
+    });
+    if (way != null) play("direction", way);
+  }
   const start = p.pos,
     route = [];
   if (p.cards[cards.insurance] && p.cover < g.round)
@@ -712,56 +777,32 @@ export function bot(g, p, now = Date.now()) {
   else play("roll");
   do {
     route.push(...p.route);
-    if (p.visit === "bank" && p.remaining && (p.cash < 0 || p.bank < 0))
-      coverDebt(g, p, locked(g, p));
-    else if (
-      p.visit === "bank" &&
-      p.remaining &&
-      p.cash < 6000 &&
-      play("transfer", -Math.min(3000, spendable(g, p)))
-    )
-      continue;
+    if (p.visit === "bank" && p.remaining && useBank()) continue;
     if (!p.remaining) {
       if (p.rentDue) play("rent", Number(p.rentDue.amount >= 500));
-      if (purchaseOpen(g, p, now) && !play("buy")) play("decline", 0, p.pos);
+      if (purchaseOpen(g, p, now)) {
+        const t = g.board[parcel(p.pos, p)],
+          nearby =
+            !t.big &&
+            g.board.some((x) => x.street === t.street && x.owner === p.id);
+        const floor = nearby || g.round <= 10 ? 0.8 * reserve : reserve;
+        if (
+          accessible() - salePrice(g, t) < floor ||
+          !play("buy", Number(!!p.cards[cards.buy_coupon]))
+        )
+          play("decline", 0, p.pos);
+      }
     }
-    if (p.visit === "market" && g.firms.length) {
-      const f = g.firms[random(g.firms.length)];
-      act(
-        g,
-        p,
-        {
-          round: g.round,
-          op: "factoryTrade",
-          k: f.id,
-          n: 1 + random(2),
-          ...factoryQuote(p, f),
-        },
-        now,
-      );
-    }
+    if (p.visit === "market") invest(true);
     if (p.visit === "shop") {
       const slot = p.shelf.findIndex(
         (item) =>
-          !item.sold && shopPrices[deck[item.index].id] <= p.cash - 6000,
+          !item.sold &&
+          shopPrices[deck[item.index].id] <= accessible() - reserve,
       );
       if (slot >= 0) play("buyItem", slot, p.shopSerial);
     }
-    if (p.visit === "stock") {
-      const i = random(g.stocks.length);
-      act(
-        g,
-        p,
-        {
-          op: "stockTrade",
-          n: 1,
-          k: "s" + i,
-          round: g.round,
-          ...stockQuote(g, p, g.stocks[i]),
-        },
-        now,
-      );
-    }
+    if (p.visit === "stock") invest(false);
     if (!p.remaining) break;
     if (p.visit === "navigate") play("navigate", exits(p)[0], p.pos);
     else play("resume", p.pos);
@@ -769,8 +810,7 @@ export function bot(g, p, now = Date.now()) {
   p.route = route;
   p.segmentStart = start;
   if (p.visit === "bank") {
-    if (needsCorrection(p)) coverDebt(g, p, locked(g, p));
-    else if (p.cash < 6000) play("transfer", -Math.min(3000, spendable(g, p)));
+    useBank();
     if (p.visit === "bank") play("leaveBank", p.bankSerial);
   } else if (p.visit === "market" || p.visit === "stock") {
     play("leaveExchange", p.pos, p.visit);
@@ -778,7 +818,12 @@ export function bot(g, p, now = Date.now()) {
   const t = g.board[parcel(p.pos, p)];
   if (
     upgradeOpen(g, p) &&
-    !play("build", 0, t.big && !t.lv ? random(businesses.length) : null)
+    (accessible() - buildCost(p, t) < reserve ||
+      !play(
+        "build",
+        Number(!!p.cards[cards.building_coupon]),
+        t.big && !t.lv ? random(businesses.length) : null,
+      ))
   )
     play("decline", 0, p.pos);
   play("ready");
@@ -840,7 +885,8 @@ export function view(g, id) {
         factoryUsed,
         basis,
         notes,
-        direction,
+        policies,
+        privateBank,
         ledger,
         fills,
         investments,

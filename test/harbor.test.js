@@ -24,7 +24,20 @@ function setup(site = 5) {
   for (const a of [p, q])
     Object.assign(a, { pos: neighbors[site][0], direction: site });
   const send = (op, n, k, a = p) =>
-    act(g, a, { op, n, k, round: g.round }, 1000);
+    act(
+      g,
+      a,
+      {
+        op,
+        n,
+        k,
+        round: g.round,
+        ...(op === "loan"
+          ? { k: a.bankSerial, n: 3000, term: 7, revision: a.bankRevision }
+          : {}),
+      },
+      1000,
+    );
   return { g, p, q, t: g.board[site], send };
 }
 
@@ -209,16 +222,16 @@ test("cancel, turtle, net and vehicle respect separate active and movement slots
   assert(send("cancelPlan", p.planned.at));
   assert(send("reserve", 0, "mirror"));
   assert(send("card", cards.net));
-  assert(!send("card", cards.ebike, 0));
+  assert(send("card", cards.ebike, 0));
   p.slowDay = 2;
   assert(send("ready"));
   settle(g, 1001);
   assert(send("roll"));
   assert.equal(p.roll, 1);
   assert.equal(p.planned.id, "mirror");
-  assert(!p.net);
+  assert(p.net);
   assert.equal(p.cards[cards.net], 1);
-  assert(send("card", cards.ebike, 0));
+  assert(!send("card", cards.ebike, 0));
   assert.equal(p.roll, 1);
   autoFinish(g, p);
   settle(g, 1010);

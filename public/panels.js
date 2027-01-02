@@ -1,3 +1,4 @@
+import { businessName } from "./city.js";
 export { announce } from "./bulletins.js";
 import { pictogram, rarityNames } from "./icons.js";
 import {
@@ -32,7 +33,7 @@ export function inventory(g, p, btn, index, filter = "全部") {
   const controls = ["全部", "移动", "主动", "付款", "自动"]
     .map((k) => btn(k, "filter:" + k, k === filter ? "gold" : ""))
     .join("");
-  return `<div class="goodsBar"><nav>${controls}</nav><span>${p.planned ? "已预用 " + deck[cards[p.planned.id]].name : p.roll ? "今日已移动" : "移动 1 / 1"}　主动 ${p.active ? 0 : 1} / 1</span></div>
+  return `<div class="goodsBar"><nav>${controls}</nav><span>${p.planned ? "已预用 " + deck[cards[p.planned.id]].name : p.roll ? "今日已移动" : "移动 1 / 1"}${p.net ? " · 捞捞网已挂起" : ""}</span></div>
  <div class="goodsLayout"><div class="itemGrid">${owned.map((c) => `<button data-card="${c.index}" data-cmd="detail:${c.index}" class="itemSlot rarity${c.tier} ${selected === c ? "chosenGoods" : ""}" title="${c.description}" aria-label="${c.name} × ${p.cards[c.index]}">${pictogram(c.id)}<b>${p.cards[c.index]}</b><span>${c.name}</span></button>`).join("") || "<p>这里暂时没有道具</p>"}</div>
  <section class="goodsInfo">${selected ? itemDetails(g, p, selected.index, btn) : "<p>在路上捡到道具，或停在商城补货。</p>"}</section></div>`;
 }
@@ -94,19 +95,13 @@ export function itemDetails(g, p, i, btn) {
                           : "导航已经生效"
                   : p.remaining
                     ? "请先走完剩余步数"
-                    : p.active
-                      ? "今天已使用主动道具"
-                      : c.id === "emergency_withdrawal"
-                        ? "没有可用存款"
-                        : ["mine", "roadblock"].includes(c.id)
-                          ? "这里已有障碍，或地图上已有 4 处障碍"
-                          : "目前没有可用目标";
+                    : c.id === "emergency_withdrawal"
+                      ? "没有可用存款"
+                      : ["mine", "roadblock"].includes(c.id)
+                        ? "这里已有障碍，或地图上已有 4 处障碍"
+                        : "目前没有可用目标";
   const reason =
-    can ||
-    automatic ||
-    p.active ||
-    p.ready ||
-    (p.roll && movement.includes(c.id))
+    can || automatic || p.ready || (p.roll && movement.includes(c.id))
       ? why
       : {
           ebike:
@@ -372,7 +367,7 @@ export function selectCard(g, p, i, btn, site, cash) {
       .map((k) => {
         if (id === "remodel")
           return btn(
-            g.board[k].name + " · " + businesses[g.board[k].kind][0],
+            g.board[k].name + " · " + businessName(g.board[k]),
             "site:" + k,
             "full",
           );
@@ -418,7 +413,10 @@ export function kindChoices(lv, price, button, exclude = -1, lot) {
     .map(([name, , what], i) => {
       if (i === exclude) return "";
       const { info, cost } = service(i, lv);
-      const detail = `<b>${name} · ${lv} 级</b>　访客付给你 ${feeRange({ ...lot, kind: i, lv })} 元。${what}<br>${info}。自己来免服务费${cost ? "，仍要付经营成本" : ""}。`;
+      const detail =
+        i === 7
+          ? `<b>私人银行 · ${lv} 级</b>　${what}<br>${info}。贷款利息分得一半。`
+          : `<b>${name} · ${lv} 级</b>　访客付给你 ${feeRange({ ...lot, kind: i, lv })} 元。${what}<br>${info}。自己来免服务费${cost ? "，仍要付经营成本" : ""}。`;
       return `<div class="kindTile">${button(`<canvas data-art="${landmarkId(i, lv)}"></canvas><b>${name}</b><span>${price}</span>`, i)}<button type="button" class="peekKind" aria-label="查看${name}详情">详情</button><template>${detail}</template></div>`;
     })
     .join("");

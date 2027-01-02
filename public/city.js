@@ -1,3 +1,4 @@
+import { addCoverage } from "./insurance.js";
 import { riverLayout, riverPlots } from "./river.js";
 import { autumnLayout } from "./maple.js";
 // Public buildings face existing promenade spaces; no extra step in the graph.
@@ -35,6 +36,9 @@ export const serviceDiceNames = [
   null,
   "用餐骰",
   "学习骰",
+  null,
+  null,
+  "投保骰",
 ];
 export const businesses = [
   [
@@ -72,14 +76,58 @@ export const businesses = [
     null,
     "只上课，不考试。学到的点数留到夜校考试时用。博士不用再上课。",
   ],
+  ["私人银行", null, "路过可存取，手续费 2.5%，自家免费。正好停下还能贷款。"],
+  [
+    "大澡堂",
+    [200, 350, 500, 650, 800],
+    "泡一次澡，遇上一件命运趣事。今天遇过命运就不再收费。",
+  ],
+  [
+    "私人保险公司",
+    null,
+    "访客掷骰投保，每点保 5 天。保障期内由出单时的业主赔付。",
+  ],
 ];
+const brands =
+  "潮汐 灯塔 银帆 海鸥 望海 贝壳 星港 长风 云湾 蓝湾 珊瑚 金锚 远洋 月岛"
+    .split(" ")
+    .map((n) => n + "银行");
+export function setKind(g, t, k) {
+  t.kind = k;
+  delete t.brand;
+  if (k === 7) {
+    const free = brands.filter(
+      (name) => !g.board.some((x) => x.brand === name),
+    );
+    t.brand = choose(free.length ? free : brands);
+  }
+}
+export const businessName = (t) => t.brand || businesses[t.kind][0];
+export function peers(g, t) {
+  return t.kind === 7
+    ? 0
+    : g.board.reduce(
+        (n, x) =>
+          n +
+          (x.big &&
+          x.parcel !== t.parcel &&
+          x.kind === t.kind &&
+          x.lv &&
+          x.owner >= 0
+            ? x.lv
+            : 0),
+        0,
+      );
+}
+export const competition = (g, t, die) =>
+  Math.round(3 * (die || 3.5) * peers(g, t));
 export function service(k, lv, die = 0) {
   const index = die - 1,
     roll = die || 3.5;
   const wait = 6 - lv,
     unit = 100 + 20 * lv,
     bonus = [2, 2, 3, 3, 4][lv - 1];
-  const unitCost = lv * [0, 40, 30, 40, 0, 0, 0][k],
+  const unitCost = lv * [0, 40, 30, 40, 0, 0, 0, 0, 0, 0][k],
     cost = roll * unitCost;
   const rare = 17 + lv + ([-6, -4, -2, 2, 4, 6][index] ?? 0);
   const common = 100 - rare - (lv + 1 + ([-2, -1, -1, 1, 1, 2][index] ?? 0));
@@ -105,15 +153,22 @@ export function service(k, lv, die = 0) {
       "～" +
       trainingPoints(lv, 6) +
       " 点",
+    "每次存取上限 " + 5000 * lv + " 元 · 可贷 " + 5000 * (lv + 1) + " 元",
+    "泡澡后遇上命运",
+    "每点保 5 天 · 每天 " + (25 + 5 * lv) + " 元",
   ][k];
   const base =
-    k === 0
-      ? 100 + roll * 50 * lv
-      : k === 2
-        ? 200 + roll * 100 * lv
-        : k === 6
-          ? 200 + roll * 80 * lv
-          : businesses[k][1][lv - 1];
+    k === 7
+      ? 0
+      : k === 9
+        ? roll * 5 * (25 + 5 * lv)
+        : k === 0
+          ? 100 + roll * 50 * lv
+          : k === 2
+            ? 200 + roll * 100 * lv
+            : k === 6
+              ? 200 + roll * 80 * lv
+              : businesses[k][1][lv - 1];
   const price = Math.round(
     (base * (k === 1 || k === 3 ? 30 + 20 * roll : 100)) / 100,
   );
@@ -586,7 +641,7 @@ export function signpost(from, to) {
 export function exits(p) {
   const { neighbors } = cityFor(p);
   if (
-    p.hotelExit != null &&
+    (p.hotelExit != null || p.forcedTurn) &&
     p.direction != null &&
     neighbors[p.pos].includes(p.direction)
   )
@@ -615,6 +670,7 @@ export function walk(p, count) {
         ? p.direction
         : choices[random(choices.length)];
     delete p.hotelExit;
+    delete p.forcedTurn;
     p.from = p.pos;
     p.pos = to;
     route.push(to);
@@ -692,6 +748,7 @@ export function damage(g, t, outcome = {}) {
     return t.name + " · 用掉一份地产保单，建筑没有降级";
   }
   t.lv--;
+  if (!t.lv && t.big) setKind(g, t, -1);
   if (!t.lv) delete t.renovation;
   if (!t.lv && g.policy?.id === "material_shortage") t.buildPct = 100;
   return t.name + " 降至 " + t.lv + " 级";
@@ -733,6 +790,9 @@ const feeNames = [
   "游乐园门票",
   "餐费",
   "培训费",
+  "手续费",
+  "浴资",
+  "保费",
 ];
 function payOwner(g, p, t, amount, label, parts = [[t.parcel, amount]]) {
   const total = parts.reduce((v, [, share]) => v + share, 0);
@@ -826,7 +886,13 @@ function visit(g, p, t) {
   const k = t.kind,
     owner = g.players[t.owner],
     self = p === owner;
-  if (k === 0 && self) return;
+  if (
+    k === 7 ||
+    (self && (k === 0 || k === 9)) ||
+    (k === 8 && p.fate?.key === "fate/" + g.round + "/" + p.id)
+  )
+    return;
+  let pressure = 0;
   const graduate = k === 6 && graduated(p);
   const die =
     serviceDiceNames[k] && !graduate && (k !== 2 || hasContract(g, p))
@@ -862,6 +928,7 @@ function visit(g, p, t) {
       hotelScene,
       die,
       paid,
+      pressure,
       cost: noOrder ? 0 : cost,
       title: businesses[k][0],
       target: home?.parcel,
@@ -912,6 +979,13 @@ function visit(g, p, t) {
   const price = self ? 0 : serviceFee(t, die, coupon);
   if (price) payOwner(g, p, t, price, feeNames[k]);
   operatingDebit(g, owner, cost, t.name + " · 经营成本");
+  if (!(self && k === 4)) pressure = competition(g, t, die);
+  if (pressure) {
+    operatingDebit(g, owner, pressure, t.name + " · 竞争成本");
+    owner.notes.push(
+      t.name + " · 竞争成本 −" + pressure + " 元，已从存款中扣除。",
+    );
+  }
   let headline,
     result,
     extra = "",
@@ -979,6 +1053,22 @@ function visit(g, p, t) {
       : prize
         ? `你领到了 ${prize} 元奖金。扣掉门票后，你的现金${price === prize ? "没有变化" : (price > prize ? "少了 " : "多了 ") + Math.abs(price - prize) + " 元"}。`
         : "门票已经用过了，这次没有奖金。";
+  } else if (k === 8) {
+    headline = "大澡堂 · 泡个热水澡";
+    result = "擦干头发，看看今天遇到了什么事。";
+  } else if (k === 9) {
+    addCoverage(g, p, die * 5, owner);
+    headline = "私人保险公司 · " + t.lv + " 级";
+    result =
+      "投保 " +
+      die * 5 +
+      " 天，第 " +
+      (p.cover - die * 5 + 1) +
+      "～" +
+      p.cover +
+      " 天由" +
+      owner.name +
+      "负责赔付。";
   } else if (k === 6) {
     const points = trainingPoints(t.lv, die);
     p.study = addStudy(p, points);
@@ -995,13 +1085,22 @@ function visit(g, p, t) {
       ? `你是业主，免付服务费。经营成本 ${cost} 元已从你的存款中扣除。`
       : "你是这里的业主，不用付费。"
     : `${coupon ? `消费券省了 ${serviceFee(t, die) - price} 元。` : ""}已付 ${price} 元${feeNames[k]}，现金转入「${owner.name}」的存款账户。`;
-  if (cost || k === 4) {
-    const net = price - prize - cost;
-    const ledger = `${cost ? `经营成本为 ${cost} 元` : `发放奖金 ${prize} 元`}，你的存款${net === 0 ? "没有变化" : (net > 0 ? "增加了 " : "减少了 ") + Math.abs(net) + " 元"}。`;
+  if (cost || k === 4 || pressure) {
+    const net = price - prize - cost - pressure;
+    const ledger =
+      (pressure ? "竞争成本 −" + pressure + " 元。" : "") +
+      `${cost ? `经营成本为 ${cost} 元` : prize ? `发放奖金 ${prize} 元` : "本次结算"}，你的存款${net === 0 ? "没有变化" : (net > 0 ? "增加了 " : "减少了 ") + Math.abs(net) + " 元"}。`;
     if (!self) owner.notes.push(t.name + " · " + ledger);
     if (price) g.payments.at(-1).ledger = ledger;
   }
-  outcome(headline, result, payment, extra, price);
+  outcome(
+    headline,
+    result,
+    payment + (self && pressure ? "竞争成本 −" + pressure + " 元。" : ""),
+    extra,
+    price,
+  );
+  return k === 8;
 }
 export function land(g, p) {
   const t = g.board[parcel(p.pos, p)];
@@ -1009,7 +1108,7 @@ export function land(g, p) {
     if (t.owner < 0) return;
     if (t.big) {
       // Capture the level on arrival. Construction is a later, separate action.
-      if (t.lv) visit(g, p, t);
+      if (t.lv) return visit(g, p, t);
       return;
     }
     if (t.owner === p.id) return;
@@ -1061,4 +1160,19 @@ export function resolveRent(g, p, use) {
     );
   }
   return true;
+}
+
+// Price the common expensive stops, not a hypothetical worst-case route.
+export function cashReserve(g, p) {
+  const fees = g.board
+    .filter(
+      (t) => t.price && t.owner >= 0 && t.owner !== p.id && (!t.big || t.lv),
+    )
+    .map((t) => (t.big ? serviceFee(t) : rent(t, g)))
+    .filter((v) => v > 0)
+    .sort((a, b) => a - b);
+  return Math.max(
+    5000,
+    1000 * Math.ceil((fees[Math.ceil(0.75 * fees.length) - 1] || 0) / 500),
+  );
 }

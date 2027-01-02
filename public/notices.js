@@ -1,3 +1,4 @@
+import { businessName } from "./city.js";
 import { panorama } from "./event-art.js";
 import { landmarkId } from "./landmarks.js";
 import { turnSound } from "./sound.js";
@@ -141,12 +142,12 @@ export function opening(g, p) {
   const text = pub
     ? s.source === "vacant_land_auction"
       ? "所有人都能出价，拍卖款归市里。如果没人出价，空地会继续待售。"
-      : `原业主 ${esc(g.players[s.owner].name)}　估值 ${money(s.value)}<br>${s.source === "debt_purchase" ? "市里按估价的 75% 收购，原业主已收到 " + money(s.base) + "。原业主不能出价，拍卖款归市里。" : s.seized ? "市里已把补偿款存入原业主的账户，金额为 " + money(s.base) + "。原业主可以竞拍，拍卖款归市里。" : "原业主不能出价。成交后，拍卖款全部存入原业主的银行账户。"}`
+      : `原业主 ${esc(g.players[s.owner].name)}　估值 ${money(s.value)}<br>${s.source === "debt_purchase" ? "市里按估价的 " + s.pct + "% 收购，原业主已收到 " + money(s.base) + "。原业主不能出价，拍卖款归市里。" : s.seized ? "市里按估价的 " + s.pct + "% 把补偿款存入原业主的账户，金额为 " + money(s.base) + "。原业主可以竞拍，拍卖款归市里。" : "原业主不能出价。成交后，拍卖款全部存入原业主的银行账户。"}`
     : `你有 ${bidSeconds} 秒秘密出价，只能报一次。出价最高的人买下这块地，同价就抽签。超时算出底价，没买到的人会拿回全部预付款。`;
   html(
     "#intro",
     `${panorama(pub ? "auction" : "sealed")}<div class="paperKicker">${pub ? "公开拍卖" : "秘密报价"}　·　开场公告<span class="auctionClock">开拍倒计时 <b data-time="${pub ? s.next : a.end}"></b></span></div><h2>${title}</h2>${summary ? "<p>" + summary + "</p>" : ""}
- <div class="deed"><div class="lotPicture"><canvas data-art="${art}"></canvas></div><div><small>${districts[t.d]} · ${t.lv ? (t.big ? businesses[t.kind][0] : levels[t.lv]) + " Lv." + t.lv : "地皮"}</small><h3>${t.name}</h3>底价 <b>${money(pub ? s.base : a.price)}</b></div></div>
+ <div class="deed"><div class="lotPicture"><canvas data-art="${art}"></canvas></div><div><small>${districts[t.d]} · ${t.lv ? (t.big ? businessName(t) : levels[t.lv]) + " Lv." + t.lv : "地皮"}</small><h3>${t.name}</h3>底价 <b>${money(pub ? s.base : a.price)}</b></div></div>
  <p>${text}</p><strong>${label}</strong>${continueHint}`,
   );
   if (!intro.open) intro.showModal();

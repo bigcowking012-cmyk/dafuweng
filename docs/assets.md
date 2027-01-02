@@ -8,11 +8,11 @@
 
 ## 大型地产楼体
 
-按用户选定的 [A 版概念](concepts/commerce-city-growth.png)生成 1254 × 1254 的透明图集，[七种楼体](visual-design.md#大型地产)均已在晴港与枫桥接入。旧版楼体保留在 v0.31.2 的 Git 历史中。无第三方素材依赖，沿用本项目私人学习及朋友试玩用途。
+按用户选定的 [A 版概念](concepts/commerce-city-growth.png)扩展为 1536 × 2278 的透明图集，[十种楼体](visual-design.md#大型地产)均已在晴港与枫桥接入。旧版楼体保留在 v0.31.2 的 Git 历史中。无第三方素材依赖，沿用本项目私人学习及朋友试玩用途。
 
-- [源 PNG](../assets/commerce-source.png) 等尺寸转为 [WebP](../public/commerce.webp)，使用 ImageMagick 6 的 `convert assets/commerce-source.png -strip -quality 93 -define webp:method=6 public/commerce.webp`。线上和离线包共用 WebP。
+- [源 PNG](../assets/commerce-source.png) 等尺寸转为 [WebP](../public/commerce.webp)，使用 `magick assets/commerce-source.png -quality 95 public/commerce.webp`。本次原创生成的[三业态原图](../assets/commerce-extra-source.png)为 1536 × 1024，外部白底连通区域转透明，接在旧图下方，纵坐标偏移 1254。线上和离线包共用 WebP。
 - [切图坐标](../public/commerce.js) 使用 `commercialCuts[业态编号][等级 - 1]`，每项依次为左、上、宽、高。各格宽度不同，不能等分裁切。对应的 `commercialFrames` 保存绘制宽、高和可选的入口横坐标，楼体中心与入口可以不同。`landmark(kind, level)` 按编号和等级缓存，画布为 176 × 116 逻辑单位，楼底在 y=102。资源未到时用原程序图，加载后替换缓存并重绘。
-- 下方导出命令将 35 幅独立透明 PNG 写入 `commerce/`，文件名含业态编号、名称和等级。复用单图以底边中心定位。若复用绘制模块，将 `commerce.webp` 放在页面同级，调用 `loadLandmarks(redraw)`。
+- 下方导出命令将 50 幅独立透明 PNG 写入 `commerce/`，文件名含业态编号、名称和等级。复用单图以底边中心定位。若复用绘制模块，将 `commerce.webp` 放在页面同级，调用 `loadLandmarks(redraw)`。
 
 ## 直接拿图
 

@@ -1,5 +1,5 @@
-import {post} from "../public/ledger.js";
-import {fixedFunds as game} from "../fixtures/funds.js";
+import { post } from "../public/ledger.js";
+import { fixedFunds as game } from "../fixtures/funds.js";
 import { give, cards } from "../public/deck.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +21,13 @@ function arrive(bank, steps = 1) {
     direction: pos,
     cards: [1, 0, 0],
   });
-  const send = (op, n) => act(g, p, { op, n, k: op==="transfer"?p.bankSerial:p.pos, round: g.round }, 100);
+  const send = (op, n) =>
+    act(
+      g,
+      p,
+      { op, n, k: op === "transfer" ? p.bankSerial : p.pos, round: g.round },
+      100,
+    );
   assert(send("roll", steps));
   assert.equal(p.visit, "bank");
   if (!p.remaining) assert(send("decline"));
@@ -36,7 +42,7 @@ test("bank stop cannot close or borrow until cash is covered, or deposit is exha
   assert(!send("ready"));
   assert(send("transfer", -1500));
   assert.equal(p.cash, 0);
-  assert.equal(p.visit,null);
+  assert.equal(p.visit, null);
   assert(!send("loan"));
   for (const bank of [0, 800]) {
     const { p, send } = arrive(bank);
@@ -89,7 +95,8 @@ test("distress depends only on liquid funds after subsidy, on completed weeks wi
     if (day === 7) assert.equal(g.players[0].cash, 0);
   }
 });
-test("weekly batch pays every seller before the first bid, retains levels and publishes once", () => {
+test("weekly batch pays every seller before the first bid, retains levels and publishes once", (ctx) => {
+  ctx.mock.method(Math, "random", () => 0.5);
   const g = weekend();
   const [p, q, buyer] = g.players;
   Object.assign(buyer, { cash: 25000, bank: 10000, daysBalance: 60000 });
@@ -107,7 +114,7 @@ test("weekly batch pays every seller before the first bid, retains levels and pu
     [q, b],
   ]) {
     assert.equal(player.cash, -9000);
-    assert.equal(player.bank, Math.floor(0.75 * valueOfLot(lot)));
+    assert.equal(player.bank, valueOfLot(lot));
   }
   assert(!eligible(g.sale, 0));
   assert(eligible(g.sale, 1));
@@ -136,8 +143,8 @@ test("weekly batch pays every seller before the first bid, retains levels and pu
   assert.equal(g.round, 8);
   assert.equal(b.owner, -1);
   assert.equal(b.lv, 2);
-  assert.equal(b.ask, Math.floor(0.75 * valueOfLot(b)));
-  assert.equal(g.paper.stories.filter((x) => x.includes("75%")).length, 2);
+  assert.equal(b.ask, valueOfLot(b));
+  assert.equal(g.paper.stories.filter((x) => x.includes("100%")).length, 2);
   assert.equal(buyer.cash, 26000 - price);
   assert.equal(buyer.bank, deposit);
   assert.equal(g.firms[0].reports.length, 1);
@@ -160,7 +167,8 @@ test("a deficit can cost only one property per week", () => {
 test("immediate trades book actual cost, net sale receipts and private bounded ledger", () => {
   const { g, p, send } = arrive(5000);
   assert(send("transfer", -2500));
-  for (let i = 0; i < 101; i++) post(g,p,i%2?1:-1,i%2?-1:1,"流水测试","转账");
+  for (let i = 0; i < 101; i++)
+    post(g, p, i % 2 ? 1 : -1, i % 2 ? -1 : 1, "流水测试", "转账");
   assert.equal(p.ledger.length, 100);
   const price = g.stocks[0].price;
   const trade = (n) =>

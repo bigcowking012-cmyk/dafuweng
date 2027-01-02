@@ -1,3 +1,4 @@
+import { setKind } from "./city.js";
 import {
   powered,
   chargeSteps,
@@ -98,15 +99,25 @@ export function reserve(g, p, op, n, k, now) {
   p.planned = { id: k, n: k === "parity_dice" ? n : null, at: now };
   return true;
 }
+function reverseTarget(p) {
+  const { neighbors, tiles } = cityFor(p),
+    paths = neighbors[p.pos];
+  if (p.forcedTurn && paths.includes(p.forcedTurn.original))
+    return p.forcedTurn.original;
+  if (paths.includes(p.from) && p.from !== p.direction) return p.from;
+  if (!paths.includes(p.direction)) return null;
+  const a = tiles[p.pos],
+    b = tiles[p.direction];
+  const dot = (i) =>
+    (tiles[i].x - a.x) * (b.x - a.x) + (tiles[i].y - a.y) * (b.y - a.y);
+  return paths.filter((i) => dot(i) < 0).sort((i, j) => dot(i) - dot(j))[0];
+}
 export function available(g, p, c) {
   if (p.choice || !c || !p.cards[c.index] || p.ready || p.rentDue || g.over)
     return false;
   const id = c.id;
-  if (
-    !gearEnabled(g, p, id) ||
-    (p.net && ["stay", "teleport", "home"].includes(id))
-  )
-    return false;
+  if (!gearEnabled(g, p, id)) return false;
+  if (id === "turn") return !p.stay && !p.remaining && reverseTarget(p) != null;
   if (id === "sweeper" && resting(g, p)) return false;
   if (
     p.stay &&
@@ -120,22 +131,18 @@ export function available(g, p, c) {
     if (resting(g, p) || p.planned) return false;
     if (p.roll && !p.remaining)
       return (
-        !p.stay &&
-        plannable.includes(id) &&
-        !(p.nav && id === "navigation") &&
-        (id !== "turn" || p.from != null)
+        !p.stay && plannable.includes(id) && !(p.nav && id === "navigation")
       );
     if (
       p.roll ||
-      (p.turtle === g.round && !["turn", "navigation"].includes(id)) ||
+      (p.turtle === g.round && !(id === "navigation")) ||
       (p.nav && id === "navigation")
     )
       return false;
     if (id === "home") return targets(g, p, id).length > 0;
-    return id !== "turn" || p.from != null;
+    return true;
   }
-  if (p.active || p.remaining || c.timing === "自动" || id === "free_pass")
-    return false;
+  if (p.remaining || c.timing === "自动" || id === "free_pass") return false;
   if (["mine", "roadblock"].includes(id))
     return Object.keys(g.traps).length < 4 && !g.traps[p.pos];
   if (id === "emergency_withdrawal") return spendable(g, p) > 0;
@@ -159,6 +166,17 @@ export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
   const t = g.board[target],
     s = g.streets[target];
   switch (id) {
+    case "turn": {
+      const target = reverseTarget(p),
+        paths = cityFor(p).neighbors[p.pos];
+      const original =
+        p.direction ??
+        (paths.length === 2 ? paths.find((i) => i !== target) : null);
+      p.forcedTurn = { original };
+      p.direction = target;
+      detail = "已掉头，下次向" + tiles[target].name + "走";
+      break;
+    }
     case "sweeper": {
       const route = walk({ ...p }, 9);
       let cleared = 0;
@@ -192,7 +210,7 @@ export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
       const kind = k % 10;
       if (!Number.isSafeInteger(k) || kind === t.kind || !businesses[kind])
         return false;
-      t.kind = kind;
+      setKind(g, t, kind);
       t.changed = day;
       detail = t.name + " 改为" + businesses[kind][0];
       break;
@@ -255,7 +273,7 @@ export function useCard(g, p, n, k, now = Date.now(), locked = 0) {
       if (!detail) return false;
   }
   if (id !== "net") take(p, id);
-  p.active = true;
+
   record(g, p, c.name + " · " + detail);
   return true;
 }
@@ -308,7 +326,10 @@ function launch(g, p, n, id, now) {
   const vehicle = !id && powered(g, p);
   p.rolledAt = now;
   p.moveId = id || "";
-  if (["turn", "teleport", "home"].includes(id)) delete p.hotelExit;
+  if (["teleport", "home"].includes(id)) {
+    delete p.hotelExit;
+    delete p.forcedTurn;
+  }
   if (id === "teleport" || id === "stay" || id === "home") {
     p.roll = 1;
     if (id !== "stay") {
@@ -329,15 +350,11 @@ function launch(g, p, n, id, now) {
       record(g, p, "传送至" + tiles[p.pos].name + " · 不触发落脚");
     } else {
       advance(g, p, now);
-      if (!p.stay) enterOffice(p, tiles[p.pos].office || null);
+      if (!p.stay && !p.visit) enterOffice(p, tiles[p.pos].office || null);
     }
     return true;
   }
 
-  if (id === "turn") {
-    p.direction = p.from;
-    p.from = null;
-  }
   p.nav ||= id === "navigation";
   p.controlled = id === "remote_dice";
   const die = () => 1 + random(6);
@@ -425,7 +442,8 @@ export function resolveCards(g, log) {
         a.notes.push("有人已经住进建筑，换位取消，换位卡已退回");
         continue;
       }
-      for (const k of ["pos", "from", "direction"]) [a[k], b[k]] = [b[k], a[k]];
+      for (const k of ["pos", "from", "direction", "forcedTurn"])
+        [a[k], b[k]] = [b[k], a[k]];
       log.unshift(a.name + " 与 " + b.name + " 交换位置");
     } else if (id === "boom") {
       (g.streets[target].raise ??= {})[user] = g.round + 7;
@@ -435,7 +453,7 @@ export function resolveCards(g, log) {
   for (const p of g.players) {
     p.turtle = p.slowDay;
     p.slowDay = null;
-    p.active = p.teleported = false;
+    p.teleported = false;
     p.moveId = "";
   }
 }

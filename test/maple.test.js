@@ -141,7 +141,7 @@ test("morning injury prevents another random fall and keeps released players out
   assert(!p.stay);
   assert(!["fall", "crash"].includes(p.fate.id));
 });
-test("independent sweep consumes only active slot, removes gifts, air drops and traps exactly once", (t) => {
+test("independent sweep allows repeated use, removes gifts, air drops and traps exactly once", (t) => {
   const g = room(),
     [p, q] = g.players;
   t.mock.method(Math, "random", () => 0.1);
@@ -158,7 +158,8 @@ test("independent sweep consumes only active slot, removes gifts, air drops and 
   give(p, cards.sweeper, 2);
   const cash = p.cash;
   assert(send(g, p, "card", cards.sweeper));
-  assert(!send(g, p, "card", cards.sweeper));
+  assert(send(g, p, "card", cards.sweeper));
+  assert.equal(p.cards[cards.sweeper], 0);
   assert.deepEqual(
     [p.pos, p.direction, p.from, p.cash, p.roll],
     [1, 114, null, cash, 0],

@@ -78,11 +78,15 @@ B44 精装住宅期限反馈已撤回：用户确认看错，源代码和发布�
 
 - B60 [美食城用餐骰与酒店入住](real-estate.md#美食城菜单)已实装。美食城每级六道菜，点数固定对应菜品。大酒店启用五级大堂和客房共 10 幅新画面。[素材与裁切](assets.md#美食城与酒店回执) · [验证记录](release-0.31.5.md) · [原始设计](https://github.com/bigcowking012-cmyk/dafuweng/blob/d0e2199/docs/backlog.md)。
 
+## 0.31.6 与 B52 Beta 9
+
+B61～B78 已施工。[本轮交付与验证](release-0.31.6.md) · [施工前的逐项要求](https://github.com/bigcowking012-cmyk/dafuweng/blob/9a4eb19/docs/backlog.md)。手机骰子与日夜只随 B52 交付，其余共用。真实安卓浏览器音频和异机公网联机仍待实测。独立的经济平衡评审未纳入施工。
+
 ## 独立试玩 · 等待试玩反馈
 
 ### B52 棋盘铺满窗口，上、下、右三侧面板点击展开
 
-**进度**　已在 [独立试玩分支](https://github.com/bigcowking012-cmyk/dafuweng/tree/preview/b52-desktop) 实装 [0.32.0-beta.8](https://github.com/bigcowking012-cmyk/dafuweng/releases/tag/v0.32.0-beta.8)。主线为 0.31.5，B53～B55、B57、B59 与 B60 两版共用。等实际试玩后再决定是否合入新版布局。
+**进度**　已在 [独立试玩分支](https://github.com/bigcowking012-cmyk/dafuweng/tree/preview/b52-desktop) 实装 [0.32.0-beta.9](https://github.com/bigcowking012-cmyk/dafuweng/releases/tag/v0.32.0-beta.9)。主线为 0.31.6，本轮除 B61、B68 手机界面外两版共用。等实际试玩后再决定是否合入新版布局。
 
 **目标**　收起三侧固定大栏，腾出更多地图。保留键鼠玩法、日夜提示、角色定位、回执顺序和限时规则。三侧面板与小地图只在点击入口时展开，鼠标经过或移开均不改变开合状态。
 
