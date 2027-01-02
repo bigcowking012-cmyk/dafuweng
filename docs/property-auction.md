@@ -1,4 +1,4 @@
-# 现行购地竞争与公开拍卖（0.21.0）
+# 现行购地竞争与公开拍卖（0.31.6）
 
 来源 [game.js](../public/game.js)、[auction.js](../public/auction.js)、[city.js](../public/city.js)。两套拍卖相互独立。
 
