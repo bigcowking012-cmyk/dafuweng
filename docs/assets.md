@@ -1,6 +1,6 @@
 # 海湾大亨 · 美术素材与复用
 
-项目源文件保存在 [dafuweng](https://github.com/bigcowking012-cmyk/dafuweng) 私有仓库。下文路径默认相对仓库根目录。[共享素材目录](https://github.com/bigcowking012-cmyk/sucaiqingdan)用于检索候选和提取申请。本批没有从共享库或原版游戏导入图像。
+项目源文件保存在 [dafuweng](https://github.com/bigcowking012-cmyk/dafuweng) 公开仓库（公开可读不等于授予素材再分发或商用许可）。下文路径默认相对仓库根目录。[共享素材目录](https://github.com/bigcowking012-cmyk/sucaiqingdan)用于检索候选和提取申请。本批没有从共享库或原版游戏导入图像。
 
 ## 枫桥新增素材
 
@@ -42,7 +42,7 @@ ctx.drawImage(driver(0, { id: "car", skin: 0 }, "right"), 140, 0, 156, 168);
 | 拍卖、周报、排名 | `assets/events-source.png` → `public/events.webp`，`public/event-art.js` | 项目生成插画，已用，1536×1024，2 列 3 行，顺序为公开拍卖、暗标、中标、退款、周报、排名。导出时去除接缝。 |
 | 楼体与装饰 | `public/coast.png`、`public/districts.png`，`public/atlas.js` | 项目生成的透明图集，已用。以左上角 x、y、宽、高切片，锚点在底部中心。空地、庭院、道路等另由程序绘制。 |
 | 海湾日出与室内电视 | `public/index.html`、`style.css`、`interiors.js`、`television.js`、`map.js` | 项目原创内联 SVG、CSS 与 Canvas 绘制，直播复用本局棋盘画面。未新增外部图像、视频、音频或素材包依赖。 |
-| 七种大型商业建筑 | `assets/commerce-source.png`、`public/commerce.webp`、`public/commerce.js`、`public/landmarks.js` | 项目生成楼体，已接入。原 Canvas 外观保留作加载备用。 |
+| 十种大型商业建筑（50幅） | `assets/commerce-source.png`、`assets/commerce-extra-source.png`、`public/commerce.webp`、`public/commerce.js`、`public/landmarks.js` | 项目生成楼体，已接入。原 Canvas 外观保留作加载备用。 |
 | 人物、道具与街景 | `public/actors.js`、`roles.js`、`vehicles.js`、`icons.js`、`street-art.js`、`landmarks.js`、`finance-art.js` | 项目绘制代码，已用。SVG 为 48 单位画布，独立导出带 xmlns。人物、建筑有 Canvas 缓存，原始素材是程序。室内、道路和其他场景组合可查 public 下 interiors、art、scenery、neighborhood 和 map 模块，依赖游戏状态。 |
 | 参考图 | `docs/concepts/` | 住宅方向稿和两张道具界面稿，仅供设计参考。 |
 | 音频 | `public/bay.mp3` 和 build、dice、hammer、item、money 五个 MP3，`public/sound.js` | 项目配乐、音效及程序提示音。来源与处理见 docs/release-0.8.md，保留随游戏使用的版本。另行使用前核对各自授权。 |
