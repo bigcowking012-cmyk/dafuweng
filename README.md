@@ -37,7 +37,7 @@ npm start
 
 ## 设计与开发入口
 - **[现行设计总览与专题索引](docs/design.md)**：当前有效规则与源代码映射。
-- **[下一版待办](docs/backlog.md)**：后续评审与素材候选。
+- **[下一版待办](docs/backlog.md)**：未完成、待验证及后续评审。
 - [协作约定](AGENTS.md) · [当前版本试玩/验证](docs/release-0.31.6.md) · [所有历史稿和版本记录](docs/archive/README.md)。
 - [滨海美术样板](docs/seaside-sample.md) 与原 [历史版本0.14 Release](https://github.com/bigcowking012-cmyk/dafuweng/releases/tag/v0.14.0) 仅供对照。
 
