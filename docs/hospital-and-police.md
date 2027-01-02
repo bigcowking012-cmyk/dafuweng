@@ -1,4 +1,4 @@
-# 现行室内停留、医院与警察局（0.31.0）
+# 现行室内停留、医院与警察局（0.31.6）
 
 来源 [stays.js](../public/stays.js)、[city.js](../public/city.js)、[encounters.js](../public/encounters.js)；[命运事件](fate-events.md) 为各伤害和拘留的权威数值。
 
