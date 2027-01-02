@@ -21,7 +21,7 @@
 
 ## 大型地产
 
-[看图鉴](samples/commerce-gallery.png) · [下载枫桥单人看样存档](samples/commerce-maple.json)。用 0.31.3 或 B52 Beta 6 在存档面板点「导入文件」，可查看九块已建好的大地。
+[0.31.3 历史图鉴](samples/commerce-gallery.png) · [同版枫桥看样存档](samples/commerce-maple.json)：仅供回顾此前七种楼体，不是当前50幅全量图鉴；旧档不保证跨版本兼容。当前十种楼体的源图、切图坐标与导出见[素材台账](assets.md#大型地产楼体)。
 
 晴港和枫桥采用 [A 版「城市成长」](concepts/commerce-city-growth.png)。十种业态共用一张[透明图集](../assets/commerce-source.png)。升级会改变楼体轮廓、材料或主体设施。一级从小店和摊位起步，五级扩成大型地标。0 级仍是待售地或业主头像，路面两格共用一处地块。产权、等级标记独立绘制。
 
