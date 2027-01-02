@@ -86,7 +86,7 @@ B61～B78 已施工。[本轮交付与验证](release-0.31.6.md) · [施工前�
 
 ### B52 棋盘铺满窗口，上、下、右三侧面板点击展开
 
-**进度**　已在 [独立试玩分支](https://github.com/bigcowking012-cmyk/dafuweng/tree/preview/b52-desktop) 实装 [0.32.0-beta.9](https://github.com/bigcowking012-cmyk/dafuweng/releases/tag/v0.32.0-beta.9)。主线为 0.31.5，B53～B55、B57、B59 与 B60 两版共用。等实际试玩后再决定是否合入新版布局。
+**进度**　已在 [独立试玩分支](https://github.com/bigcowking012-cmyk/dafuweng/tree/preview/b52-desktop) 实装 [0.32.0-beta.9](https://github.com/bigcowking012-cmyk/dafuweng/releases/tag/v0.32.0-beta.9)。主线为 0.31.6，本轮除 B61、B68 手机界面外两版共用。等实际试玩后再决定是否合入新版布局。
 
 **目标**　收起三侧固定大栏，腾出更多地图。保留键鼠玩法、日夜提示、角色定位、回执顺序和限时规则。三侧面板与小地图只在点击入口时展开，鼠标经过或移开均不改变开合状态。
 

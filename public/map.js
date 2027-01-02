@@ -766,6 +766,10 @@ function drawLot(c, t, size, sale, lit, age) {
   } else {
     const w = detail ? 130 : Math.min(180, y * 2.95);
     c.drawImage(landmark(t.kind, t.lv), -w / 2, cy - w * 0.335, w, w * 0.66);
+    if (t.kind === 7 && !detail && !overview) {
+      box(c, -49, y - 24, 98, 22, 7, "#56368b", "#ffdb7c", 2);
+      text(c, businessName(t), 0, y - 13, 16, "#fff7c9");
+    }
     box(c, -x + 1, -y + 1, 28, 28, 8, trim, ink, 2);
     if (own)
       c.drawImage(art("hero" + g.players[owner].role), -x + 3, -y + 3, 24, 24);

@@ -1,6 +1,7 @@
 import { factorySellRate } from "./ledger.js";
 import { insuranceStatus } from "./insurance.js";
 import { cards } from "./deck.js";
+import { colors } from "./art.js";
 import { $, btn, esc, fmt, money, icon } from "./hud.js";
 import { badge, purse, factoryScene, sea } from "./finance-art.js";
 
@@ -302,7 +303,7 @@ function banking(g, p, active) {
   return (
     nav +
     (b
-      ? `<div class="privateSign">私人银行 · 业主 ${esc(g.players[b.owner].name)} · ${p.id === b.owner ? "自家存取免费" : "存取手续费 2.5% 归业主"}</div>`
+      ? `<div class="privateSign" style="border-left:8px solid ${colors[g.players[b.owner].role]}">私人银行 · 业主 ${esc(g.players[b.owner].name)} · ${p.id === b.owner ? "自家存取免费" : "存取手续费 2.5% 归业主"}</div>`
       : "") +
     cards +
     '<div class="bankBody finScroll">' +

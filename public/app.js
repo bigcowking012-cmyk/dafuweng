@@ -479,7 +479,9 @@ function cue(op, p = player()) {
   financeAck(op, p);
   if (op === "transfer" && popup === "bank" && p.visit !== "bank") {
     close();
-    const entry = p.ledger?.find((r) => r.group === "转账");
+    const entry = p.ledger?.find(
+      (r) => r.group === "转账" && r.cash === -r.bank,
+    );
     if (entry)
       toast(
         (entry.bank > 0 ? "已存入 " : "已取出 ") + money(Math.abs(entry.bank)),
@@ -487,7 +489,11 @@ function cue(op, p = player()) {
   }
 
   if (op === "build") play("build");
-  if (["buy", "transfer", "loan", "factoryTrade", "stockTrade"].includes(op))
+  if (
+    ["buy", "transfer", "loan", "repay", "factoryTrade", "stockTrade"].includes(
+      op,
+    )
+  )
     play("money");
   if (op === "buyItem" || op === "card" || (op === "roll" && p?.moveId))
     play("item");
@@ -1667,6 +1673,7 @@ function skipWait() {
   return Math.max(0, Math.ceil((end - serverTime()) / 1000));
 }
 function clock() {
+  if (!g) return;
   const skip = $('[data-cmd="skip"]');
   if (skip && g) {
     const wait = skipWait();
@@ -2794,6 +2801,7 @@ $("#city").addEventListener("warpTo", (e) => {
     pos: e.detail,
     from: null,
     direction: null,
+    forcedTurn: null,
     route: [],
     managed: !!p.roll,
     teleported: !!p.roll,
